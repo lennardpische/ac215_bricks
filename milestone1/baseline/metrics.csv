@@ -1,0 +1,13 @@
+building,name,scale,pieces,colours,dropped_cells,validator_score,weak_joints
+cctv,CCTV Headquarters,1:816,1503,3,221,92,4
+citic,CITIC Tower (China Zun),1:722,1461,5,0,92,0
+willis,Willis Tower,1:521,1499,2,0,95,0
+esb,Empire State Building,1:466,1497,4,0,92,0
+burj,Burj Khalifa,1:768,1463,2,0,92,0
+petronas,Petronas Towers,1:798,1377,3,0,92,2
+shanghai,Shanghai Tower,1:729,1543,2,0,95,0
+taipei,Taipei 101,1:495,1503,2,426,91,9
+washington,Washington Monument,1:144,1455,2,0,95,0
+giza,Great Pyramid of Giza,1:783,1534,2,0,94,0
+arc,Arc de Triomphe,1:166,1482,2,0,93,0
+patneff,Pat Neff Hall,1:160,1492,6,104,90,17

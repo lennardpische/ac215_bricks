@@ -1,0 +1,40 @@
+part_id,part_name,color_code,quantity
+2431,"Tile 1 x 4",71,3
+2456,"Brick 2 x 6",15,4
+2456,"Brick 2 x 6",71,122
+2780,"Technic Pin with Friction Ridges",0,1
+3001,"Brick 2 x 4",15,9
+3001,"Brick 2 x 4",71,6
+3002,"Brick 2 x 3",15,6
+3002,"Brick 2 x 3",71,11
+3003,"Brick 2 x 2",15,4
+3003,"Brick 2 x 2",71,21
+3004,"Brick 1 x 2",15,24
+3004,"Brick 1 x 2",71,206
+3005,"Brick 1 x 1",15,75
+3005,"Brick 1 x 1",71,322
+3007,"Brick 2 x 8",71,70
+3008,"Brick 1 x 8",15,4
+3008,"Brick 1 x 8",71,8
+3009,"Brick 1 x 6",15,8
+3009,"Brick 1 x 6",71,56
+3010,"Brick 1 x 4",15,2
+3010,"Brick 1 x 4",71,24
+3023,"Plate 1 x 2",15,8
+3023,"Plate 1 x 2",71,10
+3024,"Plate 1 x 1",15,24
+3024,"Plate 1 x 1",71,30
+3069b,"Tile 1 x 2",15,16
+3069b,"Tile 1 x 2",71,5
+3070b,"Tile 1 x 1",15,38
+3070b,"Tile 1 x 1",71,10
+3622,"Brick 1 x 3",15,25
+3622,"Brick 1 x 3",71,201
+3623,"Plate 1 x 3",15,4
+3623,"Plate 1 x 3",71,4
+3701,"Technic Brick 1 x 4 with Holes",71,1
+3710,"Plate 1 x 4",71,8
+3894,"Technic Brick 1 x 6 with Holes",71,1
+63864,"Tile 1 x 3",15,4
+63864,"Tile 1 x 3",71,1
+6636,"Tile 1 x 6",71,1

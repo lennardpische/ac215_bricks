@@ -1,0 +1,28 @@
+part_id,part_name,color_code,quantity
+2431,"Tile 1 x 4",15,2
+2456,"Brick 2 x 6",15,23
+2456,"Brick 2 x 6",71,3
+3001,"Brick 2 x 4",15,46
+3001,"Brick 2 x 4",71,6
+3004,"Brick 1 x 2",15,90
+3004,"Brick 1 x 2",71,11
+3005,"Brick 1 x 1",15,78
+3005,"Brick 1 x 1",71,7
+3007,"Brick 2 x 8",15,22
+3007,"Brick 2 x 8",71,2
+3008,"Brick 1 x 8",15,38
+3008,"Brick 1 x 8",71,3
+3009,"Brick 1 x 6",15,69
+3009,"Brick 1 x 6",71,6
+3010,"Brick 1 x 4",15,93
+3010,"Brick 1 x 4",71,9
+3024,"Plate 1 x 1",15,15
+3024,"Plate 1 x 1",71,1
+3062b,"Brick 1 x 1 Round",15,813
+3062b,"Brick 1 x 1 Round",71,89
+3069b,"Tile 1 x 2",15,1
+3070b,"Tile 1 x 1",15,31
+3070b,"Tile 1 x 1",71,3
+3622,"Brick 1 x 3",15,74
+3622,"Brick 1 x 3",71,7
+87079,"Tile 2 x 4",15,1
