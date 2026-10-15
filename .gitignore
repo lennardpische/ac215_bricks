@@ -1,2 +1,8 @@
 .DS_Store
 milestone1/baseline/regenerated/
+
+# Milestone 2
+data/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
