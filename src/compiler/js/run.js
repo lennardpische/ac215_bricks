@@ -1,0 +1,106 @@
+// Node entrypoint for the compiler container. Called by compiler/cli.py; not meant to be run by hand.
+//
+//   node run.js <compile|validate|export|pipeline> --buildings all|a,b --target N --version 0 --run-id ID --data-dir DIR
+//   node run.js compile --program /data/programs/x.js ...
+//
+// Files exchanged, under <data-dir>/outputs/<run-id>/<building>/:
+//   compile  -> model.json              (bricks + positions, from massing.js generateBuilding)
+//   validate -> validation.json         (score, collisions, floating, weak joints, errors; from core.js validateModel)
+//   export   -> <building>.ldr, <building>-parts.csv, and ../metrics.csv for the run
+//   pipeline -> all of the above
+//
+// core.js and massing.js are Gianfranco's compiler (Milestone 1 "model 0"). This file only moves files around.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const C = require("./core.js");
+const M = require("./massing.js");
+
+// The 12 buildings in the Milestone 1 benchmark (metrics.csv). "lowell" was added after the baseline.
+const BASELINE = ["cctv", "citic", "willis", "esb", "burj", "petronas", "shanghai", "taipei", "washington", "giza", "arc", "patneff"];
+
+function parseArgs(argv) {
+  const a = { command: argv[0], buildings: null, program: null, target: 1500, version: "0", runId: "latest", dataDir: process.env.DATA_DIR || "./data" };
+  for (let i = 1; i < argv.length; i++) {
+    const k = argv[i], v = argv[i + 1];
+    if (k === "--buildings" || k === "--building") { a.buildings = v; i++; }
+    else if (k === "--program") { a.program = v; i++; }
+    else if (k === "--target") { a.target = +v; i++; }
+    else if (k === "--version") { a.version = String(v); i++; }
+    else if (k === "--run-id") { a.runId = v; i++; }
+    else if (k === "--data-dir") { a.dataDir = v; i++; }
+    else fail(`unknown argument ${k}`, 2);
+  }
+  return a;
+}
+
+function fail(msg, code = 1) { console.error(`compiler: ${msg}`); process.exit(code); }
+
+// A program file is a massing program the LLM (or a human) wrote, in the format of one BUILDINGS entry in
+// massing.js. It exports either the entry itself or a function (api) => entry, where api is the massing module
+// (so the file can use api.primitives.prism, frustum, union, ...). It is registered under its file name.
+function loadProgram(file) {
+  const abs = path.resolve(file);
+  if (!fs.existsSync(abs)) fail(`program file not found: ${abs}`);
+  let def = require(abs);
+  if (typeof def === "function") def = def(M);
+  if (!def || typeof def.build !== "function") fail(`program ${file} must export an object with build(), or a function returning one`);
+  const key = path.basename(abs).replace(/\.[^.]+$/, "");
+  M.BUILDINGS[key] = def;
+  return key;
+}
+
+function resolveBuildings(a) {
+  if (a.program) return [loadProgram(a.program)];
+  if (!a.buildings || a.buildings === "all") return BASELINE;
+  const keys = a.buildings.split(",").map(s => s.trim()).filter(Boolean);
+  const unknown = keys.filter(k => !M.BUILDINGS[k]);
+  if (unknown.length) fail(`unknown building(s): ${unknown.join(", ")}. Known: ${Object.keys(M.BUILDINGS).join(", ")}`, 2);
+  return keys;
+}
+
+const outDir = (a, b) => path.join(a.dataDir, "outputs", a.runId, b);
+const readJson = (f, what) => { if (!fs.existsSync(f)) fail(`${what} not found: ${f}. Run \`compiler compile\` first.`); return JSON.parse(fs.readFileSync(f, "utf8")); };
+function write(file, text) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); console.log(`wrote ${file}`); }
+
+function compile(a, b) {
+  const model = M.generateBuilding({ building: b, targetPieces: a.target, palette: "signature", version: a.version });
+  write(path.join(outDir(a, b), "model.json"), JSON.stringify(model));
+  console.log(`  ${b}: ${model.name}, scale ${model.options.scale}, ${model.bricks.length} pieces`);
+}
+
+function validate(a, b) {
+  const model = readJson(path.join(outDir(a, b), "model.json"), "model.json");
+  const v = C.validateModel(model);
+  write(path.join(outDir(a, b), "validation.json"), JSON.stringify(v, null, 2));
+  console.log(`  ${b}: score ${v.score}/100, ${v.valid ? "valid" : "INVALID: " + v.errors.join("; ")}`);
+}
+
+function exportModel(a, b) {
+  const model = readJson(path.join(outDir(a, b), "model.json"), "model.json");
+  write(path.join(outDir(a, b), `${b}.ldr`), C.toLDraw(model));
+  write(path.join(outDir(a, b), `${b}-parts.csv`), C.toCSV(model));
+}
+
+// One row per building that has model.json + validation.json in this run. This is the benchmark table.
+function metrics(a) {
+  const root = path.join(a.dataDir, "outputs", a.runId);
+  const rows = ["building,name,scale,pieces,colours,dropped_cells,score,valid,collisions,floating,disconnected,weak"];
+  for (const b of fs.existsSync(root) ? fs.readdirSync(root).sort() : []) {
+    const m = path.join(root, b, "model.json"), v = path.join(root, b, "validation.json");
+    if (!fs.existsSync(m) || !fs.existsSync(v)) continue;
+    const model = JSON.parse(fs.readFileSync(m, "utf8")), val = JSON.parse(fs.readFileSync(v, "utf8"));
+    const colours = new Set(model.bricks.map(x => x.color)).size;
+    rows.push([b, JSON.stringify(model.name), model.options.scale, model.bricks.length, colours, model.droppedCells ?? "",
+      val.score, val.valid, val.collisions, val.floating, val.disconnected, val.weak].join(","));
+  }
+  write(path.join(root, "metrics.csv"), rows.join("\n") + "\n");
+}
+
+const a = parseArgs(process.argv.slice(2));
+const steps = { compile: [compile], validate: [validate], export: [exportModel], pipeline: [compile, validate, exportModel] };
+if (!steps[a.command]) fail(`unknown command ${a.command}. Use compile | validate | export | pipeline`, 2);
+const buildings = resolveBuildings(a);
+console.log(`${a.command}: ${buildings.length} building(s), target ${a.target} pieces, version ${a.version}, run ${a.runId}, data dir ${a.dataDir}`);
+for (const step of steps[a.command]) for (const b of buildings) step(a, b);
+if (a.command === "export" || a.command === "pipeline") metrics(a);
