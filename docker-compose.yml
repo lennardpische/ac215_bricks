@@ -1,0 +1,7 @@
+# How to RUN the containers (the Dockerfile in each folder says how to BUILD them).
+# Only the compiler for now; teammates add ingest, rag and app the same way.
+services:
+  compiler:
+    build: src/compiler
+    volumes:
+      - ./data:/data        # host folder <-> /data inside the container; outputs land in ./data/outputs/
