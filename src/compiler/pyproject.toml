@@ -1,0 +1,19 @@
+[project]
+name = "constructai-compiler"
+version = "0.1.0"
+description = "Python/uv shell around the ConstructAI Node compiler: compile, validate, export."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+compiler = "compiler.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["compiler"]
