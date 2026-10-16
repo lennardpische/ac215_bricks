@@ -1,26 +1,153 @@
 # How to RUN the containers (the Dockerfile in each src/<name>/ says how to BUILD them).
-# Every service gets the same mount: the host's ./data folder at /data. That folder is the only thing they share.
+# Layout follows dlops-io/project-setup-template (milestone2): postgres + chromadb are shared local
+# infrastructure; every app service lives in src/<service-name>/ and runs in its own container.
+#
+# Our services share one thing: the host's ./data folder, mounted at /data in each container.
+#   data-collector  -> /data/raw/                     (Nate)
+#   data-processor  -> /data/processed/, chromadb     (Josh)
+#   compiler        -> /data/outputs/<run-id>/        (Gianfranco's code, Lenny's container)
+#   api-service     -> reads /data, serves :8000      (Elvin)
+# Services without a Dockerfile yet are placeholders: `docker compose build <name>` builds one at a time.
 
-x-common: &common
+x-data: &data
   volumes:
     - ./data:/data
 
 services:
-  ingest:        # step 1: scrape -> /data/raw/                                  (Nate)
-    <<: *common
-    build: src/ingest
+  # PostgreSQL Database (from the template; unused until a service needs it)
+  postgres:
+    image: postgres:16-alpine
+    container_name: mlops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mlops_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_password}
+      POSTGRES_DB: ${POSTGRES_DB:-mlops_db}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mlops_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops-network
 
-  rag:           # step 2: chunk + caption + embed -> /data/processed/, /data/chroma/   (Josh)
-    <<: *common
-    build: src/rag
+  # ChromaDB Vector Database (the retrieval index data-processor writes and api-service reads)
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: mlops-chromadb
+    restart: unless-stopped
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=${ANONYMIZED_TELEMETRY:-FALSE}
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops-network
 
-  compiler:      # steps 3-5: compile -> validate -> export -> /data/outputs/   (Gianfranco's code, Lenny's container)
-    <<: *common
+  # Step 1: scrape LEGO manuals, Rebrickable tables, LDraw models -> /data/raw/   (Nate)
+  data-collector:
+    <<: *data
+    build: src/data-collector
+    env_file:
+      - .env
+
+  # Step 2: chunk + caption + embed /data/raw -> /data/processed/ and ChromaDB   (Josh)
+  data-processor:
+    <<: *data
+    build: src/data-processor
+    env_file:
+      - .env
+    environment:
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+    depends_on:
+      chromadb:
+        condition: service_healthy
+    networks:
+      - mlops-network
+
+  # Steps 3-5: compile -> validate -> export -> /data/outputs/<run-id>/   (Gianfranco's code, Lenny's container)
+  compiler:
+    <<: *data
     build: src/compiler
 
-  app:           # FastAPI + UI on :8000. Behind a profile so `make run` does not start it; `make app` does.   (Elvin)
-    <<: *common
-    build: src/app
-    profiles: ["app"]
+  # API Service: FastAPI on :8000, pick a building -> Generate -> score + .ldr download   (Elvin)
+  api-service:
+    build:
+      context: ./src/api-service
+      dockerfile: Dockerfile
+    container_name: mlops-api-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-mlops_user}:${POSTGRES_PASSWORD:-change_this_password}@postgres:5432/${POSTGRES_DB:-mlops_db}
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    volumes:
+      - ./src/api-service:/app
+      - ./data:/data
+    networks:
+      - mlops-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # MCP Server (from the template; not part of Milestone 2)
+  mcp-server:
+    build:
+      context: ./src/mcp-service
+      dockerfile: Dockerfile
+    container_name: mlops-mcp-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - MCP_PORT=8080
+      - API_SERVICE_URL=http://api-service:8000
+    ports:
+      - "${MCP_PORT:-8080}:8080"
+    depends_on:
+      - api-service
+    volumes:
+      - ./src/mcp-service:/app
+    networks:
+      - mlops-network
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "python.*server.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  postgres_data:
+    driver: local
+  chroma_data:
+    driver: local
+
+networks:
+  mlops-network:
+    driver: bridge
