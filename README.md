@@ -79,8 +79,6 @@ Everything that is not inside one service box: the `/data` layout, `docker-compo
 `.env.example` and secrets handling, the compiler's container shell, the VM and bucket, setup docs, and the
 final integration.
 
-**Done**
-
 - `src/compiler/`: Python 3.12 + uv + Node image. `compiler/cli.py` parses arguments and runs `node js/run.js`,
   which calls Gianfranco's `core.js` and `massing.js`. Four files per building under
   `/data/outputs/<run-id>/<building>/` (`model.json`, `validation.json`, `<b>.ldr`, `<b>-parts.csv`) plus
@@ -91,68 +89,6 @@ final integration.
 - `Makefile`: one target per pipeline step, `make run` chains them and stops at the first failure.
 - Template layout, `.env.example`, `.gitignore`, `.dockerignore`. The template's PostgreSQL service is dropped:
   nothing in the pipeline needs a relational database; ChromaDB is our only store.
-
-**Still to do (Lenny)**
-
-- `/secrets` read-only mount for the containers that need the GCP key (data-collector, maybe api-service).
-  Keys live outside the repo; `GOOGLE_APPLICATION_CREDENTIALS` in `.env` points at them.
-- VM with the bucket mounted at `/data`, screenshot for the evidence section. Notes in `src/deployment/`.
-- Sat 10/18: docs and evidence. Sun 10/19: fresh-clone run of `make build && make run && make app`, merge.
-
-## What each teammate needs to do
-
-The compiler container is the pattern to copy: look at `src/compiler/Dockerfile` and `pyproject.toml`, keep
-the same shape. Each service needs a `Dockerfile`, a `pyproject.toml` managed with `uv` (commit `uv.lock`),
-a `README.md` saying what it reads and writes, and a `tests/` folder with at least a smoke test. Work on a
-branch, open a PR into `milestone2`. Ping Lenny when `docker compose build <your-service>` succeeds so the
-Makefile and the evidence section get updated.
-
-### Gianfranco: the compiler code
-
-- Folder: `src/compiler/js/`. Replace `core.js` and `massing.js` with your current version; `run.js` and
-  `cli.py` stay as they are.
-- `make test` must pass unchanged afterwards (one building end to end, bad input fails clearly).
-- The JS still says `ConstructAI` (the `root.ConstructAI` namespace, the `0 ConstructAI generated model` header
-  in exported `.ldr` files, `ENCODING.md`). The project is **BrickedUp** now; rename when you drop in your
-  current version.
-- Decide with Elvin what a **program file** looks like (the thing the LLM writes in Milestone 3). Today
-  `compiler compile --program <file>` loads a file that exports a `BUILDINGS`-style entry or a function
-  `(api) => entry`; format in `src/compiler/js/ENCODING.md`. If that changes, update `ENCODING.md` and the
-  `--program` smoke test.
-- By: how the compiler is called and the program format Thu 10/16, current JS in the repo Sat 10/18.
-
-### Nate: `src/data-collector/` (scrape)
-
-- Scrapes LEGO instruction PDFs, Rebrickable part tables and LDraw models into `/data/raw/`.
-- Entry command: `scrape --limit N`. The Makefile calls `docker compose run --rm data-collector scrape --limit 10`,
-  so a default run takes minutes, not hours. Write a manifest (what was fetched, from where, when) next to
-  the files so the data version is traceable.
-- Credentials (Rebrickable API key, GCP key for the bucket) come from `.env` / `/secrets`, never from the repo.
-  Add any new variable to `.env.example` with a placeholder value.
-- By: Fri 10/17, builds and runs with `--limit`.
-
-### Josh: `src/data-processor/` (embed)
-
-- Reads `/data/raw/`, cuts manuals into build steps, captions the pictures, embeds the text. Writes chunks and
-  captions to `/data/processed/` and the vectors into ChromaDB. The container is already in
-  `docker-compose.yml` with `CHROMA_HOST=chromadb`, `CHROMA_PORT=8000`, and it waits for chromadb to be healthy.
-- Entry command: `embed`. The Makefile calls `docker compose run --rm data-processor embed`.
-- Also a `query "<text>"` command that prints the top matches: the retrieval example is a required Milestone 2
-  deliverable, and it is what api-service will call in Milestone 3.
-- By: Fri 10/17 it builds; Sun 10/19 one retrieval example in the README.
-
-### Elvin: `src/api-service/` (the app)
-
-- FastAPI on port 8000: a dropdown of buildings, a Generate button, the score, and a download link for the
-  `.ldr`. The compose entry already exists (port 8000, `./data` at `/data`, chromadb on the
-  network). Expose `/health` because compose's healthcheck polls it.
-- Generate runs the compiler on the building and reads the results from `/data/outputs/<run-id>/<building>/`.
-  Simplest for Milestone 2: shell out to `node` the same way `src/compiler/compiler/cli.py` does, or read the
-  files `make pipeline` already produced. Milestone 3 adds the LLM-written program under `/data/programs/`.
-- Use `src/frontend-app/` only if the UI becomes a separate build; a FastAPI page with templates is fine in
-  `api-service` alone.
-- Agree the program-file format with Gianfranco this week.
-- By: Fri 10/17 it serves a page; Sun 10/19 the dropdown + Generate skeleton (required deliverable).
 
 ## Configuration
 
