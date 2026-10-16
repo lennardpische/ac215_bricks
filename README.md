@@ -1,4 +1,4 @@
-# ConstructAI (AC215 Milestone 2)
+# BrickedUp: Agentic Brick Building (AC215 Milestone 2)
 
 A user names a building. An LLM writes a short *massing program* (the building's shape in metres). A
 deterministic **compiler** turns that into a LEGO model: picks a scale to hit a piece budget, tiles the shape
@@ -16,7 +16,7 @@ Only `compiler/` is filled in today; the other folders are template placeholders
 
 ```
 .
-├── docker-compose.yml        # Local stack: PostgreSQL, ChromaDB, and our services. All share ./data at /data
+├── docker-compose.yml        # Local stack: ChromaDB and our services. All share ./data at /data
 ├── Makefile                  # build · run · scrape · embed · compile · validate · export · pipeline · app · test · shell
 ├── .env.example              # Environment variables template; copy to .env (never commit .env)
 ├── data/                     # Shared folder, git-ignored: raw/ processed/ outputs/ programs/
@@ -63,11 +63,10 @@ make test                       # 6 tests inside the compiler container
 ```
 
 When the other services land: `make run` (scrape, embed, compile, validate, export) and `make app`
-(http://localhost:8000). Shared infrastructure on its own: `docker compose up -d postgres chromadb`.
+(http://localhost:8000). ChromaDB on its own: `docker compose up -d chromadb`.
 
 | Service    | Address               |
 |------------|-----------------------|
-| PostgreSQL | localhost:5432        |
 | ChromaDB   | http://localhost:8001 |
 | API        | http://localhost:8000 |
 
@@ -87,10 +86,11 @@ final integration.
   `/data/outputs/<run-id>/<building>/` (`model.json`, `validation.json`, `<b>.ldr`, `<b>-parts.csv`) plus
   `metrics.csv` per run. `make build && make pipeline` reproduces all twelve Milestone 1 buildings with the
   same piece counts and scores as `milestone1/baseline/metrics.csv`. Details in [src/compiler/README.md](src/compiler/README.md).
-- `docker-compose.yml`: template infrastructure (postgres, chromadb) plus one entry per service, all with
+- `docker-compose.yml`: the template's chromadb plus one entry per service, all with
   `./data` mounted at `/data`. Placeholder services build as soon as their folder has a Dockerfile.
 - `Makefile`: one target per pipeline step, `make run` chains them and stops at the first failure.
-- Template layout, `.env.example`, `.gitignore`, `.dockerignore`.
+- Template layout, `.env.example`, `.gitignore`, `.dockerignore`. The template's PostgreSQL service is dropped:
+  nothing in the pipeline needs a relational database; ChromaDB is our only store.
 
 **Still to do (Lenny)**
 
@@ -112,6 +112,9 @@ Makefile and the evidence section get updated.
 - Folder: `src/compiler/js/`. Replace `core.js` and `massing.js` with your current version; `run.js` and
   `cli.py` stay as they are.
 - `make test` must pass unchanged afterwards (one building end to end, bad input fails clearly).
+- The JS still says `ConstructAI` (the `root.ConstructAI` namespace, the `0 ConstructAI generated model` header
+  in exported `.ldr` files, `ENCODING.md`). The project is **BrickedUp** now; rename when you drop in your
+  current version.
 - Decide with Elvin what a **program file** looks like (the thing the LLM writes in Milestone 3). Today
   `compiler compile --program <file>` loads a file that exports a `BUILDINGS`-style entry or a function
   `(api) => entry`; format in `src/compiler/js/ENCODING.md`. If that changes, update `ENCODING.md` and the
@@ -141,7 +144,7 @@ Makefile and the evidence section get updated.
 ### Elvin: `src/api-service/` (the app)
 
 - FastAPI on port 8000: a dropdown of buildings, a Generate button, the score, and a download link for the
-  `.ldr`. The compose entry already exists (port 8000, `./data` at `/data`, chromadb and postgres on the
+  `.ldr`. The compose entry already exists (port 8000, `./data` at `/data`, chromadb on the
   network). Expose `/health` because compose's healthcheck polls it.
 - Generate runs the compiler on the building and reads the results from `/data/outputs/<run-id>/<building>/`.
   Simplest for Milestone 2: shell out to `node` the same way `src/compiler/compiler/cli.py` does, or read the

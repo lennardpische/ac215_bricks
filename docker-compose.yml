@@ -1,5 +1,5 @@
 # How to RUN the containers (the Dockerfile in each src/<name>/ says how to BUILD them).
-# Layout follows dlops-io/project-setup-template (milestone2): postgres + chromadb are shared local
+# Layout follows dlops-io/project-setup-template (milestone2): chromadb is the shared local
 # infrastructure; every app service lives in src/<service-name>/ and runs in its own container.
 #
 # Our services share one thing: the host's ./data folder, mounted at /data in each container.
@@ -14,28 +14,6 @@ x-data: &data
     - ./data:/data
 
 services:
-  # PostgreSQL Database (from the template; unused until a service needs it)
-  postgres:
-    image: postgres:16-alpine
-    container_name: mlops-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-mlops_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_password}
-      POSTGRES_DB: ${POSTGRES_DB:-mlops_db}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mlops_user}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - mlops-network
-
   # ChromaDB Vector Database (the retrieval index data-processor writes and api-service reads)
   chromadb:
     image: chromadb/chroma:latest
@@ -93,14 +71,11 @@ services:
     env_file:
       - .env
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-mlops_user}:${POSTGRES_PASSWORD:-change_this_password}@postgres:5432/${POSTGRES_DB:-mlops_db}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
       chromadb:
         condition: service_healthy
     volumes:
@@ -143,8 +118,6 @@ services:
       start_period: 40s
 
 volumes:
-  postgres_data:
-    driver: local
   chroma_data:
     driver: local
 

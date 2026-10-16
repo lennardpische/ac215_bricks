@@ -1,7 +1,7 @@
 [project]
-name = "constructai-compiler"
+name = "brickedup-compiler"
 version = "0.1.0"
-description = "Python/uv shell around the ConstructAI Node compiler: compile, validate, export."
+description = "Python/uv shell around the BrickedUp Node compiler: compile, validate, export."
 requires-python = ">=3.12"
 dependencies = []
 
