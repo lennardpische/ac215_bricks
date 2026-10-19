@@ -1,0 +1,61 @@
+# data/raw/20261019-215245/manifest.json (first 60 lines of 365; full file in gs://ac215-bricks-data/raw/20261019-215245/)
+{
+  "snapshot_id": "20261019-215245",
+  "collector": "brickedup-data-collector 0.1.0",
+  "started": "2026-10-19T21:52:45+00:00",
+  "finished": "2026-10-19T21:53:34+00:00",
+  "host": "bfb21c770870",
+  "args": {
+    "sources": [
+      "rebrickable",
+      "omr",
+      "manuals"
+    ],
+    "limit": 10,
+    "theme": 252,
+    "sets": null
+  },
+  "sources": {
+    "rebrickable": {
+      "status": "ok",
+      "license": "Rebrickable database downloads, free to use with attribution to rebrickable.com",
+      "tables": 12,
+      "theme": 252,
+      "theme_name": "Architecture",
+      "theme_sets": 66
+    },
+    "omr": {
+      "status": "ok",
+      "license": "LDraw Official Model Repository; each file's header names its author. Course research use only",
+      "sets": [
+        "21032-1",
+        "21039-1",
+        "21041-1",
+        "21042-1",
+        "21043-1",
+        "21045-1",
+        "21046-1",
+        "21047-1",
+        "21051-1",
+        "21052-1"
+      ],
+      "failed": [],
+      "index": "omr_index.csv"
+    },
+    "manuals": {
+      "status": "ok",
+      "license": "LEGO building instructions, (c) The LEGO Group. Course research use only, never redistributed",
+      "sets": [
+        "21051-1",
+        "21052-1",
+        "21043-1",
+        "21045-1",
+        "21046-1",
+        "21039-1",
+        "21041-1",
+        "21042-1",
+        "21047-1",
+        "21032-1"
+      ],
+      "no_instructions": [],
+      "failed": []
