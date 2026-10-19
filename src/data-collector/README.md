@@ -40,7 +40,7 @@ behind login or purchase. The OMR gives us official sets in the same LDraw forma
 From the repo root, after `make build` and `cp .env.example .env`:
 
 ```
-make scrape                                     # theme 252, 10 sets -> data/raw/<snapshot-id>/
+make scrape                                     # theme 252, 15 largest sets -> data/raw/<snapshot-id>/
 make scrape LIMIT=3 SCRAPE_ARGS=--upload-gcs    # 3 sets, then copy to gs://$GCS_BUCKET_DATA/raw/
 docker compose run --rm data-collector scrape --sources rebrickable                 # catalogue only, ~20 s
 docker compose run --rm data-collector scrape --sets 21058-1,31153-1 --sources omr,manuals
@@ -89,7 +89,7 @@ a hash manifest gives the reproducibility we need without a second tool to learn
   retries with exponential backoff on 429/5xx (honouring `Retry-After`), streamed downloads hashed as they are
   written to `<file>.part` and renamed only when complete.
 - `rebrickable.py`: downloads the dumps, finds the theme and its subthemes in `themes.csv.gz`, writes the theme's
-  sets (newest first) and each set's newest part inventory.
+  sets and each set's newest part inventory, then orders them for fetching: largest first, subthemes (Skylines) last.
 - `omr.py`: the OMR has no API or bulk download, and its search only works through JavaScript. Each set has a
   plain page `/omr/sets/<id>` linking its `.mpd`, so `data-collector omr-index` crawls ids 1..4800 once (~1 hour, politely rate limited)
   into `seeds/omr_index.csv` (committed). `scrape` joins that index to the theme's set numbers. The OMR pages show
@@ -139,9 +139,12 @@ upload -> download round trip through an in-memory bucket (`tests/test_gcs.py`).
 
 ## Evidence
 
-From the first real run (snapshot `20261019-215245`, 10 Architecture sets, all 10 with both an OMR model and
-an instruction booklet, 34 files / 270 MB, uploaded to `gs://ac215-bricks-data/raw/20261019-215245/`):
+Current snapshot `20261019-225024` (`raw/LATEST`): the 15 largest single-building Architecture sets, each with
+both an OMR model and an instruction booklet, 44 files / 411 MB, in `gs://ac215-bricks-data/raw/20261019-225024/`.
+The earlier snapshot `20261019-215245` (10 newest sets, mostly micro-scale Skylines) is kept; why it was
+superseded is in [WALKTHROUGH.md](WALKTHROUGH.md#why-there-are-two-snapshots-data-versioning-in-practice).
 
-- [evidence/scrape-run.txt](evidence/scrape-run.txt): full log of `make scrape LIMIT=10 SCRAPE_ARGS=--upload-gcs`
+- [evidence/scrape-run-2.txt](evidence/scrape-run-2.txt): full log of the current snapshot's run, with upload
+- [evidence/scrape-run-1.txt](evidence/scrape-run-1.txt): the first run
 - [evidence/pull-data-run.txt](evidence/pull-data-run.txt): `download` into an empty folder, byte-identical to the original
-- [evidence/manifest-sample.txt](evidence/manifest-sample.txt): the start of that snapshot's `manifest.json`
+- [evidence/manifest-sample.txt](evidence/manifest-sample.txt): the start of the current snapshot's `manifest.json`

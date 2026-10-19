@@ -19,6 +19,12 @@ def test_theme_sets_newest_first():
     assert got == ["21058-1", "21042-1", "21028-1"]
 
 
+def test_fetch_order_largest_first_subthemes_last():
+    sets = list(csv.DictReader(io.StringIO(SETS)))
+    themed = rebrickable.theme_sets(sets, {252, 999})
+    assert rebrickable.fetch_order(themed, 252) == ["21042-1", "21058-1", "21028-1"]
+
+
 def test_lego_booklets_unescaped_and_flagged():
     booklets = manuals.parse_booklets(LEGO_PAGE)
     assert [b["url"].rsplit("/", 1)[1] for b in booklets] == ["111.pdf", "222.pdf", "333.pdf"]

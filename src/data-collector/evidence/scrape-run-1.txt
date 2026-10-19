@@ -1,4 +1,4 @@
-# make scrape LIMIT=10 SCRAPE_ARGS=--upload-gcs   (2026-10-19, Nate's laptop, Docker)
+# Run 1: make scrape LIMIT=10 SCRAPE_ARGS=--upload-gcs   (2026-10-19, snapshot 20261019-215245: the 10 newest sets with an OMR model, 6 of them micro-scale Skylines; kept, superseded by run 2)
 docker compose run --rm data-collector scrape --limit 10 --upload-gcs
 2026-10-19T21:52:45 INFO    snapshot 20261019-215245 -> /data/raw/20261019-215245 (sources: rebrickable,omr,manuals, limit 10)
 2026-10-19T21:52:45 INFO    rebrickable themes                  0.0 MB

@@ -3,7 +3,7 @@ COMPOSE := docker compose
 BUILDINGS ?= all
 TARGET ?= 1500
 RUN_ID ?= latest
-LIMIT ?= 10
+LIMIT ?= 15
 
 # Services that have a Dockerfile today. Add yours here when it builds.
 SERVICES := compiler data-collector

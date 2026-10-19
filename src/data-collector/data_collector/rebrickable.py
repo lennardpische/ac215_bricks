@@ -45,9 +45,18 @@ def theme_ids(themes: list[dict], root: int) -> set[int]:
 
 
 def theme_sets(sets: list[dict], ids: set[int]) -> list[dict]:
-    """Sets in the theme, newest first (then by set number) so `--limit` keeps the most current designs."""
+    """Sets in the theme, newest first (then by set number): the order of the human-readable sets.csv."""
     rows = [s for s in sets if int(s["theme_id"]) in ids]
     return sorted(rows, key=lambda s: (-int(s["year"]), s["set_num"]))
+
+
+def fetch_order(sets: list[dict], root: int) -> list[str]:
+    """Which sets omr/manuals fetch first under --limit: the root theme's largest sets, then subthemes' largest.
+
+    Our models are one building at ~1,500 pieces, so big single-building sets teach the techniques we need.
+    Subthemes come last because they are other scales (Architecture's Skylines are micro-scale city panoramas
+    where a skyscraper is a few bricks); newest-first, the original order, picked 6 Skylines out of 10."""
+    return [s["set_num"] for s in sorted(sets, key=lambda s: (int(s["theme_id"]) != root, -int(s["num_parts"]), s["set_num"]))]
 
 
 def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:

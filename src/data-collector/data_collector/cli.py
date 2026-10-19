@@ -1,6 +1,6 @@
 """Command-line entrypoint for the data-collector container.
 
-    data-collector scrape [--limit 10] [--sources rebrickable,omr,manuals] [--theme 252] [--upload-gcs]
+    data-collector scrape [--limit 15] [--sources rebrickable,omr,manuals] [--theme 252] [--upload-gcs]
     data-collector scrape --sets 21058-1,31153-1 --sources omr,manuals     # explicit sets, no Rebrickable
     data-collector upload  --snapshot-id 20261019-213000                    # push an existing snapshot to GCS
     data-collector download [--snapshot-id ID] [--only manuals,omr]         # pull a published snapshot from GCS
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--project", default=os.environ.get("GCP_PROJECT_ID"), help="GCP project (default: $GCP_PROJECT_ID)")
 
     p = sub.add_parser("scrape", help="fetch sources into a new /data/raw/<snapshot-id>/")
-    p.add_argument("--limit", type=int, default=10, help="max sets for omr and manuals (default 10)")
+    p.add_argument("--limit", type=int, default=15, help="max sets for omr and manuals (default 15)")
     p.add_argument("--sources", default=DEFAULT_SOURCES, help=f"comma-separated subset of {','.join(SOURCES)} (default {DEFAULT_SOURCES})")
     p.add_argument("--theme", type=int, default=rebrickable.ARCHITECTURE, help="Rebrickable theme id, subthemes included (default 252 = Architecture)")
     p.add_argument("--sets", help="comma-separated set numbers (e.g. 21058-1) to use instead of the theme's sets")
@@ -149,7 +149,7 @@ def _scrape(args, snap: Snapshot, sources: list[str], needs_sets: set[str], data
         if "rebrickable" in sources:
             theme_sets = run("rebrickable", lambda: rebrickable.collect(fetcher, snap, args.theme))
             if theme_sets and not set_nums:
-                set_nums = [s["set_num"] for s in theme_sets]
+                set_nums = rebrickable.fetch_order(theme_sets, args.theme)
         if needs_sets and not set_nums:
             log.error("no set list (rebrickable failed and no --sets); skipping %s", ",".join(sorted(needs_sets)))
             failed.extend(sorted(needs_sets))

@@ -12,35 +12,52 @@ three things from public sources into one **versioned snapshot** (`/data/raw/<sn
 of every file's origin and hash), and publishes it to the team bucket `gs://ac215-bricks-data` so every
 teammate and the VM use the exact same data with one command (`make pull-data`).
 
-## What we collected (snapshot `20261019-215245`)
+## What we collected (snapshot `20261019-225024`, the current `raw/LATEST`)
 
 | Source | What | Amount |
 |---|---|---|
 | Rebrickable CSV dumps | the whole LEGO catalogue: parts, colours, elements (part+colour actually produced), sets, inventories | 12 tables, 18 MB |
 | Rebrickable extract | Architecture (theme 252 + subtheme 253 Skylines): every set 2008-2026 and its part list | 66 sets, 7,903 part rows |
-| LDraw OMR | official LDraw models (`.mpd`, the format our compiler exports) | 10 sets, 7,583 placed parts |
-| LEGO instructions | building-instruction PDFs | 10 booklets, 249 MB |
-| **Total** | | **34 files, 270 MB, scraped in 49 s** |
+| LDraw OMR | official LDraw models (`.mpd`, the format our compiler exports) | 15 sets, 14,078 placed parts |
+| LEGO instructions | building-instruction PDFs | 15 booklets, ~2,400 pages, 392 MB |
+| **Total** | | **44 files, 411 MB, scraped in 60 s** |
 
-The 10 sets: Tokyo, Dubai, San Francisco, Trafalgar Square, Empire State Building, Shanghai, Great Wall of
-China, Statue of Liberty, Las Vegas, Sydney. **Each one has both its 3D model and its manual**, so for every set
-we have the official step-by-step images *and* the exact position of every part they describe.
+The 15 sets are the largest single-building Architecture sets (597-2,276 pieces) that have both an OMR model and
+a manual: Robie House, Empire State Building, Statue of Liberty, Trafalgar Square, Imperial Hotel, US Capitol,
+Fallingwater, Buckingham Palace, LEGO House, Guggenheim Museum, Trevi Fountain, Louvre, Villa Savoye, Marina Bay
+Sands, UN Headquarters. They span towers, domes, palaces, houses and curved forms. **Each one has both its 3D
+model and its manual**, so for every set we have the official step-by-step images *and* the exact position of
+every part they describe.
 
 Also built once and committed: `seeds/omr_index.csv`, a map of all 1,470 sets in the LDraw OMR to their 1,836
-model files (47 of the 66 Architecture sets are in it). `--limit` raises the 10 at any time; the limit keeps
-runs fast and the bucket small for Milestone 2.
+model files (47 of the 66 Architecture sets are in it).
+
+### Why there are two snapshots (data versioning in practice)
+
+The first real run (`20261019-215245`) used the default selection, "the newest sets that have an OMR model". We
+then checked what that gave us: 6 of the 10 were **Skylines** sets (Tokyo, Dubai, Las Vegas, ...), micro-scale
+city panoramas of 361-740 pieces where a whole skyscraper is a few bricks. Our product builds *one* building at
+~1,500 pieces, so retrieval over those manuals would mostly return techniques at the wrong scale. We re-scraped
+with an explicit list (`--sets`) of the 15 largest single-building sets, before anyone had embedded the first
+snapshot, and changed the default selection to "root theme, largest first, subthemes last" (`fetch_order` in
+`rebrickable.py`) with a default `--limit` of 15, so a plain `make scrape` / `make run` now picks exactly these 15
+instead of drifting back to Skylines. The first snapshot is kept unchanged (in `data/raw/` and the bucket);
+`raw/LATEST` moved to the new one, and `make pull-data` follows it. Any result can still say exactly which of the
+two it came from.
 
 ## One run, end to end
 
-`make scrape LIMIT=10 SCRAPE_ARGS=--upload-gcs`
+`make scrape SCRAPE_ARGS=--upload-gcs` (snapshot `20261019-225024` was made with the same 15 sets listed explicitly
+via `--sets`; the default selection now picks the same ones)
 
 1. **Docker** starts the `data-collector` container with `./data` mounted at `/data` and `~/secrets` mounted
    read-only at `/secrets`. Settings (bucket name, project) come from `.env`.
-2. **Snapshot** `raw/20261019-215245/` is created, named by UTC time. A log file `collect.log` starts.
+2. **Snapshot** `raw/20261019-225024/` is created, named by UTC time. A log file `collect.log` starts.
 3. **Rebrickable** (`rebrickable.py`): downloads the 12 dumps from `cdn.rebrickable.com`, finds theme 252 and its
-   subthemes, writes the theme's sets (newest first) and each set's newest part inventory as plain CSVs.
-4. **OMR** (`omr.py`): joins those set numbers with `seeds/omr_index.csv` and downloads the first 10 matches'
-   `.mpd` files from `library.ldraw.org`, counting part lines as a sanity check.
+   subthemes, writes the theme's sets and each set's newest part inventory as plain CSVs, and orders the sets
+   for fetching: Architecture's own sets largest first, Skylines last.
+4. **OMR** (`omr.py`): walks that order, looks each set up in `seeds/omr_index.csv`, and downloads the first 15
+   matches' `.mpd` files from `library.ldraw.org`, counting part lines as a sanity check.
 5. **Manuals** (`manuals.py`): for the same sets (those with an OMR model first) reads the lego.com
    instructions page, extracts the PDF links from the JSON embedded in it, downloads each booklet.
 6. **Manifest**: `manifest.json` lists every file's path, source URL, size, sha256, licence, set number and the
@@ -65,7 +82,7 @@ into their `./data/raw/`. Their container reads `/data/raw/LATEST` exactly as if
 | Identity | service account `data-pipeline`, role *Storage Object Admin* **on this bucket only** | least privilege: a leaked key can touch this bucket's objects and nothing else in the project |
 | Key (laptops) | JSON key at `~/secrets/brickedup-sa.json`, outside the repo, `chmod 600`; each teammate makes their own | mounted read-only at runtime, never in the image or git; per-person keys can be revoked individually |
 | Credentials (VM) | VM runs as `data-pipeline`; no key file | Google's client reads credentials from the VM metadata server: nothing to leak |
-| Cost | bucket costs ~$0.02/GB/month (270 MB ≈ cents); VMs are what to stop when idle | |
+| Cost | bucket costs ~$0.02/GB/month (both snapshots, ~680 MB, ≈ 1-2 cents); VMs are what to stop when idle | |
 
 **How do containers get credentials without exposing secrets?** `.env` sets
 `GOOGLE_APPLICATION_CREDENTIALS=/secrets/brickedup-sa.json`; compose mounts the host's `~/secrets` read-only at
@@ -99,7 +116,9 @@ secret at all; only upload/download do.
 - **lego.com**: the instructions page is a Next.js app whose embedded JSON lists every booklet's `pdfUrl`; we read
   that rather than the rendered HTML because it is what the page itself is built from. We skip "additional info"
   leaflets, cap PDFs at 150 MB, and fetch sets that also have an OMR model first (a manual paired with its 3D model
-  is worth more than either alone; in our run all 10 were pairs).
+  is worth more than either alone; in both runs every set was a pair).
+- **Which sets, under `--limit`?** The root theme's largest sets first, subthemes last (see "Why there are two
+  snapshots"). An explicit `--sets` list overrides it.
 - **Failure policy:** one set with no instructions online (e.g. 21065 Sagrada Família, a 2026 set) or one failed
   PDF is logged and skipped; a whole source failing makes the run exit 1 and leaves `raw/LATEST` untouched. A
   half-broken snapshot can never become the one teammates read.
@@ -149,13 +168,15 @@ secret at all; only upload/download do.
   `set_num` and `booklet` per PDF). Snippet at the top of `README.md`.
 - **Lenny (VM)**: attach the `data-pipeline` service account to the VM (no key file). If the bucket is
   fuse-mounted at `/data`, `scrape` writes straight into it, so run it without `--upload-gcs`.
-- **Gianfranco (existing model data)**: under `models/` or `outputs/` in the bucket, not `raw/`.
+- **Gianfranco (existing model data)**: under `outputs/<run-id>/` in the bucket (e.g. `outputs/m1-baseline/`),
+  the same layout as the compiler's `/data/outputs/`; `raw/` is the collector's.
 
 ## Evidence
 
-`evidence/scrape-run.txt` (full log of the real run), `evidence/pull-data-run.txt` (download into an empty
-folder, all 34 data files byte-identical), `evidence/manifest-sample.txt`. The snapshot itself:
-`gs://ac215-bricks-data/raw/20261019-215245/`.
+`evidence/scrape-run-2.txt` (full log of the current snapshot's run), `evidence/scrape-run-1.txt` (the first,
+superseded run), `evidence/pull-data-run.txt` (download of the current snapshot into an empty folder, all 44 data
+files byte-identical), `evidence/manifest-sample.txt`. The snapshots themselves:
+`gs://ac215-bricks-data/raw/20261019-225024/` (LATEST) and `raw/20261019-215245/`.
 
 ## Known limits (honest answers)
 
@@ -163,9 +184,10 @@ folder, all 34 data files byte-identical), `evidence/manifest-sample.txt`. The s
   the other sources still land. Recent sets can have no instructions online yet (21065).
 - **Copyright.** LEGO instructions are LEGO's: private bucket, course research only, never committed or shared.
 - **The OMR index is a point-in-time crawl.** New OMR uploads appear only after re-running `omr-index`.
-- **No caching between runs:** each `scrape` downloads everything again into a new folder (270 MB at
-  `--limit 10`); old local snapshots can be deleted by hand. Teammates should `pull-data`, not scrape.
-- **Only 10 of 66 Architecture sets so far**, by choice of `--limit` for M2; 47 have OMR models.
+- **No caching between runs:** each `scrape` downloads everything again into a new folder (411 MB at
+  `--limit 15`); old local snapshots can be deleted by hand. Teammates should `pull-data`, not scrape.
+- **Only 15 of 66 Architecture sets so far**, by choice of `--limit` for M2 (each manual is ~150 pages for Josh
+  to caption); 47 have OMR models, and `--limit 47` takes them all.
 - **The bucket copy of `collect.log` lacks the upload lines** (written after it was sent); the local copy is
   complete.
 - **Gap against our Milestone 1 plan:** the proposal also lists OpenStreetMap footprints, Wikimedia photos and a
