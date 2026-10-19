@@ -1,4 +1,4 @@
-# ConstructAI geometry encoding
+# BrickedUp geometry encoding
 
 ## Why the old encoding failed
 
@@ -108,3 +108,27 @@ Program tags that drive the passes:
 
 Colour is decided per exposed stud cell; interior cells are wildcards. A part may only cover
 cells of one colour, so patterns split parts at colour boundaries the way real sets do.
+
+## Program files (the LLM's output, Milestone 3)
+
+A program file is one building, written as a CommonJS module, passed with
+`compiler compile --program <file>` (or `pipeline --program <file>`). The file name (without `.js`)
+becomes the building key, so outputs land in `/data/outputs/<run-id>/<file-name>/`.
+
+The module exports either the building entry itself or a function `(api) => entry`, where `api` is
+`massing.js` and `api.primitives` holds `prism, profiledTower, twistedTower, frustum, stages, sweep,
+union, subtract, cylinder, dome, rect, chamferedSquare, roundedTriangle, polygonOf, starPlan, profile`.
+An entry has the same fields as a `BUILDINGS` entry in `massing.js`:
+
+| field | required | meaning |
+|---|---|---|
+| `name`, `city` | yes | shown in metrics.csv and the app |
+| `site` | yes | `{ width, depth, height }` in metres, the bounding box the scale search fits to the piece budget |
+| `build()` | yes | returns one solid (a primitive or `union`/`subtract` of them), in metres |
+| `scheme` | yes | LDraw colour codes: `{ wall, trim, roof, base, glass, override? }` |
+| `facade(b, ctx)` | yes | per-brick colour: returns an LDraw colour code (`b.layer`, `b.interior`, ...); bands and patterns go here |
+| `rounded`, `spines` | no | detail-pass tags (see "Detail layer") |
+
+Rules for generated programs: no `require` of anything except what `api` provides, no file or network
+access, and the whole building in metres (the compiler picks the scale). A complete example is
+`js/examples/stepped-tower.js`; `tests/test_smoke.py` compiles it.
