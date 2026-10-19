@@ -15,7 +15,7 @@ from pathlib import Path
 COLLECTOR = "brickedup-data-collector 0.1.0"
 
 LICENSES = {
-    "rebrickable": "Rebrickable database downloads, free to use with attribution to rebrickable.com",
+    "rebrickable": "Rebrickable database downloads (rebrickable.com/downloads); credited to Rebrickable, terms at rebrickable.com/terms",
     "ldraw-parts": "LDraw Parts Library, CC BY 2.0 (credit 'The LDraw Parts Library')",
     "omr": "LDraw Official Model Repository; each file's header names its author. Course research use only",
     "manuals": "LEGO building instructions, (c) The LEGO Group. Course research use only, never redistributed",

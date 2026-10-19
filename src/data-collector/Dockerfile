@@ -8,7 +8,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 # Dependencies first, so this slow layer is cached when only code changes.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
-# Then the code. seeds/ holds the committed OMR index; tests/ is included so `make test-collector` runs here.
+# Then the code. seeds/ holds the committed OMR index; tests/ is included so `make test` runs here.
 COPY data_collector/ data_collector/
 COPY seeds/ seeds/
 COPY tests/ tests/

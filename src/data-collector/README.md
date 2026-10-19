@@ -19,7 +19,7 @@
 > `make pull-data ONLY=manuals` fetches just the PDFs (+ manifest). Needs the GCS key set up as in
 > [Credentials](#credentials). Layout of the snapshot: [Output](#output).
 
-Step 1 of the pipeline. Pulls the raw material every later step learns from into one **versioned snapshot**,
+Step 1 of the pipeline. The reasoning behind every choice, and likely TF questions: [WALKTHROUGH.md](WALKTHROUGH.md). Pulls the raw material every later step learns from into one **versioned snapshot**,
 `/data/raw/<snapshot-id>/`, and optionally copies it to `gs://ac215-bricks-data/raw/<snapshot-id>/`.
 
 | Source | What | Why we need it | Access |
@@ -112,13 +112,15 @@ No secrets are needed to scrape. Only `--upload-gcs`, `upload` and `download` to
   `~/secrets` read-only at `/secrets`, and `.env` sets `GOOGLE_APPLICATION_CREDENTIALS=/secrets/brickedup-sa.json`.
   The key is never copied into the image or committed (`.gitignore` blocks `*.json` and `secrets/`).
 - **VM:** the VM runs as the `data-pipeline` service account, so the Google client gets credentials from the
-  metadata server and no key file exists. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset there.
+  metadata server and no key file exists. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset there. If the bucket is
+  fuse-mounted at `/data` on the VM, `scrape` already writes straight into `gs://ac215-bricks-data/raw/`, so run it
+  **without** `--upload-gcs` there (the layout is identical either way: `raw/<id>/` and `raw/LATEST`).
 
 The service account has *Storage Object Admin* on `ac215-bricks-data` only, nothing project-wide.
 
 ## Licences and etiquette
 
-Rebrickable data with attribution to rebrickable.com. LDraw parts library CC BY 2.0 ("The LDraw Parts Library").
+Rebrickable data credited to rebrickable.com (terms: rebrickable.com/terms). LDraw parts library CC BY 2.0 ("The LDraw Parts Library").
 OMR model files credit their authors in their headers. LEGO instructions are © The LEGO Group: kept in `/data`
 and our private bucket for course research, never committed or redistributed. Requests are rate limited and
 identify the project in the User-Agent; robots.txt of both lego.com and library.ldraw.org allow these paths.
