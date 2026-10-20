@@ -119,5 +119,17 @@ async function loadGallery() {
   $("tab-gallery").replaceChildren(caption, table(["Building", "Run", "Pieces", "Score", "Dropped cells", ""], rows));
 }
 
-loadBuildings().catch(err => { $("log").textContent = `Could not load buildings: ${err.message}`; });
+// Deep link to a compiled model: /?run=app-lowell-t1500-v0&building=lowell[&tab=gallery]
+async function openFromURL() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("tab")) document.querySelector(`[role=tab][data-tab="${params.get("tab")}"]`)?.click();
+  if (!params.get("run") || !params.get("building")) return;
+  $("building").value = params.get("building");
+  $("viewer-msg").textContent = "Loading…";
+  await show(await api(`/api/outputs/${encodeURIComponent(params.get("run"))}/${encodeURIComponent(params.get("building"))}`));
+}
+
+loadBuildings()
+  .then(openFromURL)
+  .catch(err => { $("log").textContent = `Could not load: ${err.message}`; });
 loadGallery().catch(() => {});
