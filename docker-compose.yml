@@ -68,10 +68,13 @@ services:
     build: src/compiler
 
   # API Service: FastAPI on :8000, pick a building -> Generate -> score + .ldr download   (Elvin)
+  # Runs the compiler itself (Node + src/compiler are in its image), so it calls no other container.
   api-service:
     build:
       context: ./src/api-service
       dockerfile: Dockerfile
+      additional_contexts:
+        compiler: ./src/compiler
     container_name: mlops-api-service
     restart: unless-stopped
     env_file:
@@ -81,16 +84,18 @@ services:
       - CHROMA_PORT=8000
     ports:
       - "${API_PORT:-8000}:8000"
+    # service_started, not service_healthy: the app works without the vector DB (Generate never needs it).
     depends_on:
       chromadb:
-        condition: service_healthy
+        condition: service_started
+    # Only the shared data folder. The template's ./src/api-service:/app mount would hide the image's .venv.
     volumes:
-      - ./src/api-service:/app
       - ./data:/data
     networks:
       - mlops-network
+    # python, not curl: the slim image has no curl.
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 30s
       timeout: 10s
       retries: 3

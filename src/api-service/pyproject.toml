@@ -1,0 +1,27 @@
+[project]
+name = "brickedup-api-service"
+version = "0.1.0"
+description = "FastAPI app: pick a building, run the compiler, show the score, the model and the .ldr download."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    # The compiler's CLI, installed from ../compiler (editable, so cli.py still finds js/run.js next to it).
+    "brickedup-compiler",
+]
+
+[project.scripts]
+api-service = "api_service.main:run"
+
+[tool.uv.sources]
+brickedup-compiler = { path = "../compiler", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["api_service"]

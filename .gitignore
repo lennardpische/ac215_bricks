@@ -128,3 +128,6 @@ Thumbs.db
 # Project
 milestone1/baseline/regenerated/
 !milestone1/baseline/models/
+
+# Personal working notes (TF prep, reviews, plans). Never committed.
+/notes/

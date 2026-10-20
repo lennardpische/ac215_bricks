@@ -1,0 +1,171 @@
+# api-service evidence, 2026-10-20T19:37Z, commit eba02d7 on m2/elvin
+# Fresh data/outputs (app runs deleted), container started with: make app
+
+$ docker compose ps
+NAME                IMAGE                       STATUS                            PORTS
+mlops-api-service   mlops-project-api-service   Up 2 seconds (health: starting)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+mlops-chromadb      chromadb/chroma:latest      Up 8 minutes (unhealthy)          0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
+
+$ curl -s localhost:8000/health
+{"status":"ok"}
+
+$ curl -s localhost:8000/api/buildings
+[
+    {
+        "key": "cctv",
+        "name": "CCTV Headquarters",
+        "city": "Beijing"
+    },
+    {
+        "key": "citic",
+        "name": "CITIC Tower (China Zun)",
+        "city": "Beijing"
+    },
+    {
+        "key": "willis",
+        "name": "Willis Tower",
+        "city": "Chicago"
+    },
+    {
+        "key": "esb",
+        "name": "Empire State Building",
+        "city": "New York"
+    },
+    {
+        "key": "burj",
+        "name": "Burj Khalifa",
+        "city": "Dubai"
+    },
+    {
+        "key": "petronas",
+        "name": "Petronas Towers",
+        "city": "Kuala Lumpur"
+    },
+    {
+        "key": "shanghai",
+        "name": "Shanghai Tower",
+        "city": "Shanghai"
+    },
+    {
+        "key": "taipei",
+        "name": "Taipei 101",
+        "city": "Taipei"
+    },
+    {
+        "key": "washington",
+        "name": "Washington Monument",
+        "city": "Washington, D.C."
+    },
+    {
+        "key": "giza",
+        "name": "Great Pyramid of Giza",
+        "city": "Giza"
+    },
+    {
+        "key": "arc",
+        "name": "Arc de Triomphe",
+        "city": "Paris"
+    },
+    {
+        "key": "lowell",
+        "name": "Lowell House",
+        "city": "Harvard University, Cambridge"
+    },
+    {
+        "key": "patneff",
+        "name": "Pat Neff Hall",
+        "city": "Baylor University, Waco"
+    }
+]
+
+$ curl -s -X POST localhost:8000/api/generate -H 'Content-Type: application/json' -d '{"building": "washington", "target": 1500}'
+{
+  "run_id": "app-washington-t1500-v0",
+  "building": "washington",
+  "name": "Washington Monument 1:144",
+  "scale": "1:144",
+  "pieces": 1455,
+  "colours": 2,
+  "dropped_cells": 0,
+  "target": 1500,
+  "version": "0",
+  "validation": {
+    "valid": true,
+    "score": 95,
+    "collisions": 0,
+    "floating": 0,
+    "disconnected": 0,
+    "weak": 0,
+    "errors": [],
+    "warnings": [
+      "All elevated parts meet the minimum support threshold."
+    ]
+  },
+  "files": {
+    "model": "/api/outputs/app-washington-t1500-v0/washington/model.json",
+    "validation": "/api/outputs/app-washington-t1500-v0/washington/validation.json",
+    "ldr": "/api/outputs/app-washington-t1500-v0/washington/washington.ldr",
+    "parts": "/api/outputs/app-washington-t1500-v0/washington/washington-parts.csv"
+  },
+  "cached": false
+}
+--- log field ---
+$ compiler --data-dir /data pipeline --buildings washington --target 1500 --version 0 --run-id app-washington-t1500-v0
+pipeline: 1 building(s), target 1500 pieces, version 0, run app-washington-t1500-v0, data dir /data
+wrote /data/outputs/app-washington-t1500-v0/washington/model.json
+  washington: Washington Monument 1:144, scale 1:144, 1455 pieces
+wrote /data/outputs/app-washington-t1500-v0/washington/validation.json
+  washington: score 95/100, valid
+wrote /data/outputs/app-washington-t1500-v0/washington/washington.ldr
+wrote /data/outputs/app-washington-t1500-v0/washington/washington-parts.csv
+wrote /data/outputs/app-washington-t1500-v0/metrics.csv
+
+# HTTP 200 in 3.444245s
+
+# The same request again: served from the cache (the compiler is deterministic)
+{'run_id': 'app-washington-t1500-v0', 'cached': True, 'pieces': 1455} 95
+# HTTP 200 in 0.008156s
+
+# Milestone 1 baseline row for comparison (milestone1/baseline/metrics.csv)
+washington,Washington Monument,1:144,1455,2,0,95,0
+
+$ curl -s localhost:8000/api/outputs/app-washington-t1500-v0/washington/washington-parts.csv | head -6
+part_id,part_name,color_code,quantity
+2431,"Tile 1 x 4",15,8
+2456,"Brick 2 x 6",15,42
+3001,"Brick 2 x 4",15,84
+3001,"Brick 2 x 4",71,2
+3002,"Brick 2 x 3",15,44
+
+$ curl -s localhost:8000/api/outputs/app-washington-t1500-v0/washington/washington.ldr | head -4
+0 ConstructAI generated model
+0 Name: Washington Monument 1:144
+0 Author: ConstructAI
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+# Error paths
+$ curl -s -X POST .../api/generate -d {"building": "atlantis"}
+{"detail":"unknown building 'atlantis'"}  -> HTTP 404
+$ curl -s .../api/outputs/latest/washington/secrets.json
+{"detail":"not an output file: 'secrets.json'"}  -> HTTP 400
+
+$ ls data/outputs/app-washington-t1500-v0/ data/outputs/app-washington-t1500-v0/washington/
+data/outputs/app-washington-t1500-v0/:
+compiler.log
+metrics.csv
+washington
+
+data/outputs/app-washington-t1500-v0/washington/:
+model.json
+validation.json
+washington-parts.csv
+washington.ldr
+
+# A few seconds later
+$ docker compose ps
+NAME                STATUS
+mlops-api-service   Up 21 seconds (healthy)
+mlops-chromadb      Up 9 minutes (unhealthy)
+# chromadb is "unhealthy" because its healthcheck runs curl, which the chromadb image does not have:
+#   OCI runtime exec failed: exec failed: unable to start container process: exec: "curl": executable file not found in $PATH
+# api-service waits for chromadb to be started, not healthy, so it is unaffected.

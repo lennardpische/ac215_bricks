@@ -6,7 +6,7 @@ RUN_ID ?= latest
 LIMIT ?= 15
 
 # Services that have a Dockerfile today. Add yours here when it builds.
-SERVICES := compiler data-collector
+SERVICES := compiler data-collector api-service
 
 .PHONY: build run scrape pull-data embed compile validate export pipeline app test shell
 
@@ -46,6 +46,7 @@ app:                   # Elvin's container, the only one that keeps running: htt
 test:
 	$(COMPOSE) run --rm --entrypoint pytest compiler -q
 	$(COMPOSE) run --rm --entrypoint pytest data-collector -q
+	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler
