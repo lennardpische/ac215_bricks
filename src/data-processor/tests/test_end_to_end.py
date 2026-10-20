@@ -70,19 +70,23 @@ def test_one_page_from_pdf_to_retrieved_chunk():
     png = render.render_page(booklet["path"], PAGE)
     assert png[:8] == b"\x89PNG\r\n\x1a\n", "render did not return a PNG"
 
-    # 2. caption -- the live call, the only thing here not already covered offline
+    # 2. caption -- the live call, the only thing here not already covered offline.
+    # caption_pages wraps the model's JSON: {"caption": ..., "usage": ..., "model": ...}
     result = caption.caption_pages(
         anthropic.Anthropic(), [(PAGE, png)], set_num=SET_NUM, building=name,
     )
-    assert result["page_type"] in {
+    assert result.keys() >= {"caption", "usage", "model"}, f"unexpected shape: {list(result)}"
+    cap = result["caption"]
+    assert cap["page_type"] in {
         "build_instructions", "continuation", "non_instruction", "mixed", "uncertain",
-    }, f"model returned an off-schema page_type: {result['page_type']!r}"
-    assert result["steps"], "a build page captioned as zero steps"
+    }, f"model returned an off-schema page_type: {cap['page_type']!r}"
+    assert cap["steps"], "a build page captioned as zero steps"
+    assert result["usage"]["input_tokens"] > 0, "no input tokens reported"
 
     # 3. fan out to chunk records
     records = chunks.from_caption(
-        result, set_num=SET_NUM, name=name, booklet=1, page=PAGE,
-        snapshot_id=config.snapshot_id(root), model=caption.MODEL,
+        cap, set_num=SET_NUM, name=name, booklet=1, page=PAGE,
+        snapshot_id=config.snapshot_id(root), model=result["model"],
     )
     assert records, "caption produced no chunk records"
     rec = records[0]
@@ -103,4 +107,7 @@ def test_one_page_from_pdf_to_retrieved_chunk():
     assert hits[0]["id"] == want, f"decoy outranked the real chunk: {hits[0]['id']}"
     assert hits[0]["ranks"].keys() >= {"dense", "bm25"}, "only one retriever contributed"
 
-    print(f"\n{want}\n{hits[0]['document'][:200]}")
+    u = result["usage"]
+    print(f"\n{result['model']}  in={u['input_tokens']} out={u['output_tokens']}")
+    print(f"{cap['page_type']}, {len(cap['steps'])} step(s) -> {len(records)} chunk(s)")
+    print(f"{want}\n{hits[0]['document'][:300]}")
