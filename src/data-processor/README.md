@@ -146,10 +146,49 @@ sentence embeddings that ranks the same, but cosine distance is bounded 0–2 an
 The model is **baked into the image at build time**. Chroma otherwise downloads 80 MB of ONNX on first use and
 caches it under `$HOME`, and containers run with `--rm`, so every `make embed` would fetch it again.
 
-**Measured truncation:** the embedder stops at 256 word-pieces, which for this text is about **170 words**.
-A step with six sub-steps and a ten-part callout overruns by a handful of words, and what is lost is the tail
-of the parts list. That is the cheapest thing to lose — BM25 reads the full stored document and matches those
-part names regardless — but the caption prompt caps descriptions to keep it rare.
+**Measured truncation:** the embedder stops at 256 word-pieces, which for this text is about **170 words**
+of document, or about **120 words of caption** once the building name, step number and parts list are added.
+`embed` counts what the embedder actually receives and names any chunk that overflows:
+
+```
+truncated  21005-1/b1/p052/s10  324 word-pieces, 68 past the 256 the embedder reads
+1/19 chunks exceed 256 word-pieces -- the tail of each is missing from its vector (BM25 still reads it in full)
+```
+
+What overflows is the tail, and `document()` puts the parts list there deliberately. That is the cheapest
+thing to lose: Chroma stores the untruncated text, so BM25 matches every part name regardless, and only the
+dense vector gives them up.
+
+### Why the caption prompt caps length at 120 words
+
+This was tested rather than assumed. The cap was removed, the same 19 pages re-captioned, and the result
+measured:
+
+| | with the cap | without it |
+|---|---:|---:|
+| median caption | 100 words | **185 words** |
+| longest caption | 119 words | **424 words** |
+| chunks truncated by the embedder | 1 of 19 | **11 of 19** |
+
+The descriptions were genuinely more complete without the cap. They were also unusable, and page 94 shows
+why. Its merged caption runs 536 word-pieces, and because a merged caption narrates the first page's
+sub-steps before describing what the facing page does to them, the payoff sentence always lands last:
+
+```
+p094 document: 536 word-pieces, MiniLM reads the first 256
+"cantilever" first appears at ~piece 450  ->  TRUNCATED AWAY
+```
+
+The only page in the booklet that shows a cantilever stopped being retrievable for the word *cantilever*.
+A query for `cantilever over a support` no longer returned it at all.
+
+So the cap stays, and the prompt now carries the measurement as its justification. The real fix is a wider
+window rather than shorter captions — at 512 word-pieces only 2 of those 19 chunks would truncate, and the
+cantilever sentence would survive. `bge-small-en-v1.5` offers that at the same 384 dimensions, and
+`jina-embeddings-v2-small-en` offers 8192 at a similar parameter count. Both cost a PyTorch dependency
+(+555 MB, roughly doubling the image), which is why this is deferred rather than done: the right moment to
+spend it is when a captioning run over the full corpus says the cap is costing real description, not on the
+strength of 19 pages.
 
 ## Data versioning
 

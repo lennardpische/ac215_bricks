@@ -57,6 +57,14 @@ named at all — they are plain stacking and tiling, and were described as such.
 "cantilever" appears once in the corpus, on the page that shows one. That restraint is the point:
 if every stacking step claimed to cantilever, the one real cantilever would be unfindable.
 
+## caption-length.txt — does the 120-word cap earn its place?
+
+A controlled comparison rather than a pipeline log: the same 19 pages captioned twice, once with the
+cap in the prompt and once without, with word-pieces counted by the tokenizer the embedder itself uses.
+Uncapped captions are more complete and measurably less usable — 11 of 19 truncate instead of 1, and
+page 94's only mention of a cantilever lands at word-piece 450 of 536, past where the embedder stops
+reading. The cap was restored on the strength of this, and the prompt now carries the numbers.
+
 ## Known gaps in this run
 
 - One booklet of fifteen, and 29 of its 108 pages.

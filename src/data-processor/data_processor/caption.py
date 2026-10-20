@@ -139,9 +139,14 @@ it -- do not report its absence. "Nothing spans or projects" puts the words a te
 search looks for into a step that does not have one, which is the same failure as a wrong \
 label.
 
-**Length.** Describe the whole step -- every sub-step, every piece placed. Do not pad and do \
-not repeat yourself, but do not drop a sub-step to be brief either: a missing sub-step is a \
-hole in the index, and nothing downstream can recover it.
+**Length.** Keep each step's description under 120 words. Describe every sub-step and every \
+piece placed within that budget -- do not pad, do not repeat yourself, and do not drop a \
+sub-step to be brief. The limit is not arbitrary: the embedding model reads 256 word-pieces \
+and the building name and parts list are added to your text afterwards, so about 160 words \
+is all that reaches the vector and anything past it is silently lost. Measured without this \
+limit, descriptions ran to a median of 185 words and 11 of 19 chunks were truncated -- \
+including the one page in the booklet that shows a cantilever, whose only mention of it fell \
+past the cut and became invisible to search.
 
 Do not invent part names you cannot see. If a shape is unclear, describe it plainly."""
 
