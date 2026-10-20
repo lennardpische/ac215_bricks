@@ -29,7 +29,11 @@ services:
       # wrong path meant nothing survived `compose down`.
       - chroma_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      # chromadb:latest ships no curl, and /api/v1/heartbeat returns 410 on Chroma 1.x --
+      # it moved to /api/v2. The old check could never pass, so chromadb sat "unhealthy"
+      # forever and every service with `condition: service_healthy` refused to start.
+      # urlopen raises on a non-200, which is the exit code docker wants.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v2/heartbeat')"]
       interval: 10s
       timeout: 5s
       retries: 5
