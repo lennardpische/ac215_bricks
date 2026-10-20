@@ -228,6 +228,36 @@ lecture's worked example.
 
 Run logs and a sample retrieval in [evidence/](evidence/).
 
+## Looking ahead
+
+**The embedding model is the ceiling.** Everything else in this container is a knob you can turn;
+this is the one choice that bounds what the rest can achieve. `all-MiniLM-L6-v2` reads 256
+word-pieces — about 120 words of caption once the building name and parts list are added — and that
+limit is currently enforced by *asking the model to write less*. That is the wrong end of the
+problem: we are shortening descriptions to fit an encoder rather than choosing an encoder that fits
+the descriptions.
+
+| | tokens | dims | what it would take |
+|---|---:|---:|---|
+| all-MiniLM-L6-v2 (current) | 256 | 384 | — |
+| bge-small-en-v1.5 | 512 | 384 | +PyTorch; a query-side prefix; 2 of 19 still truncate |
+| jina-embeddings-v2-small-en | 8192 | 512 | +PyTorch; nothing truncates; no prefix needed |
+
+Any swap invalidates the index: query and chunks must be encoded by the same model, so everything
+is re-embedded. That is free and local, but it is a full re-run, and `COLLECTION` has to change or
+be deleted first — Chroma refuses to open a collection with a different embedding function.
+`embed` reports the truncation count on every run, so the number that decides this will be there
+after the first full-corpus pass.
+
+**Supplementary: the prompts.** Four LLM calls (captioning, query rewriting, re-ranking, and the
+two Self-RAG checks), written once and tuned by hand. Three concrete improvements: put the
+reasoning fields *before* the verdicts they are meant to inform, since JSON is generated in schema
+order and a trailing `why` is post-hoc narration; delimit injected documents with XML tags rather
+than `[0]`/`[1]` markers, which model-written prose can forge; and cache the ~1,000-token caption
+system prompt, which is identical across every call of a ~2,400-call corpus run.
+
+`WALKTHROUGH.md` has the measurements behind both.
+
 ## Known limitations
 
 - Only 15 of the 66 Architecture sets have manuals in this snapshot, so the corpus is 15 booklets.

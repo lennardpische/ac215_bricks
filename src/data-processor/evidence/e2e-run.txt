@@ -1,0 +1,43 @@
+$ DATA_DIR=./data ANTHROPIC_API_KEY=sk-ant-... uv run pytest -m e2e -s
+
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-9.1.1, pluggy-1.7.0
+rootdir: /Users/josh/Desktop/215/src/data-processor
+configfile: pyproject.toml
+collected 66 items / 65 deselected / 1 selected
+
+tests/test_end_to_end.py   embedded 5/5
+
+claude-opus-5-5  in=4542 out=277
+build_instructions, 1 step(s) -> 1 chunk(s)
+21005-1/b1/p012/s1
+Fallingwater (21005-1), step 1: On the dark grey baseplate, pieces are laid along the
+front long edge near the left end. One tan 1x4 plate runs along the left short edge at
+the front corner, with a tan 2x2 corner plate beside it. Three trans-clear 1x2 tiles
+follow in a row along the front edge, leav
+.
+
+================= 1 passed, 65 deselected, 7 warnings in 6.47s =================
+
+
+What this proves, stage by stage
+--------------------------------
+1. render       page 12 of the Fallingwater booklet -> PNG (asserted on the magic bytes)
+2. caption      a live Messages API call: the image block, the strict JSON schema in
+                output_config, and the page_type enum all accepted. 4542 input tokens
+                (the rendered page plus the ~1000-token system prompt), 277 out.
+3. from_caption one step -> one chunk record, with a non-empty body and a parts list
+4. embed        the chunk plus four decoys into a throwaway in-memory collection
+5. retrieve     TWICE:
+                  a. by name and step -- the real chunk beat every decoy, and both the
+                     dense and the lexical retriever contributed to its rank
+                  b. by content ("the first plates laid on the baseplate") -- so the
+                     test checks that what the MODEL wrote is findable, not just the
+                     metadata the pipeline attached
+
+Cost: about 2.4 cents. The test writes nothing to disk and never opens the persistent
+collection, so it is safe to re-run.
+
+Note: the first run of this test failed -- it asserted against result["page_type"] when
+caption_pages returns {"caption", "usage", "model"}. The offline suite could not have
+caught that, which is the whole argument for the test existing.

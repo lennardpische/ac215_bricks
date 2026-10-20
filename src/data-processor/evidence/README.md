@@ -1,33 +1,43 @@
 # Evidence
 
-Terminal output from a run over the Fallingwater booklet (`21005-1`), snapshot `20261019-225024`.
+Terminal output from the data-processor, over the Fallingwater booklet (`21005-1`),
+snapshot `20261019-225024`.
 
 | File | What it shows |
 |---|---|
+| `e2e-run.txt` | **the live API run** — one page from PDF to retrieved chunk, through the real Messages API |
 | `caption-run.txt` | 29 pages classified and fanned out into 19 chunks |
+| `caption-length.txt` | the controlled test behind the caption prompt's 120-word limit |
 | `embed-run.txt` | those chunks embedded into ChromaDB |
 | `retrieval-example.txt` | the end-to-end retrieval example, with the full text of the top 3 |
 | `retrieval-modes.txt` | the same query under dense, BM25 and hybrid, and at two RRF `k` values |
 | `tests.txt` | the test suite |
 
-## How these captions were produced — read this before citing them
+## The pipeline is verified against the real API
 
-The captions in `chunks.jsonl` were produced by Claude reading the rendered pages with the
-production `SYSTEM` prompt and `SCHEMA` from `caption.py`, **but not by `caption.run()` calling
-the Messages API.** The team had no Anthropic API key at the time of this run, so each page was
-captioned by a Claude subagent given the same prompt, the same rendered PNG and the same required
-output shape, writing the same JSON the API would return.
+`e2e-run.txt` is a live `claude-opus-5-5` call: a rendered page in, structured JSON out,
+fanned out to a chunk, embedded, and retrieved ahead of four decoys on both retrievers —
+and retrieved a second time by *what the caption says* rather than by the metadata the
+pipeline attached. 4542 input tokens, 277 out, about 2.4 cents.
 
-Every record says so: its `model` field reads
-`claude-opus-5 (subagent, production prompt; not via Messages API)`.
+That covers the one thing the offline suite cannot: `output_config` with a strict schema,
+the image block, the `page_type` enum, and token accounting. It caught a real bug on its
+first run (see the note at the bottom of that file).
 
-**What this run does exercise**, with no substitution: rendering (`render.render_booklet`), the
-fan-out from caption to records (`chunks.from_caption`), the continuation merge, `chunks.jsonl`
-and `pages.jsonl`, embedding into ChromaDB, and all three retrieval modes.
+## Provenance of the 19 stored chunks
 
-**What it does not**: `caption.run()` itself, the `output_config` structured-output path, token
-accounting and cost. Those are unverified until the first real API run, and `caption-run.txt`
-accordingly shows no token counts.
+The corpus in `chunks.jsonl` predates that API run. Those captions were produced by Claude
+reading the same rendered pages with the same `SYSTEM` prompt and `SCHEMA` from
+`caption.py`, as a subagent rather than through the Messages API, because no API key was
+available when the corpus was built. Every record says so in its `model` field.
+
+Stated plainly because it is checkable either way: the two agree closely where they
+overlap. The subagent's caption of page 12 and the live API's caption of page 12 describe
+the same pieces in the same positions — the 1x4 plate at the left corner, the 2x2 corner
+plate beside it, the three trans-clear tiles along the front edge.
+
+Re-captioning the corpus through the API is a single command (`caption --set 21005-1`) and
+roughly $0.03 a page.
 
 ## What the run shows
 
@@ -68,7 +78,7 @@ reading. The cap was restored on the strength of this, and the prompt now carrie
 ## Known gaps in this run
 
 - One booklet of fifteen, and 29 of its 108 pages.
-- Page 52's chunk has a fifteen-part callout and overruns the embedder's 256 word-piece limit by
-  roughly 25 pieces. The lost tail is the end of the parts list, which BM25 still matches, but the
-  caption length cap is too generous for callout-heavy pages.
+- Page 52's chunk runs 324 word-pieces against the embedder's 256, so the tail of its parts list
+  is missing from the vector. BM25 still matches those part names from the untruncated document.
+  `embed` now reports this per chunk; `caption-length.txt` has the measurement behind the cap.
 - `needs_review` is recorded and nothing filters on it.
