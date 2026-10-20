@@ -6,8 +6,8 @@
 #   data-collector  -> /data/raw/                     (Nate)
 #   data-processor  -> /data/processed/, chromadb     (Josh)
 #   compiler        -> /data/outputs/<run-id>/        (Gianfranco's code, Lenny's container)
-#   api-service     -> reads /data, serves :8000      (Elvin)
-# Services without a Dockerfile yet are placeholders: `docker compose build <name>` builds one at a time.
+#   api-service     -> reads and writes /data/outputs/, serves :8000; runs the compiler in its own image   (Elvin)
+# .env is optional at build time (required: false); `make run` needs the keys in it (see .env.example).
 
 x-data: &data
   volumes:
@@ -16,7 +16,8 @@ x-data: &data
 services:
   # ChromaDB Vector Database (the retrieval index data-processor writes and api-service reads)
   chromadb:
-    image: chromadb/chroma:latest
+    # Pinned to the client version data-processor locks (chromadb 1.5.9 in its uv.lock): `latest` moved under us.
+    image: chromadb/chroma:1.5.9
     container_name: mlops-chromadb
     restart: unless-stopped
     environment:
@@ -25,11 +26,13 @@ services:
     ports:
       - "${CHROMA_PORT:-8001}:8000"
     volumes:
-      # chromadb:latest persists to /data, not /chroma/chroma -- mounting the volume at the
+      # chromadb 1.x persists to /data, not /chroma/chroma -- mounting the volume at the
       # wrong path meant nothing survived `compose down`.
       - chroma_data:/data
+    # The image has bash but no curl, and 1.x serves /api/v2 (/api/v1 answers 410). So: a raw HTTP request over
+    # bash's /dev/tcp, healthy when the status line says 200. data-processor waits for this.
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,7 +45,8 @@ services:
   data-collector:
     build: src/data-collector
     env_file:
-      - .env
+      - path: .env
+        required: false
     volumes:
       - ./data:/data
       - ${SECRETS_DIR:-${HOME}/secrets}:/secrets:ro
@@ -52,7 +56,8 @@ services:
     <<: *data
     build: src/data-processor
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -78,7 +83,8 @@ services:
     container_name: mlops-api-service
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -101,15 +107,18 @@ services:
       retries: 3
       start_period: 40s
 
-  # MCP Server (from the template; not part of Milestone 2)
+  # MCP Server (from the template; not part of Milestone 2). Behind a profile so `docker compose up/build`
+  # skip it until src/mcp-service has a Dockerfile: `docker compose --profile mcp up` to include it.
   mcp-server:
+    profiles: [mcp]
     build:
       context: ./src/mcp-service
       dockerfile: Dockerfile
     container_name: mlops-mcp-server
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - MCP_PORT=8080
       - API_SERVICE_URL=http://api-service:8000
