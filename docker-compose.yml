@@ -29,18 +29,18 @@ services:
       # wrong path meant nothing survived `compose down`.
       - chroma_data:/data
     healthcheck:
-      # chromadb:latest ships no curl, and /api/v1/heartbeat returns 410 on Chroma 1.x --
-      # it moved to /api/v2. The old check could never pass, so chromadb sat "unhealthy"
-      # forever and every service with `condition: service_healthy` refused to start.
-      # Tries python (the image runs a Python server, so it is there) and falls back to
-      # curl, rather than betting the whole startup on which binary the image happens to
-      # ship. urlopen and `curl -f` both fail on a non-200, which is what docker reads.
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v2/heartbeat')\" 2>/dev/null || curl -fsS http://localhost:8000/api/v2/heartbeat >/dev/null 2>&1"]
+      # chromadb/chroma:latest has no curl, no wget and no python -- Chroma 1.x serves from
+      # a Rust binary, and the image carries little else. The old check shelled out to curl
+      # and exited 127 every time, so chromadb was permanently "unhealthy" and every service
+      # with `condition: service_healthy` refused to start.
+      # bash is present, so /dev/tcp does a real HTTP request with no dependencies at all.
+      # /api/v1/heartbeat answers 410 on this version; the endpoint moved to /api/v2.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200'"]
       interval: 10s
       timeout: 5s
       retries: 5
-      # Chroma needs a few seconds to bind the port; without this, boot-time failures eat
-      # the retry budget.
+      # Chroma takes a few seconds to bind the port; without this, boot-time failures spend
+      # the retry budget before the server is up.
       start_period: 15s
     networks:
       - mlops-network
