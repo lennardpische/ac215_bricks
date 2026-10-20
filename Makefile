@@ -9,11 +9,12 @@ LIMIT ?= 15
 # Widen with: make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100
 SETS ?= --set 21005-1
 MAX_PAGES ?= 25
+Q ?= "cantilever over a support"
 
 # Services that have a Dockerfile today. Add yours here when it builds.
 SERVICES := compiler data-collector data-processor
 
-.PHONY: build run scrape pull-data caption embed compile validate export pipeline app test shell
+.PHONY: build run scrape pull-data caption embed compile validate export pipeline app query test shell
 
 build:
 	$(COMPOSE) build $(SERVICES)
@@ -35,6 +36,9 @@ caption:               # Josh's container: manual pages -> chunks.jsonl. COSTS M
 
 embed:                 # Josh's container: chunks.jsonl -> ChromaDB. No API calls.
 	$(COMPOSE) run --rm data-processor embed
+
+query:                 # Josh's container: search the index. No API calls. Q="..." to set the query.
+	$(COMPOSE) run --rm data-processor query $(Q) $(QUERY_ARGS)
 
 compile:
 	$(COMPOSE) run --rm compiler compile --buildings $(BUILDINGS) --target $(TARGET) --run-id $(RUN_ID)

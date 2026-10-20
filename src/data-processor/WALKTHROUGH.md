@@ -44,7 +44,7 @@ uv run data-processor query "cantilever over a support" # free, local
 ```
 
 `try-page` before `caption` is the whole point of having it: if the key or the request
-shape is wrong you find out for three cents instead of mid-run.
+shape is wrong you find out for two and a half cents instead of mid-run.
 
 **Running locally, export the key rather than sourcing `.env`.** That file sets
 `CHROMA_HOST=chromadb` and `CHROMA_PORT=8001` for the compose network — the hostname only
@@ -55,9 +55,9 @@ there: *"Could not connect to a Chroma server. Are you sure it is running?"*. Wi
 `CHROMA_HOST` unset, `store.client()` falls back to the on-disk collection under
 `$DATA_DIR/processed/chroma`, which is what you want on a laptop.
 
-Costs about $0.03 a page — a rendered page is ~2,400 image tokens plus a ~1,000-token
+Costs about $0.024 a page — a rendered page is ~2,400 image tokens plus a ~1,000-token
 system prompt, and roughly 300 tokens come back. A bare `caption` with no `--max-pages` is
-all fifteen booklets, 2,376 pages, on the order of $60.
+all fifteen booklets, 2,376 pages, about $56.
 
 ## Decisions and why (likely TF questions)
 
@@ -83,7 +83,7 @@ the cantilever only exists once page 95 shows the merge.
 
 **Why Claude for re-ranking instead of a cross-encoder?**
 Lecture 5's re-ranker is a BERT-like cross-encoder, and the standard ones ship with
-PyTorch — roughly doubling a 2.2 GB image. One Claude call scores all 50 candidates at
+PyTorch, whose linux wheel alone is 555 MB — roughly doubling a 2.2 GB image. One Claude call scores all 50 candidates at
 once for less than that dependency costs, and the stage is off by default.
 
 **Why both BM25 and vectors?**

@@ -1,0 +1,35 @@
+$ docker compose up -d chromadb
+Container mlops-chromadb  Running
+
+$ docker inspect --format "{{.State.Health.Status}}" mlops-chromadb
+healthy
+
+$ make embed
+docker compose run --rm data-processor embed
+embedding 19 chunks from /data/processed/20261019-225024/chunks.jsonl
+  truncated  21005-1/b1/p052/s10  324 word-pieces, 68 past the 256 the embedder reads
+  1/19 chunks exceed 256 word-pieces -- the tail of each is missing from its vector (BM25 still reads it in full)
+  embedded 19/19
+embedded 19 chunks into collection 'manual_steps' (19 total)
+
+$ make query Q="cantilever over a support"
+docker compose run --rm data-processor query "cantilever over a support" 
+query: 'cantilever over a support'   mode=hybrid   19 chunks indexed
+
+1. 0.0164  Fallingwater (21005-1) page 94, step 5  [dense #1, bm25 #1]
+   Fallingwater (21005-1), step 5: 5.1 A tan 2x6 plate and a 2x4 plate are joined edge to edge into one slab.
+
+$ docker compose down && docker compose up -d chromadb && make query   # does the index survive?
+query: 'cantilever over a support'   mode=hybrid   19 chunks indexed
+
+The container, not the code. Everything above runs through docker compose against the
+chromadb service, reading /data inside the container rather than a local folder.
+
+Four things it establishes:
+  - chromadb reports healthy. It could not before: the healthcheck shelled out to curl,
+    which chromadb/chroma:latest does not ship, so it exited 127 on every probe and every
+    service with `condition: service_healthy` refused to start.
+  - the path is /data/processed/..., so the bind mount and DATA_DIR are both working.
+  - the truncation counter runs here too, naming the one chunk over the embedder's window.
+  - the collection survives `compose down`. chromadb:latest persists to /data, and the
+    volume had been mounted at /chroma/chroma, so nothing used to survive a restart.

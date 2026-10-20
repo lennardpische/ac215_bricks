@@ -1,3 +1,0 @@
-embedding 19 chunks from /Users/josh/Desktop/215/data/processed/20261019-225024/chunks.jsonl
-  embedded 19/19
-embedded 19 chunks into collection 'manual_steps' (19 total)

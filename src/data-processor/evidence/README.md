@@ -8,7 +8,7 @@ snapshot `20261019-225024`.
 | `e2e-run.txt` | **the live API run** — one page from PDF to retrieved chunk, through the real Messages API |
 | `caption-run.txt` | 29 pages classified and fanned out into 19 chunks |
 | `caption-length.txt` | the controlled test behind the caption prompt's 120-word limit |
-| `embed-run.txt` | those chunks embedded into ChromaDB |
+| `container-run.txt` | the containerized pipeline: chromadb healthy, embed, query, and the index surviving a restart |
 | `retrieval-example.txt` | the end-to-end retrieval example, with the full text of the top 3 |
 | `retrieval-modes.txt` | the same query under dense, BM25 and hybrid, and at two RRF `k` values |
 | `tests.txt` | the test suite |

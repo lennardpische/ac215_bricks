@@ -29,21 +29,22 @@ does.
 
 | Stage | Command | Cost | What it does |
 |---|---|---|---|
-| caption | `docker compose run --rm data-processor caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |
+| caption | `make caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |
 | embed | `make embed` | free, local | `chunks.jsonl` → ChromaDB |
-| query | `docker compose run --rm data-processor query "..."` | free, local | hybrid search over the index |
+| query | `make query Q="spanning a gap"` | free, local | hybrid search over the index |
 
-`make embed` already exists. `make caption` and `make query` do not yet — ask Lenny to add them alongside
-`SERVICES := compiler data-collector data-processor`.
+`make run` chains all of them: `scrape → caption → embed → compile → validate → export`. Captioning is the
+only step that costs money, so it is bounded by default — one booklet's first 25 pages. Widen with
+`make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100`.
 
 ## Run
 
 From the repo root, after `make build`, `cp .env.example .env` and `make pull-data ONLY=manuals,rebrickable`:
 
 ```
-docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2 cents
-docker compose run --rm data-processor caption --set 21005-1              # one booklet, ~$2
-docker compose run --rm data-processor caption                            # all 15, ~$40
+docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2.4 cents
+docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$3
+docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$56
 docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
 docker compose run --rm data-processor query "how do I support an overhang"
 docker compose run --rm data-processor pages                              # list booklets, no API calls
@@ -138,7 +139,7 @@ Three optional stages, all off by default and all costing API calls:
 | `--self-rag` | Self-RAG | the **Retrieve** token (is a search worth doing?) and **IsREL** (drop chunks that don't bear on the query) |
 
 Re-ranking uses Claude rather than a cross-encoder deliberately: the usual cross-encoder ships with PyTorch,
-which would take this image from 2.2 GB to roughly 6 GB. Self-RAG's other two tokens, **IsSUP** and **IsUSE**,
+whose linux wheel is 555 MB before its CUDA dependencies -- enough to roughly double this 2.2 GB image. Self-RAG's other two tokens, **IsSUP** and **IsUSE**,
 grade a *generated* answer against its context — Milestone 2 has no generation step, so they arrive in
 Milestone 3 with the massing-program prompt.
 
@@ -150,7 +151,7 @@ Chroma embeds both the stored chunks and the query with it, which is what makes 
 The collection is created with `{"hnsw:space": "cosine"}`. Chroma's default is squared L2; for normalised
 sentence embeddings that ranks the same, but cosine distance is bounded 0–2 and reads as a similarity.
 
-The model is **baked into the image at build time**. Chroma otherwise downloads 80 MB of ONNX on first use and
+The model is **baked into the image at build time**. Chroma otherwise downloads 90 MB of ONNX on first use and
 caches it under `$HOME`, and containers run with `--rm`, so every `make embed` would fetch it again.
 
 **Measured truncation:** the embedder stops at 256 word-pieces, which for this text is about **170 words**
@@ -226,7 +227,7 @@ times across runs is given up on.
 docker compose run --rm --no-deps --entrypoint pytest data-processor -q
 ```
 
-46 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+65 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
 none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
 than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
 lecture's worked example.

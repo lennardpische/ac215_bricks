@@ -2,7 +2,7 @@ $ DATA_DIR=./data ANTHROPIC_API_KEY=sk-ant-... uv run pytest -m e2e -s
 
 ============================= test session starts ==============================
 platform darwin -- Python 3.13.2, pytest-9.1.1, pluggy-1.7.0
-rootdir: /Users/josh/Desktop/215/src/data-processor
+rootdir: .
 configfile: pyproject.toml
 collected 66 items / 65 deselected / 1 selected
 

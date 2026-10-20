@@ -31,5 +31,5 @@
   p104  non_instruction     0 chunk(s)
 
 29 pages -> 19 chunks
-chunks -> /Users/josh/Desktop/215/data/processed/20261019-225024/chunks.jsonl
-log    -> /Users/josh/Desktop/215/data/processed/20261019-225024/pages.jsonl
+chunks -> ./data/processed/20261019-225024/chunks.jsonl
+log    -> ./data/processed/20261019-225024/pages.jsonl

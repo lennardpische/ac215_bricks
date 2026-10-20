@@ -7,8 +7,9 @@ which is more accurate and far slower -- hence the two stages: retrieve 50 cheap
 re-rank those 50 carefully into the top 5.
 
 The lecture's re-ranker is a cross-encoder (a BERT-like model over the pair). We use
-Claude instead, for one reason: the usual cross-encoder ships with PyTorch, which would
-take this image from 2.2 GB to roughly 6 GB. A single call that scores all candidates at
+Claude instead, for one reason: the usual cross-encoder ships with PyTorch, whose
+linux wheel is 555 MB before its CUDA dependencies -- enough to roughly double a 2.2 GB
+image. A single call that scores all candidates at
 once costs less than loading that dependency, and the stage is off by default.
 """
 
