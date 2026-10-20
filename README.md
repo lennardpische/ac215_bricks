@@ -12,7 +12,7 @@ version is [M2_BRIEF.md](M2_BRIEF.md).
 ## Project structure
 
 The layout follows the course template ([dlops-io/project-setup-template, milestone2](https://github.com/dlops-io/project-setup-template/tree/milestone2)).
-Only `compiler/` is filled in today; the other folders are template placeholders until their owner builds them.
+`compiler/` and `api-service/` are filled in today; the other folders are template placeholders until their owner builds them.
 
 ```
 .
@@ -25,8 +25,8 @@ Only `compiler/` is filled in today; the other folders are template placeholders
     ├── compiler/             # compile -> validate -> export (Gianfranco's JS, Lenny's container)   BUILT
     ├── data-collector/       # scrape manuals, Rebrickable tables, LDraw models -> /data/raw/   (Nate)
     ├── data-processor/       # chunk, caption, embed -> /data/processed/ + ChromaDB              (Josh)
-    ├── api-service/          # FastAPI: pick a building, Generate, score, download .ldr          (Elvin)
-    ├── frontend-app/         # Web UI, only if it is separate from api-service                   (Elvin)
+    ├── api-service/          # FastAPI + page: pick a building, Generate, 3D view, score, .ldr  (Elvin)   BUILT
+    ├── frontend-app/         # empty until M4: the M2 page is served by api-service              (Elvin)
     ├── mcp-service/          # template placeholder, not used in Milestone 2
     ├── model-training/       # template placeholder, not used in Milestone 2
     ├── model-deploy/         # template placeholder, not used in Milestone 2
@@ -56,14 +56,14 @@ Prerequisites: Docker with Compose v2.
 ```bash
 git clone <repo> && cd ac215_bricks && git switch milestone2
 cp .env.example .env            # edit values if you need any; the compiler needs none
-make build                      # builds every service listed in SERVICES in the Makefile (compiler today)
+make build                      # builds every service listed in SERVICES in the Makefile (compiler, api-service)
 make pipeline                   # 12 buildings at 1500 pieces -> data/outputs/latest/
 cat data/outputs/latest/metrics.csv
-make test                       # 6 tests inside the compiler container
+make test                       # the compiler's and api-service's tests, inside their containers
+make app                        # the app on http://localhost:8000 (details: src/api-service/README.md)
 ```
 
-When the other services land: `make run` (scrape, embed, compile, validate, export) and `make app`
-(http://localhost:8000). ChromaDB on its own: `docker compose up -d chromadb`.
+When the other services land: `make run` (scrape, embed, compile, validate, export). ChromaDB on its own: `docker compose up -d chromadb`.
 
 | Service    | Address               |
 |------------|-----------------------|
