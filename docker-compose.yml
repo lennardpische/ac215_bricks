@@ -32,11 +32,16 @@ services:
       # chromadb:latest ships no curl, and /api/v1/heartbeat returns 410 on Chroma 1.x --
       # it moved to /api/v2. The old check could never pass, so chromadb sat "unhealthy"
       # forever and every service with `condition: service_healthy` refused to start.
-      # urlopen raises on a non-200, which is the exit code docker wants.
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v2/heartbeat')"]
+      # Tries python (the image runs a Python server, so it is there) and falls back to
+      # curl, rather than betting the whole startup on which binary the image happens to
+      # ship. urlopen and `curl -f` both fail on a non-200, which is what docker reads.
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v2/heartbeat')\" 2>/dev/null || curl -fsS http://localhost:8000/api/v2/heartbeat >/dev/null 2>&1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      # Chroma needs a few seconds to bind the port; without this, boot-time failures eat
+      # the retry budget.
+      start_period: 15s
     networks:
       - mlops-network
 
