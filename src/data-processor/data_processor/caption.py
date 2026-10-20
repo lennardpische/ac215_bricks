@@ -139,9 +139,9 @@ it -- do not report its absence. "Nothing spans or projects" puts the words a te
 search looks for into a step that does not have one, which is the same failure as a wrong \
 label.
 
-**Length.** Keep each step's description under 120 words. The embedding model truncates at \
-256 word-pieces and the building name and parts list are added to the text afterwards, so a \
-longer description silently loses its tail. Be specific and compact rather than discursive.
+**Length.** Describe the whole step -- every sub-step, every piece placed. Do not pad and do \
+not repeat yourself, but do not drop a sub-step to be brief either: a missing sub-step is a \
+hole in the index, and nothing downstream can recover it.
 
 Do not invent part names you cannot see. If a shape is unclear, describe it plainly."""
 

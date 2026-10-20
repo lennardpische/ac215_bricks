@@ -75,3 +75,30 @@ def test_a_second_run_skips_what_the_first_finished(monkeypatch, tmp_path):
     client = fakes.SequenceClient([])          # no payloads: a second call would IndexError
     stats = caption.run(client, BOOK, NAMES, "s", **kw)
     assert stats.get("already done") == 1 and client.calls == 0
+
+
+def test_resuming_does_not_duplicate_a_page_its_continuation_merges_into(
+        monkeypatch, tmp_path):
+    """p52 was captioned in an earlier run; the resumed run reaches p53, its continuation.
+
+    The merge re-describes p52, which is already in chunks.jsonl under the same id. The
+    better merged version should replace it, not sit beside it as a second record.
+    """
+    c, p = tmp_path / "chunks.jsonl", tmp_path / "pages.jsonl"
+    chunks.write(c, chunks.from_caption(
+        fakes.caption(steps=[fakes.step("10", "builds a module off-model")]),
+        set_num="21005-1", name="Fallingwater", booklet=1, page=52,
+        snapshot_id="20261019-225024", model="fake"))
+    runlog.log_page(p, set_num="21005-1", booklet=1, page=52, ok=True,
+                    page_type="build_instructions", needs_review=False, review_reason="",
+                    chunks=1, merged_into=None, input_tokens=1, output_tokens=1)
+
+    monkeypatch.setattr(caption.render, "render_booklet",
+                        lambda path, pages=None: iter([(52, b"png"), (53, b"png")]))
+    merged = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
+    caption.run(fakes.SequenceClient([fakes.CONTINUATION, merged]), BOOK, NAMES,
+                "20261019-225024", chunks_path=c, pages_path=p, log=None)
+
+    recs = chunks.read(c)
+    assert len(recs) == 1, f"resume duplicated the record: {len(recs)} rows"
+    assert "attaches it" in recs[0]["text"], "the merged version should win"

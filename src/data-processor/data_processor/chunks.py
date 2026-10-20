@@ -68,10 +68,31 @@ def write(path: Path, records) -> int:
 
 # Loads chunks.jsonl from disk into a list of records. Returns [] if it doesn't exist.
 def read(path: Path) -> list[dict]:
+    """Records from chunks.jsonl, one per id, the last write winning.
+
+    Two things this has to survive, both of them normal rather than exceptional:
+
+    A killed run can leave half a line at the end of the file. Skipping it keeps the
+    promise the module docstring makes -- that an interrupted run keeps everything
+    captioned so far -- which a hard JSONDecodeError would break for the whole corpus.
+
+    The file is append-only, so the same id can legitimately appear twice: a resumed run
+    that re-captions a page together with its continuation writes a better version of a
+    record it already wrote. Keeping the last is exactly what `upsert` does downstream,
+    so the file and the collection agree instead of drifting.
+    """
     if not path.exists():
         return []
-    with path.open() as fh:
-        return [json.loads(line) for line in fh if line.strip()]
+    latest: dict[str, dict] = {}
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue                  # truncated final line from a killed run
+        latest[chunk_id(rec["set_num"], rec["booklet"], rec["page"], rec.get("step"))] = rec
+    return list(latest.values())
 
 # Turns one caption response into zero or more chunk records, one per step.
 def from_caption(caption: dict, *, set_num: str, name: str, booklet: int, page: int,

@@ -1,8 +1,10 @@
 """Command line for the data-processor container.
 
+    data-processor pages                                # list booklets and page counts
     data-processor try-page --set 21005-1 --page 52     # caption one page, print it
-    data-processor embed                                 # not built yet
-    data-processor query "<text>"                        # not built yet
+    data-processor caption --set 21005-1                # caption a whole set (COSTS MONEY)
+    data-processor embed                                # chunks.jsonl -> ChromaDB
+    data-processor query "spanning a gap"               # search the index
 
 try-page exists to check one page before spending anything on the full corpus: the whole
 pipeline rests on the captions being specific enough to retrieve on.

@@ -70,3 +70,31 @@ def test_write_appends_and_reads_back(tmp_path):
 
 def test_read_of_a_missing_file_is_empty_not_an_error(tmp_path):
     assert chunks.read(tmp_path / "nope.jsonl") == []
+
+
+def test_a_truncated_last_line_does_not_lose_the_file(tmp_path):
+    """A killed run leaves half a line. The captions before it must still load."""
+    path = tmp_path / "chunks.jsonl"
+    chunks.write(path, chunks.from_caption(fakes.TWO_CALLOUTS, page=85, **CTX))
+    with path.open("a") as fh:
+        fh.write('{"set_num": "21005-1", "booklet": 1, "pa')   # process died mid-write
+
+    recs = chunks.read(path)
+    assert [r["step"] for r in recs] == ["3", "4"]
+
+
+def test_a_rewritten_record_replaces_the_earlier_one(tmp_path):
+    """The file is append-only, so the same id can appear twice. The last write wins.
+
+    That is what upsert does when these records reach Chroma, so reading the file the
+    same way keeps the two from drifting apart.
+    """
+    path = tmp_path / "chunks.jsonl"
+    first = fakes.caption(steps=[fakes.step("10", "builds a module off-model")])
+    again = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
+    chunks.write(path, chunks.from_caption(first, page=52, **CTX))
+    chunks.write(path, chunks.from_caption(again, page=52, **CTX))
+
+    recs = chunks.read(path)
+    assert len(recs) == 1
+    assert recs[0]["text"] == "builds a module and attaches it"

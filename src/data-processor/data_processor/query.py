@@ -104,6 +104,18 @@ def search(collection, query: str, n: int = 5, mode: str = "hybrid",
     raise ValueError(f"unknown mode {mode!r}; use dense, bm25 or hybrid")
 
 
+# Returns a sort key that orders step labels by number rather than alphabetically.
+def _step_order(step: str) -> tuple[int, float, str]:
+    """Sorts "2" before "10".
+
+    Step labels are stored as strings because a page can carry "4a" or a deduplicated
+    "7-2", but sorting them as strings puts step 10 before step 2 -- which matters because
+    expand_to_page exists to hand the next stage a page in build order.
+    """
+    m = re.match(r"(\d+)", step or "")
+    return (0, int(m.group(1)), step) if m else (1, 0, step)
+
+
 # Returns every chunk from the same page as a hit, for fuller context.
 def expand_to_page(collection, hit: dict) -> list[dict]:
     """Every chunk from the same page as this hit, in step order.
@@ -117,5 +129,5 @@ def expand_to_page(collection, hit: dict) -> list[dict]:
         include=["documents", "metadatas"],
     )
     rows = list(zip(got["ids"], got["documents"], got["metadatas"]))
-    rows.sort(key=lambda r: r[2].get("step", ""))
+    rows.sort(key=lambda r: _step_order(r[2].get("step", "")))
     return [{"id": i, "document": d, "metadata": mm} for i, d, mm in rows]

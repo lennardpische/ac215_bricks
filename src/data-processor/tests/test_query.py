@@ -79,3 +79,17 @@ def test_unknown_mode_is_rejected():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+def test_expand_to_page_orders_steps_by_number_not_alphabetically():
+    """Step 10 comes after step 2. Sorted as strings it would come before it."""
+    assert [query._step_order(s) for s in ("2", "10")] == sorted(
+        [query._step_order(s) for s in ("2", "10")]
+    )
+    labels = ["10", "2", "9", "11", "3"]
+    assert sorted(labels, key=query._step_order) == ["2", "3", "9", "10", "11"]
+
+
+def test_step_order_tolerates_labels_that_are_not_numbers():
+    """Deduplicated labels like "7-2" and unlabelled "u1" must not raise."""
+    assert sorted(["u1", "4", "7-2"], key=query._step_order) == ["4", "7-2", "u1"]
