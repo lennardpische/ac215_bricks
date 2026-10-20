@@ -1,0 +1,38 @@
+END-TO-END RETRIEVAL EXAMPLE
+Corpus: 19 chunks from 29 captioned pages of Fallingwater (21005-1), snapshot 20261019-225024.
+Generated 2026-10-20T07:30:43Z
+
+Why this query: Milestone 1 measured 221-426 cells dropped on CCTV Headquarters and
+Taipei 101 because overhangs cannot be bridged (milestone1/baseline/README.md). This asks
+the index how LEGO's own designers solve that.
+
+$ docker compose run --rm data-processor query "how do I support a slab that projects past its support" -n 3
+
+query: 'how do I support a slab that projects past its support'   mode=hybrid   19 chunks indexed
+
+1. 0.0161  Fallingwater (21005-1) page 52, step 10  [dense #1, bm25 #3]
+   Fallingwater (21005-1), step 10: Built flat, then walled.
+10.1 A tan 1x4 plate butts against the right edge of a 4x4 plate.
+10.2 A 2x4 plate lies across the seam, overlapping both and locking them together.
+10.3 A 2x2 corner plate projects off the left corner; two 1x2 tiles smooth the top.
+10.4 1x3 bricks and a 2x2 corner brick wall the back and right.
+10.5 A 1x8 plate runs along the front-left edge, overhanging at both ends; panels close the right side.
+10.6 A 2x4 brick and plates fill the left block; a sloped 1x2 finishes the near corner.
+A white line carries to the facing page, where an arrow shows this module forming the right-hand end of the layered floor slab. Parts: 1x tan 2x4 plate, 1x tan 1x8 plate, 1x tan 2x2 corner plate, 2x tan 1x2 tile, 1x tan 1x1 tile, 2x tan 1x3 brick, 2x tan 1x2 plate, 2x tan 1x2x1 panel, 1x tan 1x1 brick, 1x tan 2x4 brick, 1x tan 4x4 plate, 1x tan 1x4 plate, 1x tan 1x1x1 corner panel, 1x tan 1x2 sloped brick with recessed stud, 1x tan 2x2 corner brick.
+
+2. 0.0161  Fallingwater (21005-1) page 94, step 5  [dense #2, bm25 #2]
+   Fallingwater (21005-1), step 5: 5.1 A tan 2x6 plate and a 2x4 plate are joined edge to edge into one slab.
+5.2 A 2x4 plate is laid across the seam, its ends on both plates, bridging the joint; a 1x2 plate goes at the left corner.
+5.3 Two 1x2 tiles run end to end along the front edge; a plate closes the left end.
+5.4 Turn the assembly over; a 1x4 plate runs along the left edge.
+5.5 Plates including the 2x2 corner plate fill the stepped inner edge.
+Facing page: red arrows lift this module onto the underside of the long tiled terrace slab at two studs; '=' shows them merged, the slab projecting far past its support - a cantilever. Parts: 1x tan 1x6 plate, 1x tan 1x4 plate, 1x tan 1x3 plate, 2x tan 1x2 plate, 1x tan 2x6 plate, 2x tan 2x4 plate, 1x tan 2x3 plate, 1x tan 2x2 corner plate, 2x tan 1x2 tile.
+
+3. 0.0156  Fallingwater (21005-1) page 99, step 1  [dense #3, bm25 #5]
+   Fallingwater (21005-1), step 1: A small flat tan slab built in five sub-steps, the tiles bridging the seam between the two base plates so they hold together.
+1.1 A tan 1x4 plate is joined along the long edge of a tan 2x4 plate, giving a flat 3x4 base.
+1.2 A tan 1x3 plate is added at the near edge and the first smooth tiles go down across the plate seam.
+1.3 A second tan 1x3 plate is attached along the opposite edge and further tiles are laid.
+1.4 The remaining tiles complete the smooth top.
+1.5 Turn the assembly over; the third tan 1x3 plate is pressed into the underside, seated between the tubes. Parts: 1x tan 2x4 plate, 3x tan 1x3 plate, 1x tan 1x4 plate, 3x tan 1x2 tile, 3x tan 2x2 tile.
+

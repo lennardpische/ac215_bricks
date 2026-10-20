@@ -1,0 +1,49 @@
+Does the 120-word cap in the caption prompt earn its place?
+==============================================================================
+
+Method: the same 19 pages captioned twice -- once with the cap in the prompt,
+once with it replaced by 'describe the whole step, do not pad'. Both runs used
+the same renderer, the same schema and the same reader. Word-pieces counted with
+the tokenizer the embedder itself uses, padding and truncation switched off.
+
+chunk                     CAPPED            UNCAPPED
+                 words    pieces     words    pieces
+------------------------------------------------------------------------------
+p012 s1            100       184       137       229
+p013 s2            105       206       174       288  <-- truncated
+p014 s3            110       209       218       337  <-- truncated
+p015 s4            102       185       226       334  <-- truncated
+p016 s5            101       174       201       298  <-- truncated
+p017 s6            105       191       185       281  <-- truncated
+p020 s9             88       126       188       253
+p021 s10            85       167       178       270  <-- truncated
+p022 s11            87       178       187       309  <-- truncated
+p023 s12            84       172       139       239
+p024 s13            86       176       141       238
+p025 s14           101       217       185       336  <-- truncated
+p052 s10           119       324       424       681  <-- truncated
+p085 s3             80       116       119       170
+p085 s4             72       128       134       199
+p093 s3             75       124       114       175
+p093 s4             70       116       116       169
+p094 s5            118       253       371       536  <-- truncated
+p099 s1            110       203       337       488  <-- truncated
+------------------------------------------------------------------------------
+truncated                      1                  11   of 19
+
+The uncapped captions are more complete and less usable. Page 94 is the case
+that settles it: its merged caption runs 536 word-pieces, and because a merged
+caption narrates the first page before describing what the facing page does to
+it, the conclusion always lands last --
+
+    "cantilever" first appears at word-piece 450 of 536;
+    the embedder reads 256, so it is not in the vector at all.
+
+The only page in the booklet showing a cantilever stopped being retrievable for
+the word. `query "cantilever over a support"` did not return it in the top 3.
+
+Conclusion: the cap stays, and the prompt now carries this measurement as its
+justification. The better fix is a wider window -- at 512 word-pieces only 2 of
+these 19 would truncate and the cantilever sentence would survive -- but that
+costs a PyTorch dependency and roughly doubles the image, so it waits for a run
+over the full corpus rather than 19 pages.

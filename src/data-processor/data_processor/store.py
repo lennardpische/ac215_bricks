@@ -1,0 +1,40 @@
+"""ChromaDB: where the vectors live.
+
+Two ways to reach it, because the container and a laptop are different situations:
+  - CHROMA_HOST set (docker compose sets it to the chromadb service) -> HTTP client
+  - otherwise -> a persistent on-disk client under /data/processed/chroma
+
+Same collection either way, so `embed` in the container and `query` on your laptop are
+talking about the same thing as long as ./data is the shared folder.
+"""
+
+import os
+
+import chromadb
+
+from . import config
+
+COLLECTION = "manual_steps"
+
+
+# Connects to ChromaDB over HTTP in the container, or to a local folder otherwise.
+def client():
+    host = os.environ.get("CHROMA_HOST")
+    if host:
+        return chromadb.HttpClient(host=host, port=int(os.environ.get("CHROMA_PORT", "8000")))
+    path = config.data_dir() / "processed" / "chroma"
+    path.mkdir(parents=True, exist_ok=True)
+    return chromadb.PersistentClient(path=str(path))
+
+
+# Returns the chunk collection, created with cosine distance.
+def collection(c=None):
+    """The collection, created with cosine distance.
+
+    Chroma's default is squared L2. For normalized sentence embeddings that ranks the
+    same, but cosine distance is bounded 0..2 and reads as a similarity, so the numbers
+    we print in the README mean something. It also keeps the ranking correct if the
+    embedding model is ever swapped for one that does not normalize.
+    """
+    c = c or client()
+    return c.get_or_create_collection(name=COLLECTION, metadata={"hnsw:space": "cosine"})

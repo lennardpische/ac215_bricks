@@ -1,0 +1,38 @@
+Retrieval compared across modes and RRF settings.
+Corpus: 19 chunks, 29 pages, snapshot 20261019-225024.
+Generated 2026-10-20T07:30:45Z
+
+QUERY: how do I support a slab that projects past its support
+
+  --mode dense
+    1. 0.3869  Fallingwater (21005-1) page 52, step 10
+    2. 0.3760  Fallingwater (21005-1) page 94, step 5
+    3. 0.3427  Fallingwater (21005-1) page 99, step 1
+
+  --mode bm25
+    1. 9.6389  Fallingwater (21005-1) page 85, step 3
+    2. 9.0787  Fallingwater (21005-1) page 94, step 5
+    3. 2.9971  Fallingwater (21005-1) page 52, step 10
+
+  --mode hybrid
+    1. 0.0161  Fallingwater (21005-1) page 52, step 10  [dense #1, bm25 #3]
+    2. 0.0161  Fallingwater (21005-1) page 94, step 5  [dense #2, bm25 #2]
+    3. 0.0156  Fallingwater (21005-1) page 99, step 1  [dense #3, bm25 #5]
+
+RRF ranking constant -- Lecture 5 slide 50:  sum_j  w_j / (k + r_j(d))
+  --rrf-k 0
+    1. 0.6667  Fallingwater (21005-1) page 52, step 10  [dense #1, bm25 #3]
+    2. 0.5357  Fallingwater (21005-1) page 85, step 3  [dense #14, bm25 #1]
+    3. 0.5000  Fallingwater (21005-1) page 94, step 5  [dense #2, bm25 #2]
+  --rrf-k 60
+    1. 0.0161  Fallingwater (21005-1) page 52, step 10  [dense #1, bm25 #3]
+    2. 0.0161  Fallingwater (21005-1) page 94, step 5  [dense #2, bm25 #2]
+    3. 0.0156  Fallingwater (21005-1) page 99, step 1  [dense #3, bm25 #5]
+
+LEXICAL QUERY: "1x8 plate" -- the case BM25 exists for
+  --mode bm25
+    1. 1.6610  Fallingwater (21005-1) page 22, step 11
+    2. 1.5601  Fallingwater (21005-1) page 25, step 14
+  --mode dense
+    1. 0.4310  Fallingwater (21005-1) page 52, step 10
+    2. 0.4078  Fallingwater (21005-1) page 85, step 3
