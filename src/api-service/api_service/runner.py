@@ -54,7 +54,7 @@ def generate(building: str, target: int, version: str = "0", force: bool = False
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=settings.compiler_timeout())
         except subprocess.TimeoutExpired as e:
             raise CompileError(f"compiler timed out after {e.timeout:.0f} s", str(e.stdout or "")) from e
-        log = "$ " + " ".join(cmd[1:]) + "\n" + p.stdout + p.stderr
+        log = "$ compiler " + " ".join(cmd[3:]) + "\n" + p.stdout + p.stderr    # cmd[:3] is `python -m compiler.cli`
         run_dir.mkdir(parents=True, exist_ok=True)
         log_file.write_text(log)
         if p.returncode != 0:

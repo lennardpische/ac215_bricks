@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BrickedUp</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- three.js for the 3D viewer, pinned to one version. The only thing the page loads from outside. -->
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>BrickedUp</h1>
+    <span class="tagline">Name a building, get a buildable brick model</span>
+    <span class="badge">Milestone 2 skeleton</span>
+  </header>
+
+  <main>
+    <!-- Left: what to build (M1 mock-up: input + the agent's log) -->
+    <section class="panel" id="input">
+      <h2>Building</h2>
+      <form id="generate-form">
+        <label for="building">Landmark</label>
+        <select id="building" required></select>
+        <p class="hint">Free-text names, addresses and photos come with the LLM in Milestone 3.</p>
+
+        <label for="target">Piece budget</label>
+        <input id="target" type="number" min="60" max="20000" step="10" value="1500">
+        <div class="presets">
+          <button type="button" data-target="300">300</button>
+          <button type="button" data-target="1500">1500</button>
+          <button type="button" data-target="3000">3000</button>
+        </div>
+
+        <label class="check"><input id="force" type="checkbox"> Re-run even if cached</label>
+        <button id="generate" type="submit" class="primary">Generate</button>
+      </form>
+
+      <h2>Compiler log</h2>
+      <pre id="log" class="log">Pick a building and press Generate.</pre>
+    </section>
+
+    <!-- Centre: the model -->
+    <section class="panel" id="viewer-panel">
+      <div class="viewer-head">
+        <h2 id="model-title">No model yet</h2>
+        <span id="model-sub" class="muted"></span>
+      </div>
+      <div id="viewer"><div id="viewer-msg" class="viewer-msg">The 3D model appears here.</div></div>
+      <p class="hint">Drag to orbit, scroll to zoom. Every part is drawn as a box in its LDraw colour; slopes and round bricks are approximated.</p>
+    </section>
+
+    <!-- Right: validity and quality checks, downloads -->
+    <section class="panel" id="checks">
+      <h2>Validator</h2>
+      <div class="score"><span id="score">–</span><span class="of">/100</span></div>
+      <div id="valid" class="status">–</div>
+      <dl id="stats">
+        <dt>Pieces</dt><dd id="s-pieces">–</dd>
+        <dt>Scale</dt><dd id="s-scale">–</dd>
+        <dt>Colours</dt><dd id="s-colours">–</dd>
+        <dt title="Cells of the shape the compiler could not support and left out. The score does not count them.">Dropped cells</dt><dd id="s-dropped">–</dd>
+        <dt>Collisions</dt><dd id="s-collisions">–</dd>
+        <dt>Floating</dt><dd id="s-floating">–</dd>
+        <dt>Disconnected</dt><dd id="s-disconnected">–</dd>
+        <dt>Weak joints</dt><dd id="s-weak">–</dd>
+      </dl>
+      <ul id="messages" class="messages"></ul>
+      <h2>Download</h2>
+      <div class="downloads">
+        <a id="dl-ldr" class="button disabled" href="#">LDraw model (.ldr)</a>
+        <a id="dl-parts" class="button disabled" href="#">Parts list (.csv)</a>
+      </div>
+      <p class="hint">.ldr opens in BrickLink Studio, LeoCAD and LDCad.</p>
+    </section>
+  </main>
+
+  <!-- Bottom: the M1 mock-up's tabs -->
+  <section class="panel tabs">
+    <nav role="tablist">
+      <button role="tab" data-tab="parts" aria-selected="true">Parts list</button>
+      <button role="tab" data-tab="gallery" aria-selected="false">Gallery</button>
+      <button role="tab" data-tab="program" aria-selected="false">Program</button>
+      <button role="tab" data-tab="manual" aria-selected="false">Instructions</button>
+    </nav>
+    <div id="tab-parts" class="tab"><p class="muted">The parts list of the current model appears here.</p></div>
+    <div id="tab-gallery" class="tab" hidden></div>
+    <div id="tab-program" class="tab" hidden>
+      <p class="muted">Milestone 3: the LLM writes a massing program (the building's shape in metres, format in
+        <code>src/compiler/js/ENCODING.md</code>), and it is shown and editable here before it goes to the compiler.
+        For now the twelve benchmark buildings use the hand-written programs in <code>massing.js</code>.</p>
+    </div>
+    <div id="tab-manual" class="tab" hidden>
+      <p class="muted">Milestone 4: step-by-step building instructions. Until then, open the .ldr in Studio.</p>
+    </div>
+  </section>
+</body>
+</html>

@@ -1,6 +1,7 @@
 """FastAPI app. `api-service` (or `uvicorn api_service.main:app`) serves it on :8000.
 
-    GET  /health                                  liveness, polled by the compose healthcheck
+    GET  /                                        the page (static/index.html; its JS calls the routes below)
+    GET  /health                                 liveness, polled by the compose healthcheck
     GET  /api/buildings                           the compiler's building catalogue (key, name, city)
     POST /api/generate                            {building, target, force} -> compile, validate, export -> summary
     GET  /api/runs                                every compiled building on disk (from each run's metrics.csv)
@@ -9,14 +10,19 @@
 """
 
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import catalog, outputs, runner
 
+STATIC = Path(__file__).parent / "static"
+
 app = FastAPI(title="BrickedUp", version="0.1.0")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 class GenerateRequest(BaseModel):
@@ -24,6 +30,11 @@ class GenerateRequest(BaseModel):
     # 60..20000 is the range massing.js clamps to; 1500 is the Milestone 1 benchmark budget.
     target: int = Field(1500, ge=60, le=20000)
     force: bool = False
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
 
 
 @app.get("/health")
