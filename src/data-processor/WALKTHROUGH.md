@@ -32,7 +32,8 @@ where the image came from, so it cannot invent provenance.
 
 ```bash
 make pull-data                                          # data-collector's job
-export ANTHROPIC_API_KEY=sk-ant-...                     # .env in the container
+export ANTHROPIC_API_KEY=sk-ant-...                     # in the container this comes from .env
+export DATA_DIR=./data                                  # /data in the container
 
 uv run data-processor pages                             # what's in the snapshot
 uv run data-processor try-page --set 21005-1 --page 12  # one page, ~3 cents
@@ -44,6 +45,15 @@ uv run data-processor query "cantilever over a support" # free, local
 
 `try-page` before `caption` is the whole point of having it: if the key or the request
 shape is wrong you find out for three cents instead of mid-run.
+
+**Running locally, export the key rather than sourcing `.env`.** That file sets
+`CHROMA_HOST=chromadb` and `CHROMA_PORT=8001` for the compose network — the hostname only
+resolves inside it, and 8001 is the host-side mapping of the container's 8000. Compose
+overrides both correctly for the container (`docker-compose.yml` sets them per service), but
+a shell that has sourced `.env` will send `embed` and `query` at a Chroma server that isn't
+there: *"Could not connect to a Chroma server. Are you sure it is running?"*. With
+`CHROMA_HOST` unset, `store.client()` falls back to the on-disk collection under
+`$DATA_DIR/processed/chroma`, which is what you want on a laptop.
 
 Costs about $0.03 a page — a rendered page is ~2,400 image tokens plus a ~1,000-token
 system prompt, and roughly 300 tokens come back. A bare `caption` with no `--max-pages` is

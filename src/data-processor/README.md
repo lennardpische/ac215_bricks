@@ -52,8 +52,15 @@ docker compose run --rm data-processor pages                              # list
 `caption` is **resumable**: kill it and run it again and it picks up where it stopped. Pages that failed are
 retried; pages that succeeded are skipped. Nothing is captioned twice.
 
-Locally, without Docker: `DATA_DIR=./data uv run data-processor <command>` from this directory.
-Set `ANTHROPIC_API_KEY` in your environment for local runs; compose injects it from `.env`.
+Locally, without Docker: `DATA_DIR=./data uv run data-processor <command>` from this directory, with
+`ANTHROPIC_API_KEY` exported. Compose injects that from `.env`.
+
+**Export the key; do not `source .env` for a local run.** `.env` also sets `CHROMA_HOST=chromadb` and
+`CHROMA_PORT=8001`, which are for the compose network — that hostname only resolves inside it, and 8001 is
+the host-side mapping of the container's 8000. A shell that has sourced `.env` sends `embed` and `query` at
+a Chroma server that isn't there (`Could not connect to a Chroma server`). With `CHROMA_HOST` unset,
+`store.client()` uses the on-disk collection under `$DATA_DIR/processed/chroma` instead, which is what you
+want on a laptop. Inside the container compose sets both correctly, so this only bites locally.
 
 ## Output
 
