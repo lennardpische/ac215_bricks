@@ -263,10 +263,24 @@ MAX_ATTEMPTS = 3            # a page that keeps failing is given up on, not retr
 ABORT_AFTER_CONSECUTIVE = 10  # a run of failures is systemic, not ten bad pages
 
 
+# Which pages of one booklet to caption: all of them, the first max_pages, or an explicit list.
+def select_pages(path, pages: list[int] | None = None, max_pages: int | None = None) -> list[int] | None:
+    """None means every page. Pages past the end of the booklet are dropped, not an error.
+
+    One booklet in a set can be shorter than the --pages or --max-pages asked for; that used to
+    raise inside render_booklet, outside the per-page try block, and end the whole run.
+    """
+    if pages is None and max_pages is None:
+        return None
+    count = render.page_count(path)
+    wanted = pages if pages is not None else range(1, max_pages + 1)
+    return sorted({n for n in wanted if 1 <= n <= count})
+
+
 # Captions every page of the given booklets, writing chunks.jsonl and pages.jsonl as it goes.
 def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
         chunks_path, pages_path, model: str = MODEL, effort: str = "medium",
-        max_pages: int | None = None, log=sys.stderr) -> dict:
+        max_pages: int | None = None, pages: list[int] | None = None, log=sys.stderr) -> dict:
     """Walk booklets page by page, captioning each and writing results immediately.
 
     Writes after every page rather than at the end, so an interrupted run keeps everything
@@ -285,8 +299,8 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
 
         prev = None                      # (page_number, png) of the page before this one
         pending = None                   # the page before this one, captioned but not yet written
-        pages = range(1, max_pages + 1) if max_pages else None
-        for page_no, png in render.render_booklet(book["path"], pages=pages):
+        selected = select_pages(book["path"], pages, max_pages)
+        for page_no, png in render.render_booklet(book["path"], pages=selected):
             key = (set_num, booklet, page_no)
 
             if key in done:
@@ -308,7 +322,9 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
                 # the step it belongs to, is on the page before. Re-send both together and
                 # attribute the result to that earlier page.
                 merged_into = None
-                if cap.get("page_type") == "continuation" and not cap.get("steps") and prev:
+                # Only the facing page counts: with --pages, `prev` can be a page from far earlier.
+                if (cap.get("page_type") == "continuation" and not cap.get("steps") and prev
+                        and prev[0] == page_no - 1):
                     result = caption_pages(client, [prev, (page_no, png)], set_num=set_num,
                                            building=building, model=model, effort=effort)
                     cap = result["caption"]

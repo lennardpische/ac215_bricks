@@ -3,6 +3,7 @@
     data-processor pages                                # list booklets and page counts
     data-processor try-page --set 21005-1 --page 52     # caption one page, print it
     data-processor caption --set 21005-1                # caption a whole set (COSTS MONEY)
+    data-processor caption --set 21005-1 --pages 52-53  # caption chosen pages only
     data-processor embed                                # chunks.jsonl -> ChromaDB
     data-processor query "spanning a gap"               # search the index
 
@@ -100,7 +101,7 @@ def cmd_caption(args) -> int:
     stats = caption.run(
         anthropic.Anthropic(), books, names, config.snapshot_id(),
         chunks_path=config.chunks_path(), pages_path=config.pages_path(),
-        model=args.model, effort=args.effort, max_pages=args.max_pages,
+        model=args.model, effort=args.effort, max_pages=args.max_pages, pages=args.pages,
     )
 
     print(f"\ncaptioned {stats.get('captioned', 0)} pages -> {stats.get('chunks', 0)} chunks"
@@ -234,6 +235,20 @@ def cmd_pages(args) -> int:
               f"{render.page_count(b['path'])} pages")
     return 0
 
+# Parses a page selection like "1-17,52-53,99" into sorted page numbers.
+def page_list(text: str) -> list[int]:
+    pages = set()
+    try:
+        for part in text.split(","):
+            lo, _, hi = part.strip().partition("-")
+            pages.update(range(int(lo), int(hi or lo) + 1))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a page list: {text!r} (use e.g. 1-17,52-53,99)")
+    if not pages or min(pages) < 1:
+        raise argparse.ArgumentTypeError(f"pages are numbered from 1: {text!r}")
+    return sorted(pages)
+
+
 # Builds the command-line parser.
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="data-processor", description=__doc__,
@@ -251,7 +266,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("caption", help="caption every page into chunks.jsonl (COSTS MONEY)")
     c.add_argument("--set", action="append", help="limit to a set; repeatable")
-    c.add_argument("--max-pages", type=int, help="only the first N pages of each booklet")
+    which = c.add_mutually_exclusive_group()
+    which.add_argument("--max-pages", type=int, help="only the first N pages of each booklet")
+    which.add_argument("--pages", type=page_list,
+                       help="only these pages of each booklet, e.g. 1-17,52-53,99")
     c.add_argument("--model", default=None, help="default: claude-opus-5-5")
     c.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     c.set_defaults(func=cmd_caption)

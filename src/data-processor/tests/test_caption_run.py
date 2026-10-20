@@ -102,3 +102,32 @@ def test_resuming_does_not_duplicate_a_page_its_continuation_merges_into(
     recs = chunks.read(c)
     assert len(recs) == 1, f"resume duplicated the record: {len(recs)} rows"
     assert "attaches it" in recs[0]["text"], "the merged version should win"
+
+
+def test_pages_beyond_the_booklet_are_dropped_not_fatal(monkeypatch):
+    monkeypatch.setattr(caption.render, "page_count", lambda path: 40)
+    assert caption.select_pages("unused", max_pages=100) == list(range(1, 41))
+    assert caption.select_pages("unused", pages=[1, 39, 52, 99]) == [1, 39]
+    assert caption.select_pages("unused") is None          # no selection: every page
+
+
+def test_an_explicit_page_list_reaches_the_renderer(monkeypatch, tmp_path):
+    asked = {}
+
+    def render_booklet(path, pages=None):
+        asked["pages"] = pages
+        return iter([(n, b"png") for n in pages])
+
+    monkeypatch.setattr(caption.render, "page_count", lambda path: 104)
+    monkeypatch.setattr(caption.render, "render_booklet", render_booklet)
+    caption.run(fakes.SequenceClient([fakes.TWO_CALLOUTS, fakes.COVER]), BOOK, NAMES, "20261019-225024",
+                chunks_path=tmp_path / "c.jsonl", pages_path=tmp_path / "p.jsonl", pages=[85, 104], log=None)
+    assert asked["pages"] == [85, 104]
+
+
+def test_a_continuation_only_merges_into_the_facing_page(monkeypatch, tmp_path):
+    """With --pages 85,95 the page before 95 in the walk is 85, which is not the facing page."""
+    recs, pages, _ = _run(monkeypatch, [fakes.TWO_CALLOUTS, fakes.CONTINUATION],
+                          [(85, b"png"), (95, b"png")], tmp_path)
+    assert [r["page"] for r in recs] == [85, 85]
+    assert not any(p.get("merged_into") for p in pages)
