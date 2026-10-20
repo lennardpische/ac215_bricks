@@ -71,18 +71,21 @@ def test_one_page_from_pdf_to_retrieved_chunk():
     assert png[:8] == b"\x89PNG\r\n\x1a\n", "render did not return a PNG"
 
     # 2. caption -- the live call, the only thing here not already covered offline
+    # caption_pages wraps the caption with the usage and model: {"caption", "usage", "model"}.
     result = caption.caption_pages(
         anthropic.Anthropic(), [(PAGE, png)], set_num=SET_NUM, building=name,
     )
-    assert result["page_type"] in {
+    cap = result["caption"]
+    assert cap["page_type"] in {
         "build_instructions", "continuation", "non_instruction", "mixed", "uncertain",
-    }, f"model returned an off-schema page_type: {result['page_type']!r}"
-    assert result["steps"], "a build page captioned as zero steps"
+    }, f"model returned an off-schema page_type: {cap['page_type']!r}"
+    assert cap["steps"], "a build page captioned as zero steps"
+    assert result["usage"]["input_tokens"] > 0, "no token accounting from the API"
 
     # 3. fan out to chunk records
     records = chunks.from_caption(
-        result, set_num=SET_NUM, name=name, booklet=1, page=PAGE,
-        snapshot_id=config.snapshot_id(root), model=caption.MODEL,
+        cap, set_num=SET_NUM, name=name, booklet=1, page=PAGE,
+        snapshot_id=config.snapshot_id(root), model=result["model"],
     )
     assert records, "caption produced no chunk records"
     rec = records[0]
