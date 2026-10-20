@@ -100,12 +100,23 @@ def test_one_page_from_pdf_to_retrieved_chunk():
     assert embed.embed_records(records + [_decoy(*d) for d in DECOYS], collection=col)
     assert col.count() == len(records) + len(DECOYS)
 
-    # 5. retrieve: the captioned page must beat the decoys, on both retrievers
+    # 5a. retrieve by name and step. Deterministic -- it matches the head document()
+    # writes -- so it tests the plumbing: hybrid runs, both retrievers fire, the real
+    # chunk beats every decoy.
     want = chunks.chunk_id(SET_NUM, 1, PAGE, rec["step"])
     hits = query.search(col, f"{name} step {rec['step']}", n=3)
     assert hits, "hybrid search returned nothing"
     assert hits[0]["id"] == want, f"decoy outranked the real chunk: {hits[0]['id']}"
     assert hits[0]["ranks"].keys() >= {"dense", "bm25"}, "only one retriever contributed"
+
+    # 5b. retrieve by what the page shows, which the query above never touches: it
+    # matches metadata the pipeline wrote rather than anything the model said. This asks
+    # whether the caption itself is findable. The query describes page 12 rather than
+    # quoting the caption, so it stays honest across re-captions; top 3 rather than top 1
+    # because the wording varies between runs and the point is that it is retrievable.
+    found = query.search(col, "the first plates laid on the baseplate", n=3)
+    assert want in [h["id"] for h in found], (
+        f"the caption was not retrievable by its content: {[h['id'] for h in found]}")
 
     u = result["usage"]
     print(f"\n{result['model']}  in={u['input_tokens']} out={u['output_tokens']}")
