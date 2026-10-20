@@ -18,4 +18,5 @@ def health() -> dict:
 def run() -> None:
     import uvicorn
 
-    uvicorn.run(app, host=os.environ.get("API_HOST", "0.0.0.0"), port=int(os.environ.get("API_PORT", "8000")))
+    # Always 8000 inside the container; API_PORT in .env only changes the host side of the compose port mapping.
+    uvicorn.run(app, host=os.environ.get("API_HOST", "0.0.0.0"), port=8000)
