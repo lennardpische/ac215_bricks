@@ -5,28 +5,47 @@ TARGET ?= 1500
 RUN_ID ?= latest
 LIMIT ?= 15
 
-# Services that have a Dockerfile today. Add yours here when it builds.
-SERVICES := compiler data-collector api-service
+# The raw-data snapshot every container reads (data versioning): data-collector published it to
+# gs://$GCS_BUCKET_DATA/raw/<id>/, pull-data copies exactly that one and points ./data/raw/LATEST at it, and
+# data-processor stamps it on every chunk. Change it only when a new snapshot is published (`make scrape`).
+DATA_VERSION ?= 20261019-225024
 
-.PHONY: build run scrape pull-data embed compile validate export pipeline app test shell
+# What `make run` captions (the only step that costs money, ~3 cents a page): the Fallingwater booklet pages of
+# the documented retrieval example. Captioning resumes, so pages already in processed/<DATA_VERSION>/ are free.
+CAPTION_ARGS ?= --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104
+QUERY ?= how do I support a slab that projects past its support
+
+# Services that have a Dockerfile today. Add yours here when it builds.
+SERVICES := compiler data-collector data-processor api-service
+
+.PHONY: build run scrape pull-data caption embed query compile validate export pipeline app test shell
 
 build:
 	$(COMPOSE) build $(SERVICES)
 
 # The pipeline. Prerequisites run in this order; make stops at the first one that exits non-zero.
-run: scrape embed compile validate export
+#   pull-data -> caption -> embed -> query          raw snapshot -> chunks -> ChromaDB -> one retrieval example
+#   compile -> validate -> export                   massing programs -> LEGO models, scores, .ldr + parts lists
+# Needs a GCS key (pull-data) and ANTHROPIC_API_KEY (caption) in .env; see src/deployment/README.md.
+run: pull-data caption embed query compile validate export
 
 scrape:                # Nate's container: new /data/raw/<snapshot-id>/, add SCRAPE_ARGS=--upload-gcs to push it
 	$(COMPOSE) run --rm data-collector scrape --limit $(LIMIT) $(SCRAPE_ARGS)
 
-# Get the team's raw data WITHOUT scraping: copies the newest snapshot from gs://$GCS_BUCKET_DATA/raw/ into
+# Get the team's raw data WITHOUT scraping: copies snapshot $(DATA_VERSION) from gs://$GCS_BUCKET_DATA/raw/ into
 # ./data/raw/ and sets ./data/raw/LATEST. Run this before working on any container that reads /data/raw
-# (data-processor, api-service). ONLY=manuals,omr limits which folders come down.
+# (data-processor, api-service). ONLY=manuals,omr limits which folders come down; DATA_VERSION= takes the newest.
 pull-data:
-	$(COMPOSE) run --rm data-collector download $(if $(ONLY),--only $(ONLY))
+	$(COMPOSE) run --rm data-collector download $(if $(DATA_VERSION),--snapshot-id $(DATA_VERSION)) $(if $(ONLY),--only $(ONLY))
 
-embed:                 # Josh's container
+caption:               # Josh's container: manual pages -> step captions (Claude) -> processed/<id>/chunks.jsonl
+	$(COMPOSE) run --rm data-processor caption $(CAPTION_ARGS)
+
+embed:                 # Josh's container: chunks.jsonl -> ChromaDB collection manual_steps (no API calls)
 	$(COMPOSE) run --rm data-processor embed
+
+query:                 # Josh's container: one retrieval, query -> retrieved technique chunks (no API calls)
+	$(COMPOSE) run --rm data-processor query "$(QUERY)"
 
 compile:
 	$(COMPOSE) run --rm compiler compile --buildings $(BUILDINGS) --target $(TARGET) --run-id $(RUN_ID)
@@ -43,9 +62,10 @@ pipeline:              # compile + validate + export in one go, compiler only
 app:                   # Elvin's container, the only one that keeps running: http://localhost:8000
 	$(COMPOSE) up api-service
 
-test:
+test:                  # every container's tests, inside its own image (offline: no API calls, no GCS)
 	$(COMPOSE) run --rm --entrypoint pytest compiler -q
 	$(COMPOSE) run --rm --entrypoint pytest data-collector -q
+	$(COMPOSE) run --rm --no-deps --entrypoint pytest data-processor -q
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
 
 shell:
