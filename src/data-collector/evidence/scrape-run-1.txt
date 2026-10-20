@@ -1,0 +1,75 @@
+# Run 1: make scrape LIMIT=10 SCRAPE_ARGS=--upload-gcs   (2026-10-19, snapshot 20261019-215245: the 10 newest sets with an OMR model, 6 of them micro-scale Skylines; kept, superseded by run 2)
+docker compose run --rm data-collector scrape --limit 10 --upload-gcs
+2026-10-19T21:52:45 INFO    snapshot 20261019-215245 -> /data/raw/20261019-215245 (sources: rebrickable,omr,manuals, limit 10)
+2026-10-19T21:52:45 INFO    rebrickable themes                  0.0 MB
+2026-10-19T21:52:46 INFO    rebrickable colors                  0.0 MB
+2026-10-19T21:52:47 INFO    rebrickable part_categories         0.0 MB
+2026-10-19T21:52:48 INFO    rebrickable parts                   1.1 MB
+2026-10-19T21:52:49 INFO    rebrickable part_relationships      0.2 MB
+2026-10-19T21:52:50 INFO    rebrickable elements                1.1 MB
+2026-10-19T21:52:51 INFO    rebrickable sets                    0.5 MB
+2026-10-19T21:52:52 INFO    rebrickable minifigs                0.3 MB
+2026-10-19T21:52:53 INFO    rebrickable inventories             0.3 MB
+2026-10-19T21:52:54 INFO    rebrickable inventory_parts        14.2 MB
+2026-10-19T21:52:55 INFO    rebrickable inventory_sets          0.0 MB
+2026-10-19T21:52:56 INFO    rebrickable inventory_minifigs      0.1 MB
+2026-10-19T21:52:58 INFO    rebrickable theme 252 (Architecture): 66 sets, 7903 inventory rows
+2026-10-19T21:52:59 INFO    omr 21051-1   Tokyo                                      525 part lines
+2026-10-19T21:53:00 INFO    omr 21052-1   Dubai                                      765 part lines
+2026-10-19T21:53:01 INFO    omr 21043-1   San Francisco                              611 part lines
+2026-10-19T21:53:01 INFO    omr 21045-1   Trafalgar Square                          1190 part lines
+2026-10-19T21:53:03 INFO    omr 21046-1   Empire State Building                     1176 part lines
+2026-10-19T21:53:04 INFO    omr 21039-1   Shanghai                                   647 part lines
+2026-10-19T21:53:05 INFO    omr 21041-1   Great Wall of China                        537 part lines
+2026-10-19T21:53:06 INFO    omr 21042-1   Statue of Liberty                         1188 part lines
+2026-10-19T21:53:07 INFO    omr 21047-1   Las Vegas                                  596 part lines
+2026-10-19T21:53:08 INFO    omr 21032-1   Sydney                                     348 part lines
+2026-10-19T21:53:10 INFO    manuals 21051-1   booklet 1/1  22.9 MB
+2026-10-19T21:53:12 INFO    manuals 21052-1   booklet 1/1  19.1 MB
+2026-10-19T21:53:15 INFO    manuals 21043-1   booklet 1/1  32.6 MB
+2026-10-19T21:53:19 INFO    manuals 21045-1   booklet 1/1  57.8 MB
+2026-10-19T21:53:21 INFO    manuals 21046-1   booklet 1/1  30.1 MB
+2026-10-19T21:53:25 INFO    manuals 21039-1   booklet 1/1  15.9 MB
+2026-10-19T21:53:27 INFO    manuals 21041-1   booklet 1/1  14.1 MB
+2026-10-19T21:53:30 INFO    manuals 21042-1   booklet 1/1  37.6 MB
+2026-10-19T21:53:32 INFO    manuals 21047-1   booklet 1/1  12.3 MB
+2026-10-19T21:53:34 INFO    manuals 21032-1   booklet 1/1   6.5 MB
+2026-10-19T21:53:34 INFO    manifest /data/raw/20261019-215245/manifest.json: 34 files, 270.2 MB
+2026-10-19T21:53:34 INFO    raw/LATEST -> 20261019-215245
+2026-10-19T21:53:38 INFO    gcs  up   raw/20261019-215245/collect.log (0.0 MB)
+2026-10-19T21:53:38 INFO    gcs  up   raw/20261019-215245/manifest.json (0.0 MB)
+2026-10-19T21:53:39 INFO    gcs  up   raw/20261019-215245/manuals/21032-1/booklet-1.pdf (6.5 MB)
+2026-10-19T21:53:40 INFO    gcs  up   raw/20261019-215245/manuals/21039-1/booklet-1.pdf (15.9 MB)
+2026-10-19T21:53:42 INFO    gcs  up   raw/20261019-215245/manuals/21041-1/booklet-1.pdf (14.1 MB)
+2026-10-19T21:53:44 INFO    gcs  up   raw/20261019-215245/manuals/21042-1/booklet-1.pdf (37.6 MB)
+2026-10-19T21:53:46 INFO    gcs  up   raw/20261019-215245/manuals/21043-1/booklet-1.pdf (32.6 MB)
+2026-10-19T21:53:49 INFO    gcs  up   raw/20261019-215245/manuals/21045-1/booklet-1.pdf (57.8 MB)
+2026-10-19T21:53:50 INFO    gcs  up   raw/20261019-215245/manuals/21046-1/booklet-1.pdf (30.1 MB)
+2026-10-19T21:53:51 INFO    gcs  up   raw/20261019-215245/manuals/21047-1/booklet-1.pdf (12.3 MB)
+2026-10-19T21:53:53 INFO    gcs  up   raw/20261019-215245/manuals/21051-1/booklet-1.pdf (22.9 MB)
+2026-10-19T21:53:54 INFO    gcs  up   raw/20261019-215245/manuals/21052-1/booklet-1.pdf (19.1 MB)
+2026-10-19T21:53:54 INFO    gcs  up   raw/20261019-215245/omr/21032-1/21032-1.mpd (0.0 MB)
+2026-10-19T21:53:55 INFO    gcs  up   raw/20261019-215245/omr/21039-1/21039-1.mpd (0.1 MB)
+2026-10-19T21:53:55 INFO    gcs  up   raw/20261019-215245/omr/21041-1/21041-1.mpd (0.0 MB)
+2026-10-19T21:53:55 INFO    gcs  up   raw/20261019-215245/omr/21042-1/21042-1.mpd (0.2 MB)
+2026-10-19T21:53:55 INFO    gcs  up   raw/20261019-215245/omr/21043-1/21043-1.mpd (1.1 MB)
+2026-10-19T21:53:56 INFO    gcs  up   raw/20261019-215245/omr/21045-1/21045-1.mpd (0.1 MB)
+2026-10-19T21:53:56 INFO    gcs  up   raw/20261019-215245/omr/21046-1/21046-1.mpd (0.1 MB)
+2026-10-19T21:53:56 INFO    gcs  up   raw/20261019-215245/omr/21047-1/21047-1.mpd (0.6 MB)
+2026-10-19T21:53:57 INFO    gcs  up   raw/20261019-215245/omr/21051-1/21051-1.mpd (0.3 MB)
+2026-10-19T21:53:57 INFO    gcs  up   raw/20261019-215245/omr/21052-1/21052-1.mpd (0.6 MB)
+2026-10-19T21:53:57 INFO    gcs  up   raw/20261019-215245/rebrickable/colors.csv.gz (0.0 MB)
+2026-10-19T21:53:57 INFO    gcs  up   raw/20261019-215245/rebrickable/elements.csv.gz (1.1 MB)
+2026-10-19T21:53:58 INFO    gcs  up   raw/20261019-215245/rebrickable/inventories.csv.gz (0.3 MB)
+2026-10-19T21:53:58 INFO    gcs  up   raw/20261019-215245/rebrickable/inventory_minifigs.csv.gz (0.1 MB)
+2026-10-19T21:53:59 INFO    gcs  up   raw/20261019-215245/rebrickable/inventory_parts.csv.gz (14.2 MB)
+2026-10-19T21:53:59 INFO    gcs  up   raw/20261019-215245/rebrickable/inventory_sets.csv.gz (0.0 MB)
+2026-10-19T21:53:59 INFO    gcs  up   raw/20261019-215245/rebrickable/minifigs.csv.gz (0.3 MB)
+2026-10-19T21:54:00 INFO    gcs  up   raw/20261019-215245/rebrickable/part_categories.csv.gz (0.0 MB)
+2026-10-19T21:54:00 INFO    gcs  up   raw/20261019-215245/rebrickable/part_relationships.csv.gz (0.2 MB)
+2026-10-19T21:54:00 INFO    gcs  up   raw/20261019-215245/rebrickable/parts.csv.gz (1.1 MB)
+2026-10-19T21:54:01 INFO    gcs  up   raw/20261019-215245/rebrickable/sets.csv.gz (0.5 MB)
+2026-10-19T21:54:01 INFO    gcs  up   raw/20261019-215245/rebrickable/theme-252/inventory_parts.csv (0.2 MB)
+2026-10-19T21:54:01 INFO    gcs  up   raw/20261019-215245/rebrickable/theme-252/sets.csv (0.0 MB)
+2026-10-19T21:54:01 INFO    gcs  up   raw/20261019-215245/rebrickable/themes.csv.gz (0.0 MB)
+2026-10-19T21:54:01 INFO    gcs  gs://ac215-bricks-data/raw/20261019-215245: 36 uploaded, 0 already there; raw/LATEST -> 20261019-215245

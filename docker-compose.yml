@@ -34,12 +34,16 @@ services:
     networks:
       - mlops-network
 
-  # Step 1: scrape LEGO manuals, Rebrickable tables, LDraw models -> /data/raw/   (Nate)
+  # Step 1: scrape LEGO manuals, Rebrickable tables, LDraw models -> /data/raw/<snapshot-id>/   (Nate)
+  # ~/secrets holds the GCS service-account key on laptops (read-only, outside the repo); only --upload-gcs
+  # uses it. On the VM the attached service account replaces the key file.
   data-collector:
-    <<: *data
     build: src/data-collector
     env_file:
       - .env
+    volumes:
+      - ./data:/data
+      - ${SECRETS_DIR:-${HOME}/secrets}:/secrets:ro
 
   # Step 2: chunk + caption + embed /data/raw -> /data/processed/ and ChromaDB   (Josh)
   data-processor:

@@ -62,6 +62,11 @@ cat data/outputs/latest/metrics.csv
 make test                       # 6 tests inside the compiler container
 ```
 
+**Need the raw data (manuals, LDraw models, Rebrickable tables) for your container?** Run `make pull-data`: it
+copies the team's published snapshot from `gs://ac215-bricks-data/raw/` into `./data/raw/` (= `/data/raw/` in
+every container) and sets `./data/raw/LATEST`. Don't re-scrape and don't write another downloader; see
+[src/data-collector/README.md](src/data-collector/README.md) for the layout and a 5-line loading snippet.
+
 When the other services land: `make run` (scrape, embed, compile, validate, export) and `make app`
 (http://localhost:8000). ChromaDB on its own: `docker compose up -d chromadb`.
 
