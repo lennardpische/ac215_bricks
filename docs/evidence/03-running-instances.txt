@@ -1,0 +1,18 @@
+$ docker compose ps
+NAME                IMAGE                       STATUS                   PORTS
+mlops-api-service   mlops-project-api-service   Up 8 seconds (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+mlops-chromadb      chromadb/chroma:1.5.9       Up 4 minutes (healthy)   0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
+
+$ docker images (project images)
+REPOSITORY                     TAG       SIZE
+mlops-project-data-processor   latest    2.18GB
+mlops-project-data-collector   latest    420MB
+mlops-project-api-service      latest    490MB
+mlops-project-compiler         latest    448MB
+chromadb/chroma                1.5.9     822MB
+chromadb/chroma                latest    822MB
+
+$ curl -s localhost:8000/health
+{"status":"ok"}
+$ curl -s localhost:8001/api/v2/heartbeat
+{"nanosecond heartbeat":1792539939931038010}

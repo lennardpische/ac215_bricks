@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" font-family="Helvetica, Arial, sans-serif" font-size="20">
+  <style>
+    .frame { fill: #ffffff; stroke: #555555; stroke-width: 3; }
+    .panel { fill: #ffffff; stroke: #555555; stroke-width: 2.5; }
+    .ph { fill: #fafafa; stroke: #999999; stroke-width: 2; stroke-dasharray: 10 6; }
+    .ctl { fill: #f2f2f2; stroke: #777777; stroke-width: 1.5; }
+    .t { fill: #222222; }
+    .m { fill: #666666; font-size: 17px; }
+    .h { fill: #222222; font-size: 21px; }
+    .mono { font-family: Menlo, Consolas, monospace; font-size: 15px; fill: #555555; }
+    .ok { fill: #1a7f37; font-size: 15px; font-weight: 700; }
+    .m3 { fill: #2563eb; font-size: 15px; font-weight: 700; }
+    .m4 { fill: #9a3412; font-size: 15px; font-weight: 700; }
+    .line { stroke: #888888; stroke-width: 2; fill: none; }
+  </style>
+  <rect width="1600" height="1000" fill="#ffffff"/>
+
+  <text x="12" y="34" class="t" font-size="26" font-weight="700">BrickedUp: Milestone 2 wireframe (refines the M1 mock-up, docs/wireframes/m1-mockup.png)</text>
+  <text x="12" y="62" class="m">Same three columns as M1. Tags: <tspan class="ok">M2 = working now</tspan> · <tspan class="m3">M3 = with the LLM</tspan> · <tspan class="m4">M4 = later</tspan>. Dashed panels are placeholders.</text>
+
+  <rect x="12" y="80" width="1576" height="905" class="frame"/>
+  <!-- top bar -->
+  <rect x="12" y="80" width="1576" height="64" fill="#f5f5f5" stroke="#555555" stroke-width="3"/>
+  <text x="30" y="121" class="h" font-weight="700">BrickedUp</text>
+  <text x="170" y="121" class="m">Name a building, get a buildable brick model</text>
+  <rect x="1380" y="96" width="190" height="32" rx="16" class="ctl"/>
+  <text x="1475" y="118" text-anchor="middle" class="m">Milestone 2 skeleton</text>
+
+  <!-- left: input + log -->
+  <rect x="32" y="164" width="400" height="560" class="panel"/>
+  <text x="48" y="194" class="h">Building</text>
+  <text x="300" y="194" class="ok">M2</text>
+  <rect x="48" y="210" width="368" height="40" class="ctl"/>
+  <text x="60" y="237" class="t" font-size="18">Lowell House (Harvard)   ▾</text>
+  <text x="48" y="276" class="m">Picker over the compiler's own buildings</text>
+  <text x="48" y="302" class="m3">M3: free text, address, photos → the LLM</text>
+  <text x="48" y="342" class="h">Piece budget</text>
+  <rect x="48" y="354" width="368" height="40" class="ctl"/>
+  <text x="60" y="381" class="t" font-size="18">1500</text>
+  <rect x="48" y="404" width="116" height="34" class="ctl"/><text x="106" y="427" text-anchor="middle" class="m">300</text>
+  <rect x="174" y="404" width="116" height="34" class="ctl"/><text x="232" y="427" text-anchor="middle" class="m">1500</text>
+  <rect x="300" y="404" width="116" height="34" class="ctl"/><text x="358" y="427" text-anchor="middle" class="m">3000</text>
+  <text x="48" y="470" class="m">☐ Re-run even if cached</text>
+  <rect x="48" y="484" width="368" height="46" rx="6" fill="#dddddd" stroke="#555555" stroke-width="2"/>
+  <text x="232" y="514" text-anchor="middle" class="t" font-weight="700">Generate</text>
+  <text x="48" y="566" class="h">Compiler log</text>
+  <text x="300" y="566" class="ok">M2</text>
+  <rect x="48" y="578" width="368" height="130" class="ctl"/>
+  <text x="58" y="602" class="mono">$ compiler pipeline --buildings lowell</text>
+  <text x="58" y="624" class="mono">lowell: 1503 pieces, scale 1:235</text>
+  <text x="58" y="646" class="mono">lowell: score 92/100, valid</text>
+  <text x="58" y="676" class="m3">M3: becomes the agent's log / chat,</text>
+  <text x="58" y="698" class="m3">streamed, citing retrieved techniques</text>
+
+  <!-- centre: viewer -->
+  <rect x="452" y="164" width="740" height="560" class="panel"/>
+  <text x="470" y="194" class="h">Lowell House 1:235</text>
+  <text x="660" y="194" class="m">run app-lowell-t1500-v0</text>
+  <text x="1050" y="194" class="ok">M2</text>
+  <rect x="470" y="210" width="704" height="460" fill="#f2f2f2" stroke="#888888" stroke-width="1.5"/>
+  <!-- iso sketch of a courtyard building -->
+  <path d="M560,520 L820,400 L1080,520 L820,640 Z" class="line" fill="#e6e6e6"/>
+  <path d="M600,500 L820,400 L1040,500 L1040,540 L820,640 L600,540 Z" class="line"/>
+  <path d="M600,500 L820,600 L1040,500" class="line"/>
+  <path d="M820,600 L820,640" class="line"/>
+  <path d="M700,500 L820,445 L940,500 L820,555 Z" class="line" fill="#d9d9d9"/>
+  <rect x="890" y="330" width="24" height="90" class="line" fill="#ffffff"/>
+  <path d="M884,330 L902,300 L920,330 Z" class="line" fill="#ffffff"/>
+  <text x="822" y="690" text-anchor="middle" class="m">three.js view of model.json: one box per part, LDraw colours · drag to orbit</text>
+  <text x="470" y="712" class="m4">M4: real part geometry (slopes, rounds) instead of boxes</text>
+
+  <!-- right: checks + downloads -->
+  <rect x="1212" y="164" width="356" height="560" class="panel"/>
+  <text x="1228" y="194" class="h">Validator</text>
+  <text x="1490" y="194" class="ok">M2</text>
+  <text x="1228" y="250" class="t" font-size="50" font-weight="700">92</text>
+  <text x="1290" y="250" class="m">/100</text>
+  <text x="1228" y="282" class="ok" font-size="18">Valid: buildable</text>
+  <g class="m">
+    <text x="1228" y="318">Pieces</text><text x="1548" y="318" text-anchor="end">1503</text>
+    <text x="1228" y="344">Scale</text><text x="1548" y="344" text-anchor="end">1:235</text>
+    <text x="1228" y="370">Colours</text><text x="1548" y="370" text-anchor="end">3</text>
+    <text x="1228" y="396">Dropped cells (new in M2)</text><text x="1548" y="396" text-anchor="end" font-weight="700" fill="#9a3412">35</text>
+    <text x="1228" y="422">Collisions · floating · discon.</text><text x="1548" y="422" text-anchor="end">0 · 0 · 0</text>
+    <text x="1228" y="448">Weak joints</text><text x="1548" y="448" text-anchor="end">2</text>
+  </g>
+  <text x="1228" y="474" class="m" font-size="14">the score ignores dropped cells, so they show</text>
+  <text x="1228" y="500" class="m3">M3: recognisability score vs photos</text>
+  <text x="1228" y="530" class="h">Download</text>
+  <text x="1490" y="530" class="ok">M2</text>
+  <rect x="1228" y="544" width="324" height="38" class="ctl"/><text x="1240" y="570" class="m">LDraw model (.ldr)</text>
+  <rect x="1228" y="592" width="324" height="38" class="ctl"/><text x="1240" y="618" class="m">Parts list (.csv)</text>
+  <rect x="1228" y="640" width="324" height="38" class="ph"/><text x="1240" y="666" class="m4">Instructions PDF (M4)</text>
+  <text x="1228" y="704" class="m">Moved here from M1's top bar</text>
+
+  <!-- bottom: tabs -->
+  <rect x="32" y="744" width="1536" height="222" class="panel"/>
+  <rect x="48" y="756" width="150" height="38" fill="#ffffff" stroke="#555555" stroke-width="2.5"/><text x="123" y="782" text-anchor="middle" class="t">Parts list</text>
+  <rect x="206" y="756" width="150" height="38" class="ctl"/><text x="281" y="782" text-anchor="middle" class="m">Gallery</text>
+  <rect x="364" y="756" width="150" height="38" class="ph"/><text x="439" y="782" text-anchor="middle" class="m">Program</text>
+  <rect x="522" y="756" width="170" height="38" class="ph"/><text x="607" y="782" text-anchor="middle" class="m">Instructions</text>
+  <line x1="48" y1="802" x2="1552" y2="802" stroke="#999999" stroke-width="1.5"/>
+  <text x="48" y="836" class="ok">Parts list (M2)</text>
+  <text x="200" y="836" class="m">part id · name · LDraw colour · quantity: the orderable list</text>
+  <text x="48" y="868" class="ok">Gallery (M2)</text>
+  <text x="200" y="868" class="m">every compiled building on disk, including make pipeline's runs; click to reopen (M1's "Gallery / versions")</text>
+  <text x="48" y="900" class="m3">Program (M3)</text>
+  <text x="200" y="900" class="m">the LLM's massing program, shown and editable before it is compiled (M1's "Design (program)")</text>
+  <text x="48" y="932" class="m4">Instructions (M4)</text>
+  <text x="200" y="932" class="m">step-by-step build player and PDF manual (M1's build-step player and "Manual" tab)</text>
+</svg>

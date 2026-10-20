@@ -1,0 +1,166 @@
+$ make run
+docker compose run --rm data-collector download --snapshot-id 20261019-225024 
+2026-10-20T23:40:56 INFO    gcs  gs://ac215-bricks-data/raw/20261019-225024/ -> /data/raw/20261019-225024: 0 downloaded, 46 already here; raw/LATEST -> 20261019-225024
+docker compose run --rm data-processor caption --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104
+1 booklet(s), 108 pages, model=claude-opus-5-5, effort=medium
+
+captioning Fallingwater (21005-1) booklet 1
+  p001  non_instruction     0 chunk(s)
+  p002  non_instruction     0 chunk(s)
+  p003  non_instruction     0 chunk(s)
+  p004  non_instruction     0 chunk(s)
+  p005  non_instruction     0 chunk(s)
+  p006  non_instruction     0 chunk(s)
+  p007  non_instruction     0 chunk(s)
+  p008  non_instruction     0 chunk(s)
+  p009  non_instruction     0 chunk(s)
+  p010  non_instruction     0 chunk(s)
+  p011  non_instruction     0 chunk(s)
+  p012  build_instructions  1 chunk(s)
+  p013  mixed               1 chunk(s)
+  p014  build_instructions  1 chunk(s)
+  p015  build_instructions  1 chunk(s)
+  p016  build_instructions  1 chunk(s)
+  p017  build_instructions  1 chunk(s)
+  p020  build_instructions  1 chunk(s)
+  p021  build_instructions  1 chunk(s)
+  p022  build_instructions  1 chunk(s)
+  p023  build_instructions  1 chunk(s)
+  p024  build_instructions  1 chunk(s)
+  p025  mixed               1 chunk(s)
+  p053  continuation        merged into p52
+  p052  build_instructions  1 chunk(s)
+  p085  build_instructions  2 chunk(s)
+  p093  build_instructions  2 chunk(s)
+  p095  continuation        merged into p94
+  p094  build_instructions  1 chunk(s)
+  p099  build_instructions  1 chunk(s)
+  p104  non_instruction     0 chunk(s)
+
+captioned 31 pages -> 19 chunks  (0 skipped, 0 flagged, 0 already done)
+tokens: 145582 in, 8352 out
+chunks -> /data/processed/20261019-225024/chunks.jsonl
+log    -> /data/processed/20261019-225024/pages.jsonl
+docker compose run --rm data-processor embed
+embedding 19 chunks from /data/processed/20261019-225024/chunks.jsonl
+  truncated  21005-1/b1/p052/s10  307 word-pieces, 51 past the 256 the embedder reads
+  truncated  21005-1/b1/p094/s5  271 word-pieces, 15 past the 256 the embedder reads
+  2/19 chunks exceed 256 word-pieces -- the tail of each is missing from its vector (BM25 still reads it in full)
+  embedded 19/19
+embedded 19 chunks into collection 'manual_steps' (19 total)
+docker compose run --rm data-processor query "how do I support a slab that projects past its support"
+query: 'how do I support a slab that projects past its support'   mode=hybrid   19 chunks indexed
+
+1. 0.0163  Fallingwater (21005-1) page 94, step 5  [dense #1, bm25 #2]
+   Fallingwater (21005-1), step 5: A tan plate sub-assembly built in five sub-steps, then joined under a long tan tiled slab.
+5.1 Two plates (a 2x6 and a 2x8) are pushed together side by side into a 4-wide base.
+5.2 A tan 2x4 plate and a 2x2 plate are stacked on top at one end.
+5.3 A 1x2 plate and two 1x2 tiles are added along the front edge.
+5.4 The assembly is turned over; plates, including a 1x4 and an L-shaped corner plate, are added to the underside.
+5.5 A 2x4 plate is added to the underside.
+On the facing page the sub-assembly is pressed up onto the underside of the long tan slab with tiled ends, forming an L-shaped terrace layer whose long slab arm projects well beyond the sub-assembly. Parts: 1x tan 1x6 plate, 1x tan 1x4 plate, 1x tan 1x3 plate, 2x tan 1x2 plate, 1x tan 2x6 plate, 2x tan 2x4 plate, 1x tan 2x3 plate, 1x tan 2x2 corner plate, 2x tan 1x2 tile.
+
+2. 0.0159  Fallingwater (21005-1) page 52, step 10  [dense #2, bm25 #4]
+   Fallingwater (21005-1), step 10: A small tan corner module is built flat, then attached to the terrace assembly.
+10.1 A 1x4 plate is set beside the edge of a 4x3 plate.
+10.2 A 2x4 plate on top bridges the seam, locking the two plates into one base.
+10.3 A 2x2 corner plate sits at one end; two smooth tiles and plates fill the middle.
+10.4 A 2x2 corner brick and 1x4 bricks form a raised L-shaped wall around the tiled recess.
+10.5 A 1x8 plate runs along the front edge; brackets and a 1x1 brick add a low front wall.
+10.6 A 2x4 brick, plates and a jumper plate at the front corner finish the top.
+The finished module then attaches at the right end of the larger stepped terrace assembly. Parts: 1x tan 2x4 plate, 1x tan 1x8 plate, 1x tan 2x2 corner plate, 2x tan smooth tile, 1x tan 1x1 tile, 2x tan 1x4 brick, 2x tan 1x2 plate, 2x tan angle bracket, 1x tan 1x1 brick, 1x tan 2x4 brick, 1x tan 4x3 plate, 1x tan 1x6 plate, 1x tan 1x1 corner panel, 1x tan jumper plate, 1x tan 2x2 corner brick.
+
+3. 0.0156  Fallingwater (21005-1) page 12, step 1  [dense #3, bm25 #5]
+   Fallingwater (21005-1), step 1: On a large dark grey baseplate, pieces are placed along the near front edge. Near the left corner sit two tan 1x4 plates and a tan 2x2 corner plate, forming an L of tan plates. Along the same edge to the right, three white/clear 1x2 tiles run in a row toward the middle, then a dark grey 1x1 plate, then a tan 1x4 plate further right. A second dark grey 1x1 plate fills a gap between the tan corner plates and the tiles. Parts: 2x tan 1x4 plate, 1x tan 2x2 corner plate, 2x dark grey 1x1 plate, 3x trans-clear 1x2 tile.
+
+4. 0.0152  Fallingwater (21005-1) page 99, step 1  [dense #5, bm25 #7]
+   Fallingwater (21005-1), step 1: A small tan plate sub-assembly built in five sub-steps; the preview box shows the finished tiled block.
+1.1 A tan 1x4 plate attaches alongside a tan 2x4 plate.
+1.2 Two tan 2x2 tiles cover the left part of the 2x4 plate; a tan 1x3 plate is pressed onto the studs at the left end.
+1.3 Another tan 1x3 plate attaches to the remaining studs at the right side, alongside the tiles.
+1.4 Tan 1x2 tiles and a 2x2 tile cover the remaining studs, leaving a smooth top surface.
+1.5 The assembly is turned over; a tan 1x3 plate attaches to the underside, near one edge. Parts: 1x tan 2x4 plate, 3x tan 1x3 plate, 1x tan 1x4 plate, 3x tan 1x2 tile, 3x tan 2x2 tile.
+
+5. 0.0150  Fallingwater (21005-1) page 93, step 3  [dense #13, bm25 #1]
+   Fallingwater (21005-1), step 3: A tan 2x3 plate is added at the near end of the long narrow tan strip, extending its length by a stud row past the existing layer below and leaving its six studs exposed. Two tan 1x2 tiles are laid end to end along the strip's back row, next to the existing 2x2 tiles at the far end, covering those studs while the front row of studs stays open. Parts: 1x tan 2x3 plate, 2x tan 1x2 tile.
+
+docker compose run --rm compiler compile --buildings all --target 1500 --run-id latest
+compile: 12 building(s), target 1500 pieces, version 0, run latest, data dir /data
+wrote /data/outputs/latest/cctv/model.json
+  cctv: CCTV Headquarters 1:816, scale 1:816, 1503 pieces
+wrote /data/outputs/latest/citic/model.json
+  citic: CITIC Tower (China Zun) 1:722, scale 1:722, 1461 pieces
+wrote /data/outputs/latest/willis/model.json
+  willis: Willis Tower 1:521, scale 1:521, 1499 pieces
+wrote /data/outputs/latest/esb/model.json
+  esb: Empire State Building 1:466, scale 1:466, 1497 pieces
+wrote /data/outputs/latest/burj/model.json
+  burj: Burj Khalifa 1:768, scale 1:768, 1463 pieces
+wrote /data/outputs/latest/petronas/model.json
+  petronas: Petronas Towers 1:798, scale 1:798, 1377 pieces
+wrote /data/outputs/latest/shanghai/model.json
+  shanghai: Shanghai Tower 1:729, scale 1:729, 1543 pieces
+wrote /data/outputs/latest/taipei/model.json
+  taipei: Taipei 101 1:495, scale 1:495, 1503 pieces
+wrote /data/outputs/latest/washington/model.json
+  washington: Washington Monument 1:144, scale 1:144, 1455 pieces
+wrote /data/outputs/latest/giza/model.json
+  giza: Great Pyramid of Giza 1:783, scale 1:783, 1534 pieces
+wrote /data/outputs/latest/arc/model.json
+  arc: Arc de Triomphe 1:166, scale 1:166, 1482 pieces
+wrote /data/outputs/latest/patneff/model.json
+  patneff: Pat Neff Hall 1:160, scale 1:160, 1492 pieces
+docker compose run --rm compiler validate --buildings all --run-id latest
+validate: 12 building(s), target 1500 pieces, version 0, run latest, data dir /data
+wrote /data/outputs/latest/cctv/validation.json
+  cctv: score 92/100, valid
+wrote /data/outputs/latest/citic/validation.json
+  citic: score 92/100, valid
+wrote /data/outputs/latest/willis/validation.json
+  willis: score 95/100, valid
+wrote /data/outputs/latest/esb/validation.json
+  esb: score 92/100, valid
+wrote /data/outputs/latest/burj/validation.json
+  burj: score 92/100, valid
+wrote /data/outputs/latest/petronas/validation.json
+  petronas: score 92/100, valid
+wrote /data/outputs/latest/shanghai/validation.json
+  shanghai: score 95/100, valid
+wrote /data/outputs/latest/taipei/validation.json
+  taipei: score 91/100, valid
+wrote /data/outputs/latest/washington/validation.json
+  washington: score 95/100, valid
+wrote /data/outputs/latest/giza/validation.json
+  giza: score 94/100, valid
+wrote /data/outputs/latest/arc/validation.json
+  arc: score 93/100, valid
+wrote /data/outputs/latest/patneff/validation.json
+  patneff: score 90/100, valid
+docker compose run --rm compiler export --buildings all --run-id latest
+export: 12 building(s), target 1500 pieces, version 0, run latest, data dir /data
+wrote /data/outputs/latest/cctv/cctv.ldr
+wrote /data/outputs/latest/cctv/cctv-parts.csv
+wrote /data/outputs/latest/citic/citic.ldr
+wrote /data/outputs/latest/citic/citic-parts.csv
+wrote /data/outputs/latest/willis/willis.ldr
+wrote /data/outputs/latest/willis/willis-parts.csv
+wrote /data/outputs/latest/esb/esb.ldr
+wrote /data/outputs/latest/esb/esb-parts.csv
+wrote /data/outputs/latest/burj/burj.ldr
+wrote /data/outputs/latest/burj/burj-parts.csv
+wrote /data/outputs/latest/petronas/petronas.ldr
+wrote /data/outputs/latest/petronas/petronas-parts.csv
+wrote /data/outputs/latest/shanghai/shanghai.ldr
+wrote /data/outputs/latest/shanghai/shanghai-parts.csv
+wrote /data/outputs/latest/taipei/taipei.ldr
+wrote /data/outputs/latest/taipei/taipei-parts.csv
+wrote /data/outputs/latest/washington/washington.ldr
+wrote /data/outputs/latest/washington/washington-parts.csv
+wrote /data/outputs/latest/giza/giza.ldr
+wrote /data/outputs/latest/giza/giza-parts.csv
+wrote /data/outputs/latest/arc/arc.ldr
+wrote /data/outputs/latest/arc/arc-parts.csv
+wrote /data/outputs/latest/patneff/patneff.ldr
+wrote /data/outputs/latest/patneff/patneff-parts.csv
+wrote /data/outputs/latest/metrics.csv
+make run 2>&1  0.35s user 0.59s system 0% cpu 4:07.36 total

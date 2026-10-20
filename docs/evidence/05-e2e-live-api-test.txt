@@ -1,0 +1,7 @@
+$ docker compose run --rm --no-deps -e CHROMA_HOST= --entrypoint pytest data-processor -m e2e -s -q   # the one live-API test
+  embedded 5/5
+
+21005-1/b1/p012/s1
+Fallingwater (21005-1), step 1: First pieces are placed along the front long edge of the dark grey baseplate. At the left front corner, a tan 1x4 plate runs along the short edge with a tan 2x2 corner 
+.
+1 passed, 74 deselected in 16.23s

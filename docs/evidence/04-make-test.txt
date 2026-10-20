@@ -1,0 +1,14 @@
+$ make test
+docker compose run --rm --entrypoint pytest compiler -q
+.......                                                                  [100%]
+7 passed in 3.09s
+docker compose run --rm --entrypoint pytest data-collector -q
+.....................                                                    [100%]
+21 passed in 0.16s
+docker compose run --rm --no-deps --entrypoint pytest data-processor -q
+........................................................................ [ 97%]
+..                                                                       [100%]
+74 passed, 1 deselected in 3.36s
+docker compose run --rm --no-deps --entrypoint pytest api-service -q
+...........                                                              [100%]
+11 passed in 2.42s

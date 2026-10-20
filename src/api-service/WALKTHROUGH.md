@@ -104,6 +104,12 @@ Press Generate with Washington Monument, 1500 pieces:
 
 ## Changes to the Milestone 1 mock-up
 
+| Milestone 1 mock-up | Milestone 2 wireframe (what is built, and what comes when) |
+|---|---|
+| ![M1 mock-up](../../docs/wireframes/m1-mockup.png) | ![M2 wireframe](../../docs/wireframes/m2-wireframe.svg) |
+
+The working page itself: [evidence/app-cctv.png](evidence/app-cctv.png).
+
 Same three columns:
 - **Left:** input and log. The text, address and photo input becomes a building picker plus a piece budget, until the LLM arrives.
 - **Centre:** the 3D viewer.

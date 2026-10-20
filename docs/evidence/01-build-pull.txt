@@ -1,0 +1,57 @@
+$ git clone https://github.com/lennardpische/ac215_bricks.git && git switch milestone2   # 3ac9775
+$ cp .env.example .env
+$ make build
+ Image mlops-project-compiler Built 
+ Image mlops-project-data-collector Built 
+ Image mlops-project-data-processor Built 
+ Image mlops-project-api-service Built 
+
+$ make pull-data
+docker compose run --rm data-collector download --snapshot-id 20261019-225024 
+2026-10-20T23:39:29 INFO    gcs  down collect.log (0.0 MB)
+2026-10-20T23:39:29 INFO    gcs  down manifest.json (0.0 MB)
+2026-10-20T23:39:32 INFO    gcs  down manuals/21005-1/booklet-1.pdf (30.6 MB)
+2026-10-20T23:39:35 INFO    gcs  down manuals/21010-1/booklet-1.pdf (28.7 MB)
+2026-10-20T23:39:37 INFO    gcs  down manuals/21014-1/booklet-1.pdf (15.3 MB)
+2026-10-20T23:39:39 INFO    gcs  down manuals/21017-1/booklet-1.pdf (17.6 MB)
+2026-10-20T23:39:39 INFO    gcs  down manuals/21018-1/booklet-1.pdf (8.5 MB)
+2026-10-20T23:39:42 INFO    gcs  down manuals/21020-1/booklet-1.pdf (31.6 MB)
+2026-10-20T23:39:43 INFO    gcs  down manuals/21021-1/booklet-1.pdf (7.5 MB)
+2026-10-20T23:39:44 INFO    gcs  down manuals/21024-1/booklet-1.pdf (9.3 MB)
+2026-10-20T23:39:46 INFO    gcs  down manuals/21029-1/booklet-1.pdf (24.7 MB)
+2026-10-20T23:39:49 INFO    gcs  down manuals/21030-1/booklet-1.pdf (31.6 MB)
+2026-10-20T23:39:52 INFO    gcs  down manuals/21035-1/booklet-1.pdf (31.7 MB)
+2026-10-20T23:39:54 INFO    gcs  down manuals/21037-1/booklet-1.pdf (29.8 MB)
+2026-10-20T23:39:57 INFO    gcs  down manuals/21042-1/booklet-1.pdf (37.6 MB)
+2026-10-20T23:40:02 INFO    gcs  down manuals/21045-1/booklet-1.pdf (57.8 MB)
+2026-10-20T23:40:04 INFO    gcs  down manuals/21046-1/booklet-1.pdf (30.1 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21005-1/21005-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21010-1/21010-1.mpd (0.1 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21014-1/21014-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21017-1/21017-1.mpd (0.1 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21018-1/21018-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21020-1/21020-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21021-1/21021-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21024-1/21024-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21029-1/21029-1.mpd (0.0 MB)
+2026-10-20T23:40:05 INFO    gcs  down omr/21030-1/21030-1.mpd (0.0 MB)
+2026-10-20T23:40:06 INFO    gcs  down omr/21035-1/21035-1.mpd (0.1 MB)
+2026-10-20T23:40:06 INFO    gcs  down omr/21037-1/21037-1.mpd (0.1 MB)
+2026-10-20T23:40:06 INFO    gcs  down omr/21042-1/21042-1.mpd (0.2 MB)
+2026-10-20T23:40:06 INFO    gcs  down omr/21045-1/21045-1.mpd (0.1 MB)
+2026-10-20T23:40:06 INFO    gcs  down omr/21046-1/21046-1.mpd (0.1 MB)
+2026-10-20T23:40:06 INFO    gcs  down rebrickable/colors.csv.gz (0.0 MB)
+2026-10-20T23:40:06 INFO    gcs  down rebrickable/elements.csv.gz (1.1 MB)
+2026-10-20T23:40:07 INFO    gcs  down rebrickable/inventories.csv.gz (0.3 MB)
+2026-10-20T23:40:07 INFO    gcs  down rebrickable/inventory_minifigs.csv.gz (0.1 MB)
+2026-10-20T23:40:08 INFO    gcs  down rebrickable/inventory_parts.csv.gz (14.2 MB)
+2026-10-20T23:40:08 INFO    gcs  down rebrickable/inventory_sets.csv.gz (0.0 MB)
+2026-10-20T23:40:08 INFO    gcs  down rebrickable/minifigs.csv.gz (0.3 MB)
+2026-10-20T23:40:08 INFO    gcs  down rebrickable/part_categories.csv.gz (0.0 MB)
+2026-10-20T23:40:08 INFO    gcs  down rebrickable/part_relationships.csv.gz (0.2 MB)
+2026-10-20T23:40:09 INFO    gcs  down rebrickable/parts.csv.gz (1.1 MB)
+2026-10-20T23:40:09 INFO    gcs  down rebrickable/sets.csv.gz (0.5 MB)
+2026-10-20T23:40:09 INFO    gcs  down rebrickable/theme-252/inventory_parts.csv (0.2 MB)
+2026-10-20T23:40:09 INFO    gcs  down rebrickable/theme-252/sets.csv (0.0 MB)
+2026-10-20T23:40:09 INFO    gcs  down rebrickable/themes.csv.gz (0.0 MB)
+2026-10-20T23:40:09 INFO    gcs  gs://ac215-bricks-data/raw/20261019-225024/ -> /data/raw/20261019-225024: 46 downloaded, 0 already here; raw/LATEST -> 20261019-225024

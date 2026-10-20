@@ -131,7 +131,7 @@ delete database volumes).
 | Data versioning, and the data version each container uses | [Data versions](#data-versions-which-data-each-container-uses) |
 | RAG: collection, chunking, vectorization, vector DB | data-collector and data-processor |
 | One retrieval example from query to retrieved context | [src/data-processor/evidence/retrieval-example.txt](src/data-processor/evidence/retrieval-example.txt), `make query`, [docs/evidence/](docs/evidence/) |
-| Mock-up and a minimal working app skeleton | [src/api-service](src/api-service/README.md) (changes to the M1 mock-up are in its WALKTHROUGH) |
+| Mock-up / wireframe and a minimal working app skeleton | [docs/wireframes/](docs/wireframes/) (the M1 mock-up and the refined M2 wireframe), [src/api-service](src/api-service/README.md) (the working app; what changed from M1 is in its WALKTHROUGH) |
 
 ## Lenny's part: the glue
 
