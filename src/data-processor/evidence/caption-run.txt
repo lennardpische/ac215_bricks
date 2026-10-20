@@ -1,0 +1,35 @@
+  p001  non_instruction     0 chunk(s)
+  p002  non_instruction     0 chunk(s)
+  p003  non_instruction     0 chunk(s)
+  p004  non_instruction     0 chunk(s)
+  p005  non_instruction     0 chunk(s)
+  p006  non_instruction     0 chunk(s)
+  p007  non_instruction     0 chunk(s)
+  p008  non_instruction     0 chunk(s)
+  p009  non_instruction     0 chunk(s)
+  p010  non_instruction     0 chunk(s)
+  p011  non_instruction     0 chunk(s)
+  p012  build_instructions  1 chunk(s)
+  p013  mixed               1 chunk(s)
+  p014  build_instructions  1 chunk(s)
+  p015  build_instructions  1 chunk(s)
+  p016  build_instructions  1 chunk(s)
+  p017  build_instructions  1 chunk(s)
+  p020  build_instructions  1 chunk(s)
+  p021  build_instructions  1 chunk(s)
+  p022  build_instructions  1 chunk(s)
+  p023  build_instructions  1 chunk(s)
+  p024  build_instructions  1 chunk(s)
+  p025  mixed               1 chunk(s)
+  p052  build_instructions  1 chunk(s)  (merged with the facing page)
+  p053  continuation        0 chunk(s)  merged into p52
+  p085  build_instructions  2 chunk(s)
+  p093  build_instructions  2 chunk(s)
+  p094  build_instructions  1 chunk(s)  (merged with the facing page)
+  p095  continuation        0 chunk(s)  merged into p94
+  p099  build_instructions  1 chunk(s)
+  p104  non_instruction     0 chunk(s)
+
+29 pages -> 19 chunks
+chunks -> /Users/josh/Desktop/215/data/processed/20261019-225024/chunks.jsonl
+log    -> /Users/josh/Desktop/215/data/processed/20261019-225024/pages.jsonl

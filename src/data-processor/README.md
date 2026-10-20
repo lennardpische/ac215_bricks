@@ -1,5 +1,197 @@
-# Data Processor
+# data-processor container
 
-Cleans and transforms raw data, engineers features, and generates embeddings for vector search.
+> **Need to search the build-step index? (teammates and AI assistants: read this first)**
+>
+> Do **not** re-caption the manuals — that is the one expensive step in this pipeline. The captions are
+> already in `data/processed/<snapshot-id>/chunks.jsonl`, and `make embed` rebuilds the whole vector store
+> from that file in seconds with no API calls. Then:
+>
+> ```python
+> import chromadb
+> client = chromadb.HttpClient(host="chromadb", port=8000)      # inside compose
+> col = client.get_collection("manual_steps")
+> hits = col.query(query_texts=["supporting a cantilevered overhang"], n_results=5)
+> ```
+>
+> For hybrid search (BM25 + vectors), import ours instead of rolling your own:
+> `from data_processor import query, store; query.search(store.collection(), "...", n=5)`.
+> Every chunk carries `set_num`, `name`, `page`, `step` and `snapshot_id` in its metadata, so a result
+> traces back to one page of one booklet of one scrape.
 
-Follow the standard service layout described in the [root README](../../README.md#service-layout).
+Step 2 of the pipeline. Turns the instruction PDFs `data-collector` pulled into a searchable index of
+**build techniques**, so Milestone 3's massing-program LLM can be shown how human designers solve the
+problems our compiler currently cannot — Milestone 1 measured 221–426 cells dropped on CCTV and Taipei 101
+because overhangs "can't be bridged".
+
+The pages are wordless. Page 12 of Fallingwater extracts eleven characters of text: the part quantities and
+the page number. So the corpus has to be *written* before it can be indexed, and that is what this container
+does.
+
+| Stage | Command | Cost | What it does |
+|---|---|---|---|
+| caption | `docker compose run --rm data-processor caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |
+| embed | `make embed` | free, local | `chunks.jsonl` → ChromaDB |
+| query | `docker compose run --rm data-processor query "..."` | free, local | hybrid search over the index |
+
+`make embed` already exists. `make caption` and `make query` do not yet — ask Lenny to add them alongside
+`SERVICES := compiler data-collector data-processor`.
+
+## Run
+
+From the repo root, after `make build`, `cp .env.example .env` and `make pull-data ONLY=manuals,rebrickable`:
+
+```
+docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2 cents
+docker compose run --rm data-processor caption --set 21005-1              # one booklet, ~$2
+docker compose run --rm data-processor caption                            # all 15, ~$40
+docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
+docker compose run --rm data-processor query "how do I support an overhang"
+docker compose run --rm data-processor pages                              # list booklets, no API calls
+```
+
+`caption` is **resumable**: kill it and run it again and it picks up where it stopped. Pages that failed are
+retried; pages that succeeded are skipped. Nothing is captioned twice.
+
+Locally, without Docker: `DATA_DIR=./data uv run data-processor <command>` from this directory.
+Set `ANTHROPIC_API_KEY` in your environment for local runs; compose injects it from `.env`.
+
+## Output
+
+```
+data/processed/<snapshot-id>/
+├── chunks.jsonl        one JSON object per build step -- the artifact that matters
+├── pages.jsonl         one line per page attempted, whatever the outcome -- the run log
+└── chroma/             the vector store (local runs only; in compose it lives in a Docker volume)
+```
+
+One chunk:
+
+```json
+{"set_num":"21005-1","name":"Fallingwater","booklet":1,"page":85,"step":"3",
+ "parts":["1x tan 1x6 plate"],
+ "text":"A 1x6 plate is laid along the near-left edge of the long arm, outlined in red, overlapping the
+         seam where the L-shaped foot meets the long run, so the projecting arm cannot pivot at the seam.",
+ "snapshot_id":"20261019-225024","page_type":"build_instructions","needs_review":false,
+ "source":"step","model":"claude-opus-5-5"}
+```
+
+`chunks.jsonl` is the only file worth protecting. ChromaDB is a derived cache — delete it and `make embed`
+rebuilds it. Lose `chunks.jsonl` and you are paying to re-caption 2,376 pages.
+
+## What a chunk is, and why
+
+**One chunk per parts callout**, not per page and not per sub-step. The callout — the box listing parts with
+quantity labels — is the boundary, because it is the one visual object that marks exactly one step's worth of
+work. Four real pages from Fallingwater:
+
+| Page | What is on it | Chunks |
+|---|---|---|
+| 12–18 | one callout, one large numeral | 1 each |
+| 85 | **two** callouts side by side, numerals 3 and 4 | **2** |
+| 52, 99 | one callout over a numbered sub-sequence (6 and 5 sub-steps) | **1**, sub-steps folded into the text |
+| 53, 95 | **no** callout — a module attaching, or two assemblies merging with an `=` | **0**, see below |
+
+Sub-steps fold into their parent because a sub-step alone is a move, not a technique: *"a raised lip is added
+along the back-left"* answers nothing on its own and competes for matches it cannot satisfy. The whole
+sub-assembly — build it flat, give it a rim and a recess, flip it, attach it — is the technique.
+
+**Continuation pages** (53, 95) carry no callout because they add no parts; they show where a module attaches
+or which two sub-assemblies merge. Alone they are uninterpretable, so they are re-sent together with the page
+before them and described as part of *that* page's step. That attachment information is exactly the modular
+composition our compiler cannot do, so it is worth the extra call. Two such pages per booklet.
+
+**Step numbers restart** for every sub-assembly — Fallingwater has five separate runs and five "step 10"s — so
+the chunk id is built from the page, which is unique: `21005-1/b1/p085/s3`.
+
+## Retrieval
+
+Hybrid, following Lecture 5:
+
+```
+query → BM25 + vector search (cosine) → reciprocal rank fusion → top n
+```
+
+The two halves fail in different places. Dense embeddings match *meaning*: "overhang" finds "cantilever" with
+no shared words. BM25 matches *tokens*: `1x6 plate` finds exactly that, where an embedding puts 1x4, 1x6 and
+1x8 almost on top of each other. Fusion is by rank rather than score, because a cosine distance of 0.57 and a
+BM25 score of 8.7 are not on comparable scales.
+
+`k` and the per-retriever weights are flags (`--rrf-k`, `--w-dense`, `--w-bm25`). At `k=0, w=0.5` the
+implementation reproduces the worked example on slide 51 exactly; there is a test asserting it.
+
+BM25 is built in memory at query time from the documents Chroma already stores, so there is no second index to
+keep in sync and it can never go stale.
+
+Three optional stages, all off by default and all costing API calls:
+
+| Flag | Lecture stage | What it does |
+|---|---|---|
+| `--rewrite` | pre-retrieval, query manipulation | rewrites the question into the vocabulary the captions use; prints both versions so drift is visible |
+| `--rerank` | post-retrieval | Claude scores all 50 candidates in one call and keeps the best 5 |
+| `--self-rag` | Self-RAG | the **Retrieve** token (is a search worth doing?) and **IsREL** (drop chunks that don't bear on the query) |
+
+Re-ranking uses Claude rather than a cross-encoder deliberately: the usual cross-encoder ships with PyTorch,
+which would take this image from 2.2 GB to roughly 6 GB. Self-RAG's other two tokens, **IsSUP** and **IsUSE**,
+grade a *generated* answer against its context — Milestone 2 has no generation step, so they arrive in
+Milestone 3 with the massing-program prompt.
+
+## Embeddings
+
+`all-MiniLM-L6-v2`, 384 dimensions, run through `onnxruntime` — the model `.env.example` already specifies.
+Chroma embeds both the stored chunks and the query with it, which is what makes the two comparable.
+
+The collection is created with `{"hnsw:space": "cosine"}`. Chroma's default is squared L2; for normalised
+sentence embeddings that ranks the same, but cosine distance is bounded 0–2 and reads as a similarity.
+
+The model is **baked into the image at build time**. Chroma otherwise downloads 80 MB of ONNX on first use and
+caches it under `$HOME`, and containers run with `--rm`, so every `make embed` would fetch it again.
+
+**Measured truncation:** the embedder stops at 256 word-pieces, which for this text is about **170 words**.
+A step with six sub-steps and a ten-part callout overruns by a handful of words, and what is lost is the tail
+of the parts list. That is the cheapest thing to lose — BM25 reads the full stored document and matches those
+part names regardless — but the caption prompt caps descriptions to keep it rare.
+
+## Data versioning
+
+Every chunk carries the `snapshot_id` it was built from (`20261019-225024`), read from `data/raw/LATEST`.
+Outputs are namespaced by it too, so captions from two different scrapes never mix and any retrieved result
+traces back to an exact set of input files.
+
+## How it works
+
+1. **config** reads `raw/LATEST` and `manifest.json`, so paths come from data-collector's own record rather
+   than from globbing, and joins `rebrickable/theme-252/sets.csv` to get real building names.
+2. **render** rasterises each page to PNG at 1400 px wide. Under Anthropic's 1568 px resample threshold, and
+   enough to count studs on the parts in the callout — checked by eye on page 52.
+3. **caption** sends one page to Claude with a strict JSON schema, and re-sends a continuation page together
+   with its predecessor. Results append to `chunks.jsonl` and `pages.jsonl` as they arrive.
+4. **chunks** turns one caption into zero or more records, attaching set, page and snapshot — the model
+   describes, the loop attributes.
+5. **embed** upserts into ChromaDB in batches, keyed by chunk id, so re-running updates rather than duplicates.
+6. **query** runs the two retrievers and fuses them.
+
+Failures are reported and skipped, never fatal — except a bad API key, a rejected schema, or ten failures in a
+row, which stop the run rather than burning money proving the same point 2,000 times. A page that fails three
+times across runs is given up on.
+
+## Test
+
+```
+docker compose run --rm --no-deps --entrypoint pytest data-processor -q
+```
+
+46 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
+than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
+lecture's worked example.
+
+## Evidence
+
+Run logs and a sample retrieval in [evidence/](evidence/).
+
+## Known limitations
+
+- Only 15 of the 66 Architecture sets have manuals in this snapshot, so the corpus is 15 booklets.
+- `needs_review` is recorded on every chunk but nothing filters on it yet.
+- The caption prompt is unvalidated against a golden set; the pages it is most likely to get wrong are the
+  ones with an ambiguous divider (99) or a forward-pointing connector line.
