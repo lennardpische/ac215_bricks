@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  root.ConstructAI = Object.assign(root.ConstructAI || {}, api);
+  root.BrickedUp = Object.assign(root.BrickedUp || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
@@ -275,7 +275,7 @@
     const validation = validateModel(model);
     if (!validation.valid) throw new Error("Cannot export an invalid model: " + validation.errors.join(" "));
     const lines = [
-      "0 ConstructAI generated model", `0 Name: ${model.name}`, "0 Author: ConstructAI",
+      "0 BrickedUp generated model", `0 Name: ${model.name}`, "0 Author: BrickedUp",
       "0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt", "0 BFC CERTIFY CCW"
     ];
     const sorted = model.bricks.slice().sort((a, b) => a.y - b.y || a.z - b.z || a.x - b.x);

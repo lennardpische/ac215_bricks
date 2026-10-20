@@ -1,8 +1,8 @@
 (function (root, factory) {
-  const core = typeof module === "object" && module.exports ? require("./core.js") : root.ConstructAI;
+  const core = typeof module === "object" && module.exports ? require("./core.js") : root.BrickedUp;
   const api = factory(core);
   if (typeof module === "object" && module.exports) module.exports = api;
-  Object.assign(root.ConstructAI || (root.ConstructAI = {}), api);
+  Object.assign(root.BrickedUp || (root.BrickedUp = {}), api);
 })(typeof globalThis !== "undefined" ? globalThis : this, function (C) {
   "use strict";
   // Massing programs are written in real-world meters. `compile` samples them onto a

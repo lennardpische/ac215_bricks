@@ -35,3 +35,12 @@ def test_steps_can_run_separately(tmp_path):
     assert run(tmp_path, "validate", "--buildings", "giza").returncode == 0
     assert run(tmp_path, "export", "--buildings", "giza").returncode == 0
     assert (tmp_path / "outputs" / "latest" / "giza" / "giza.ldr").exists()
+
+
+def test_program_file_compiles(tmp_path):
+    """The Milestone 3 path: an LLM-written program file goes through the same pipeline (format in js/ENCODING.md)."""
+    r = run(tmp_path, "pipeline", "--program", "js/examples/stepped-tower.js", "--target", "400", "--run-id", "p")
+    assert r.returncode == 0, r.stderr
+    v = json.loads((tmp_path / "outputs" / "p" / "stepped-tower" / "validation.json").read_text())
+    assert v["valid"] is True, v
+    assert "BrickedUp" in (tmp_path / "outputs" / "p" / "stepped-tower" / "stepped-tower.ldr").read_text()
