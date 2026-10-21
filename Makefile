@@ -13,6 +13,8 @@ DATA_VERSION ?= 20261019-225024
 # What `make run` captions (the only step that costs money, ~3 cents a page): the Fallingwater booklet pages of
 # the documented retrieval example. Captioning resumes, so pages already in processed/<DATA_VERSION>/ are free.
 CAPTION_ARGS ?= --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104
+# Widen with: make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100 (replaces CAPTION_ARGS).
+# Another query: make query Q="spanning a gap".
 QUERY ?= how do I support a slab that projects past its support
 
 # Services that have a Dockerfile today. Add yours here when it builds.
@@ -39,13 +41,13 @@ pull-data:
 	$(COMPOSE) run --rm data-collector download $(if $(DATA_VERSION),--snapshot-id $(DATA_VERSION)) $(if $(ONLY),--only $(ONLY))
 
 caption:               # Josh's container: manual pages -> step captions (Claude) -> processed/<id>/chunks.jsonl
-	$(COMPOSE) run --rm data-processor caption $(CAPTION_ARGS)
+	$(COMPOSE) run --rm data-processor caption $(if $(SETS),$(SETS) --max-pages $(or $(MAX_PAGES),25),$(CAPTION_ARGS))
 
-embed:                 # Josh's container: chunks.jsonl -> ChromaDB collection manual_steps (no API calls)
+embed:                 # Josh's container: chunks.jsonl -> ChromaDB collection manual_steps (no API calls). Q="..." overrides the query
 	$(COMPOSE) run --rm data-processor embed
 
-query:                 # Josh's container: one retrieval, query -> retrieved technique chunks (no API calls)
-	$(COMPOSE) run --rm data-processor query "$(QUERY)"
+query:                 # Josh's container: one retrieval, query -> retrieved technique chunks (no API calls). Q="..." overrides the query
+	$(COMPOSE) run --rm data-processor query "$(or $(Q),$(QUERY))" $(QUERY_ARGS)
 
 compile:
 	$(COMPOSE) run --rm compiler compile --buildings $(BUILDINGS) --target $(TARGET) --run-id $(RUN_ID)

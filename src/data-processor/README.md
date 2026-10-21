@@ -29,21 +29,22 @@ does.
 
 | Stage | Command | Cost | What it does |
 |---|---|---|---|
-| caption | `docker compose run --rm data-processor caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |
+| caption | `make caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |
 | embed | `make embed` | free, local | `chunks.jsonl` → ChromaDB |
-| query | `docker compose run --rm data-processor query "..."` | free, local | hybrid search over the index |
+| query | `make query Q="spanning a gap"` | free, local | hybrid search over the index |
 
-`make embed` already exists. `make caption` and `make query` do not yet — ask Lenny to add them alongside
-`SERVICES := compiler data-collector data-processor`.
+`make run` chains all of them: `scrape → caption → embed → compile → validate → export`. Captioning is the
+only step that costs money, so it is bounded by default — one booklet's first 25 pages. Widen with
+`make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100`.
 
 ## Run
 
 From the repo root, after `make build`, `cp .env.example .env` and `make pull-data ONLY=manuals,rebrickable`:
 
 ```
-docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2 cents
-docker compose run --rm data-processor caption --set 21005-1              # one booklet, ~$2
-docker compose run --rm data-processor caption                            # all 15, ~$40
+docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2.4 cents
+docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$3
+docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$56
 docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
 docker compose run --rm data-processor query "how do I support an overhang"
 docker compose run --rm data-processor pages                              # list booklets, no API calls
@@ -52,8 +53,15 @@ docker compose run --rm data-processor pages                              # list
 `caption` is **resumable**: kill it and run it again and it picks up where it stopped. Pages that failed are
 retried; pages that succeeded are skipped. Nothing is captioned twice.
 
-Locally, without Docker: `DATA_DIR=./data uv run data-processor <command>` from this directory.
-Set `ANTHROPIC_API_KEY` in your environment for local runs; compose injects it from `.env`.
+Locally, without Docker: `DATA_DIR=./data uv run data-processor <command>` from this directory, with
+`ANTHROPIC_API_KEY` exported. Compose injects that from `.env`.
+
+**Export the key; do not `source .env` for a local run.** `.env` also sets `CHROMA_HOST=chromadb` and
+`CHROMA_PORT=8001`, which are for the compose network — that hostname only resolves inside it, and 8001 is
+the host-side mapping of the container's 8000. A shell that has sourced `.env` sends `embed` and `query` at
+a Chroma server that isn't there (`Could not connect to a Chroma server`). With `CHROMA_HOST` unset,
+`store.client()` uses the on-disk collection under `$DATA_DIR/processed/chroma` instead, which is what you
+want on a laptop. Inside the container compose sets both correctly, so this only bites locally.
 
 ## Output
 
@@ -131,9 +139,15 @@ Three optional stages, all off by default and all costing API calls:
 | `--self-rag` | Self-RAG | the **Retrieve** token (is a search worth doing?) and **IsREL** (drop chunks that don't bear on the query) |
 
 Re-ranking uses Claude rather than a cross-encoder deliberately: the usual cross-encoder ships with PyTorch,
-which would take this image from 2.2 GB to roughly 6 GB. Self-RAG's other two tokens, **IsSUP** and **IsUSE**,
-grade a *generated* answer against its context — Milestone 2 has no generation step, so they arrive in
-Milestone 3 with the massing-program prompt.
+whose linux wheel is 555 MB before its CUDA dependencies — enough to roughly double this 2.2 GB image. One
+Claude call scores all 50 candidates at once for less than that dependency costs.
+
+Query rewriting follows slide 41's *warning* rather than its example: that rewrite invents specifics the user
+never mentioned, so this prompt forbids adding constraints and the CLI prints both versions. It is free to
+decline, and does — on a query already in build vocabulary it returns `changed: false`.
+
+Self-RAG's other two tokens, **IsSUP** and **IsUSE**, grade a *generated* answer against its context —
+Milestone 2 has no generation step, so they arrive in Milestone 3 with the massing-program prompt.
 
 ## Embeddings
 
@@ -143,7 +157,7 @@ Chroma embeds both the stored chunks and the query with it, which is what makes 
 The collection is created with `{"hnsw:space": "cosine"}`. Chroma's default is squared L2; for normalised
 sentence embeddings that ranks the same, but cosine distance is bounded 0–2 and reads as a similarity.
 
-The model is **baked into the image at build time**. Chroma otherwise downloads 80 MB of ONNX on first use and
+The model is **baked into the image at build time**. Chroma otherwise downloads 90 MB of ONNX on first use and
 caches it under `$HOME`, and containers run with `--rm`, so every `make embed` would fetch it again.
 
 **Measured truncation:** the embedder stops at 256 word-pieces, which for this text is about **170 words**
@@ -219,7 +233,7 @@ times across runs is given up on.
 docker compose run --rm --no-deps --entrypoint pytest data-processor -q
 ```
 
-46 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+65 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
 none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
 than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
 lecture's worked example.
@@ -227,6 +241,36 @@ lecture's worked example.
 ## Evidence
 
 Run logs and a sample retrieval in [evidence/](evidence/).
+
+## Looking ahead
+
+**The embedding model is the ceiling.** Everything else in this container is a knob you can turn;
+this is the one choice that bounds what the rest can achieve. `all-MiniLM-L6-v2` reads 256
+word-pieces — about 120 words of caption once the building name and parts list are added — and that
+limit is currently enforced by *asking the model to write less*. That is the wrong end of the
+problem: we are shortening descriptions to fit an encoder rather than choosing an encoder that fits
+the descriptions.
+
+| | tokens | dims | what it would take |
+|---|---:|---:|---|
+| all-MiniLM-L6-v2 (current) | 256 | 384 | — |
+| bge-small-en-v1.5 | 512 | 384 | +PyTorch; a query-side prefix; 2 of 19 still truncate |
+| jina-embeddings-v2-small-en | 8192 | 512 | +PyTorch; nothing truncates; no prefix needed |
+
+Any swap invalidates the index: query and chunks must be encoded by the same model, so everything
+is re-embedded. That is free and local, but it is a full re-run, and `COLLECTION` has to change or
+be deleted first — Chroma refuses to open a collection with a different embedding function.
+`embed` reports the truncation count on every run, so the number that decides this will be there
+after the first full-corpus pass.
+
+**Supplementary: the prompts.** Four LLM calls (captioning, query rewriting, re-ranking, and the
+two Self-RAG checks), written once and tuned by hand. Three concrete improvements: put the
+reasoning fields *before* the verdicts they are meant to inform, since JSON is generated in schema
+order and a trailing `why` is post-hoc narration; delimit injected documents with XML tags rather
+than `[0]`/`[1]` markers, which model-written prose can forge; and cache the ~1,000-token caption
+system prompt, which is identical across every call of a ~2,400-call corpus run.
+
+`WALKTHROUGH.md` has the measurements behind both.
 
 ## Known limitations
 
