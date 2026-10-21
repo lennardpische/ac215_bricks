@@ -1,16 +1,18 @@
 $ uv run pytest -q
 
-........................................................................ [100%]
-72 passed, 1 deselected, 7 warnings in 1.89s
+........................................................................ [ 86%]
+...........                                                              [100%]
+83 passed, 1 deselected, 7 warnings in 1.95s
 
-72 offline tests: no network, no API key, no Docker. fakes.py supplies canned caption
-responses and a stand-in collection that honours Chroma's where filter. A 73rd is
+83 offline tests: no network, no API key, no Docker. fakes.py supplies canned caption
+responses and a stand-in collection that honours Chroma's where filter. An 84th is
 marked e2e and deselected by default (addopts = -m 'not e2e'); it needs a real key,
 and its run is in e2e-run.txt.
 
 Collected cases by file (parametrised tests count once per case, not once per def):
-  test_caption_run.py      10  The caption pass: how pages become records, and what a continuation does to them
+  test_caption_run.py      15  The caption pass: how pages become records, and what a continuation does to them
   test_chunks.py           12  The record format: how a caption fans out, and what makes an id unique
+  test_cli.py               6  import argparse
   test_embed.py             6  Embedding: the word-piece check that says when a chunk is too long to fit its vector
   test_end_to_end.py        0  The one test that calls the real Anthropic API
   test_query.py            15  Retrieval: tokenizing, the two searches, and how their rankings are fused

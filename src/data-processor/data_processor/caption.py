@@ -259,6 +259,12 @@ def _flush(pending, chunks_path, pages_path, set_num: str, booklet: int, log) ->
     return len(pending.records)
 
 
+# Returns the token totals of one or two calls, so a merged page bills for both.
+def _total(*usages) -> dict:
+    return {k: sum((u or {}).get(k, 0) for u in usages)
+            for k in ("input_tokens", "output_tokens")}
+
+
 MAX_ATTEMPTS = 3            # a page that keeps failing is given up on, not retried forever
 ABORT_AFTER_CONSECUTIVE = 10  # a run of failures is systemic, not ten bad pages
 
@@ -332,6 +338,8 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
                 mergeable = (pending is not None and prev is not None
                              and pending.page == prev[0])
                 merged_into = None
+                solo_usage = result["usage"]     # this page's own call, before any merge
+                merge_usage = None
                 # Only the facing page counts: with --pages, `prev` can be a page from far earlier.
                 if (cap.get("page_type") == "continuation" and not cap.get("steps") and mergeable
                         and prev[0] == page_no - 1):
@@ -339,9 +347,12 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
                                            building=building, model=model, effort=effort)
                     cap = result["caption"]
                     merged_into = prev[0]
+                    merge_usage = result["usage"]
 
-                stats["input_tokens"] += result["usage"]["input_tokens"]
-                stats["output_tokens"] += result["usage"]["output_tokens"]
+                # Both calls are billed, so both are counted. Reading result["usage"] here
+                # would miss the solo call entirely, because the merge reassigned `result`.
+                stats["input_tokens"] += _total(solo_usage, merge_usage)["input_tokens"]
+                stats["output_tokens"] += _total(solo_usage, merge_usage)["output_tokens"]
 
                 if merged_into is not None:
                     # The merged caption re-describes the EARLIER page's step, now including
@@ -349,20 +360,31 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
                     # would put two records with the same id in chunks.jsonl, so it replaces
                     # the buffered version instead. The continuation page itself contributes
                     # no chunks and keeps its own page_type.
-                    pending = _Pending(
-                        page=merged_into,
-                        records=chunks.from_caption(
-                            cap, set_num=set_num, name=building, booklet=booklet,
-                            page=merged_into, snapshot_id=snapshot_id, model=result["model"]),
-                        page_type=(pending.page_type if pending else "build_instructions"),
-                        needs_review=bool(cap.get("needs_review")),
-                        review_reason=cap.get("review_reason", ""),
-                        usage=result["usage"],
-                    )
+                    # Written now, not buffered. `mergeable` already proved `pending` is the
+                    # facing page, and the guard stops anything merging into this page in
+                    # turn, so there is nothing left to replace -- and holding it would open
+                    # a window where the continuation is marked done while the page it
+                    # merged into is not yet on disk. A crash there marks the continuation
+                    # finished forever, so a resume re-captions the earlier page ALONE and
+                    # the merged text is lost with nothing reporting it.
+                    stats["chunks"] += _flush(
+                        _Pending(
+                            page=merged_into,
+                            records=chunks.from_caption(
+                                cap, set_num=set_num, name=building, booklet=booklet,
+                                page=merged_into, snapshot_id=snapshot_id,
+                                model=result["model"]),
+                            page_type=pending.page_type,
+                            needs_review=bool(cap.get("needs_review")),
+                            review_reason=cap.get("review_reason", ""),
+                            usage=_total(pending.usage, merge_usage),
+                        ),
+                        chunks_path, pages_path, set_num, booklet, log)
+                    pending = None
                     runlog.log_page(pages_path, set_num=set_num, booklet=booklet,
                                     page=page_no, ok=True, page_type="continuation",
                                     needs_review=False, review_reason="",
-                                    chunks=0, merged_into=merged_into, **result["usage"])
+                                    chunks=0, merged_into=merged_into, **solo_usage)
                     print(f"  p{page_no:03d}  continuation        merged into "
                           f"p{merged_into}", file=log)
                 else:

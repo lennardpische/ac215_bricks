@@ -45,5 +45,5 @@ the word. `query "cantilever over a support"` did not return it in the top 3.
 Conclusion: the cap stays, and the prompt now carries this measurement as its
 justification. The better fix is a wider window -- at 512 word-pieces only 2 of
 these 19 would truncate and the cantilever sentence would survive -- but that
-costs a PyTorch dependency and roughly doubles the image, so it waits for a run
+is reachable through its ONNX export, or in one line through sentence-transformers at the cost of PyTorch, so it waits for a run
 over the full corpus rather than 19 pages.

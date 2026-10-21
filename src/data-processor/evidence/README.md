@@ -33,11 +33,11 @@ than through the Messages API, because no API key was available when the corpus 
 Every record says so in its `model` field.
 
 They also predate the current `SYSTEM` prompt, which matters more. The prompt now forbids
-reporting the *absence* of a technique; four stored captions do exactly that, and p85's
+reporting the *absence* of a technique; three stored captions do exactly that, and p85's
 "nothing spans an opening and nothing projects past its support" is why that chunk is
 BM25 #1 in `retrieval-modes.txt` for a query about things projecting past their support.
 That is the failure the rule was added to prevent, visible in the corpus that predates it.
-One capped re-caption run (~$0.60 for these pages) would clear it.
+One capped re-caption run (~$0.75 for these 31 pages) would clear it.
 
 Stated plainly because it is checkable either way: the two agree closely where they
 overlap. The subagent's caption of page 12 and the live API's caption of page 12 describe
@@ -45,7 +45,7 @@ the same pieces in the same positions — the 1x4 plate at the left corner, the 
 plate beside it, the three trans-clear tiles along the front edge.
 
 Re-captioning the corpus through the API is a single command (`caption --set 21005-1`) and
-roughly $0.03 a page.
+roughly $0.024 a page.
 
 ## What the run shows
 

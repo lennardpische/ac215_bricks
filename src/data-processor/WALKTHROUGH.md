@@ -57,7 +57,7 @@ there: *"Could not connect to a Chroma server. Are you sure it is running?"*. Wi
 
 Costs about $0.024 a page — a rendered page is ~2,400 image tokens plus a ~1,000-token
 system prompt, and roughly 300 tokens come back. A bare `caption` with no `--max-pages` is
-all fifteen booklets, 2,376 pages, about $56.
+all fifteen booklets, 2,376 pages, about $57.
 
 ## Decisions and why (likely TF questions)
 
@@ -148,7 +148,7 @@ version data-collector last finished, and every chunk records which one. `store.
 to the `chromadb` service over HTTP when `CHROMA_HOST` is set and to a local folder
 otherwise, so `embed` in the container and `query` on a laptop address the same collection.
 
-Two changes in `docker-compose.yml` are mine, 13 lines over four commits. The chroma volume
+Two changes in `docker-compose.yml` are mine, 13 lines over three surviving commits. The chroma volume
 was mounted at `/chroma/chroma` but `chromadb:latest` writes to `/data`, so nothing survived
 `compose down`. And the healthcheck shelled out to `curl` against `/api/v1/heartbeat` — that
 image ships no curl, no wget and no python, and v1 answers 410 on Chroma 1.x, so the probe
@@ -201,7 +201,8 @@ only page in the booklet showing a cantilever stopped being retrievable for the 
 | bge-small-en-v1.5 | 512 | 384 | 2 of 19 would still truncate; wants a query prefix |
 | jina-embeddings-v2-small-en | 8192 | 512 | nothing would truncate; no prefix needed |
 
-Both cost a PyTorch dependency, roughly doubling the image, and both invalidate the whole
+Both publish ONNX exports that would run on the onnxruntime already here, or can be reached
+in one line through sentence-transformers at the cost of PyTorch. Either way both invalidate the whole
 index — query and chunks must be encoded by the same model, so everything is re-embedded
 (free, but a full re-run). The asymmetric-prefix models are also an awkward fit for Chroma,
 which applies one embedding function to both sides.
@@ -209,7 +210,7 @@ which applies one embedding function to both sides.
 The decision should be made on a full-corpus run rather than on 19 pages, and `embed` now
 reports the truncation count on every run so the number will be there when it is time.
 
-**Supplementary: the prompts for each LLM call.** There are five system prompts across four
+**Supplementary: the prompts for each LLM call.** There are five system prompts: captioning, plus four
 query-time calls — captioning, query
 rewriting, re-ranking and the two Self-RAG checks — and they were written once and tuned by
 hand. Three concrete improvements, in order of expected value:

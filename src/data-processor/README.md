@@ -44,7 +44,7 @@ From the repo root, after `make build`, `cp .env.example .env` and `make pull-da
 ```
 docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2.4 cents
 docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$2.60
-docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$56
+docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$57
 docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
 docker compose run --rm data-processor query "how do I support an overhang"
 docker compose run --rm data-processor pages                              # list booklets, no API calls
@@ -252,7 +252,7 @@ times across runs is given up on.
 docker compose run --rm --no-deps --entrypoint pytest data-processor -q
 ```
 
-65 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+83 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
 none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
 than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
 lecture's worked example.
@@ -273,8 +273,8 @@ the descriptions.
 | | tokens | dims | what it would take |
 |---|---:|---:|---|
 | all-MiniLM-L6-v2 (current) | 256 | 384 | — |
-| bge-small-en-v1.5 | 512 | 384 | +PyTorch; a query-side prefix; 2 of 19 still truncate |
-| jina-embeddings-v2-small-en | 8192 | 512 | +PyTorch; nothing truncates; no prefix needed |
+| bge-small-en-v1.5 | 512 | 384 | ONNX export, or +PyTorch; query-side prefix; 2 of 19 still truncate |
+| jina-embeddings-v2-small-en | 8192 | 512 | ONNX export, or +PyTorch; nothing truncates; no prefix |
 
 Any swap invalidates the index: query and chunks must be encoded by the same model, so everything
 is re-embedded. That is free and local, but it is a full re-run, and `COLLECTION` has to change or

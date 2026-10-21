@@ -205,3 +205,42 @@ def test_a_continuation_only_merges_into_the_facing_page(monkeypatch, tmp_path):
                           [(85, b"png"), (95, b"png")], tmp_path)
     assert [r["page"] for r in recs] == [85, 85]
     assert not any(p.get("merged_into") for p in pages)
+
+
+def test_the_merged_page_is_on_disk_before_its_continuation_is_marked_done(
+        monkeypatch, tmp_path):
+    """Ordering is the whole guarantee here, so it is asserted as ordering.
+
+    The continuation's `ok` line says "this page is finished, never do it again". If it
+    lands while the page it merged into is still buffered in memory, a crash in that
+    window loses the merged text permanently: the resume skips the continuation forever
+    and re-captions the earlier page alone, with nothing reporting the downgrade.
+    """
+    alone = fakes.caption(steps=[fakes.step("10", "builds a module off-model")])
+    merged = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
+    recs, pages, _ = _run(monkeypatch, [alone, fakes.CONTINUATION, merged],
+                          [(52, b"png"), (53, b"png")], tmp_path)
+
+    order = [pg["page"] for pg in pages]
+    assert order == [52, 53], f"the continuation was logged first: {order}"
+    assert [r["page"] for r in recs] == [52]
+    assert "attaches it" in recs[0]["text"]
+
+
+def test_a_merged_page_bills_for_both_of_its_calls(monkeypatch, tmp_path):
+    """A continuation costs two calls: the page alone, then the pair.
+
+    The merge reassigns `result`, so reading usage off it afterwards counted the merge
+    and silently dropped the solo call -- every continuation under-reported by one call,
+    and the earlier page's own call was logged nowhere.
+    """
+    alone = fakes.caption(steps=[fakes.step("10", "builds a module off-model")])
+    merged = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
+    recs, pages, stats = _run(monkeypatch, [alone, fakes.CONTINUATION, merged],
+                              [(52, b"png"), (53, b"png")], tmp_path)
+
+    # the fake bills 1 in / 1 out per call; three calls were made
+    assert stats["input_tokens"] == 3, f"stats counted {stats['input_tokens']} of 3 calls"
+    by_page = {pg["page"]: pg for pg in pages}
+    assert by_page[52]["input_tokens"] == 2, "p52's own call and the merge call"
+    assert by_page[53]["input_tokens"] == 1, "p53's solo call only"
