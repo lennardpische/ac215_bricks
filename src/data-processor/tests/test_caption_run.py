@@ -283,3 +283,53 @@ def test_a_response_with_no_text_block_says_so(monkeypatch):
     with pytest.raises(RuntimeError, match="no text block"):
         cap.caption_pages(NoText(None), [(85, b"png")],
                           set_num="21005-1", building="Fallingwater")
+
+
+def test_an_abort_still_writes_the_page_already_captioned(monkeypatch, tmp_path):
+    """Ten failures in a row stop the run. The page before them was already paid for.
+
+    The end-of-booklet flush sits after the page loop, but every abort leaves from inside
+    it -- the two SystemExits and a Ctrl-C alike -- so the buffered page used to be
+    discarded with no chunk and no ok line, and a resume paid for it again. README
+    promises the opposite: "kill it and run it again... Nothing is captioned twice."
+    """
+    import pytest
+
+    class OneThenFailures(fakes.SequenceClient):
+        def create(self, **kw):
+            self.calls += 1
+            if self.calls == 1:
+                return fakes.FakeResponse(self._payloads[0])
+            raise RuntimeError("503 from the API")
+
+    monkeypatch.setattr(caption.render, "render_booklet",
+                        lambda path, pages=None: iter([(n, b"png") for n in range(10, 25)]))
+    c, p = tmp_path / "chunks.jsonl", tmp_path / "pages.jsonl"
+    client = OneThenFailures([fakes.caption(steps=[fakes.step("6", "p10 step")])])
+
+    with pytest.raises(SystemExit):
+        caption.run(client, BOOK, NAMES, "20261019-225024",
+                    chunks_path=c, pages_path=p, log=None)
+
+    assert [r["page"] for r in chunks.read(c)] == [10], "the captioned page was discarded"
+    assert any(pg["page"] == 10 and pg.get("ok") for pg in runlog.read(p)), \
+        "p10 has no ok line, so a resume would pay for it twice"
+
+
+def test_a_page_that_keeps_failing_is_given_up_on(monkeypatch, tmp_path):
+    """MAX_ATTEMPTS is one of two things bounding what a bad run can spend."""
+    class AlwaysFails(fakes.SequenceClient):
+        def create(self, **kw):
+            self.calls += 1
+            raise RuntimeError("503")
+
+    c, p = tmp_path / "chunks.jsonl", tmp_path / "pages.jsonl"
+    for _ in range(caption.MAX_ATTEMPTS):
+        monkeypatch.setattr(caption.render, "render_booklet",
+                            lambda path, pages=None: iter([(12, b"png")]))
+        caption.run(AlwaysFails([]), BOOK, NAMES, "s", chunks_path=c, pages_path=p, log=None)
+
+    client = AlwaysFails([])
+    stats = caption.run(client, BOOK, NAMES, "s", chunks_path=c, pages_path=p, log=None)
+    assert client.calls == 0, "a page past MAX_ATTEMPTS was retried anyway"
+    assert stats.get("given up") == 1

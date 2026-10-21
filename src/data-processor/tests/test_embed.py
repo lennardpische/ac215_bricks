@@ -89,3 +89,45 @@ def test_counting_never_breaks_an_embed(monkeypatch):
     out = io.StringIO()
     assert embed.report_truncation(_records("word " * 500), log=out, limit=5) == 0
     assert out.getvalue() == "", "it printed despite having no counter"
+
+
+def test_embed_records_upserts_the_document_not_the_bare_caption():
+    """The vector must carry what document() builds, not just rec["text"].
+
+    document() prepends the building name and step and appends the parts list, and
+    nothing connected it to embed_records -- so the two could drift and the whole index
+    would quietly lose every building name and part number with all tests still green.
+    """
+    import fakes
+    col = fakes.FakeCollection({})
+    recs = _records("a plate is added")
+    recs[0]["parts"] = ["2x tan 1x4 plate"]
+
+    assert embed.embed_records(recs, collection=col, log=None) == 1
+    assert col.count() == 1
+    doc = col.get()["documents"][0]
+    assert doc == chunks.document(recs[0])
+    assert "Fallingwater" in doc and "2x tan 1x4 plate" in doc
+
+
+def test_embed_records_batches_without_dropping_any():
+    """BATCH is 100; a corpus larger than one batch must still arrive whole."""
+    import fakes
+    col = fakes.FakeCollection({})
+    recs = _records(*[f"step {i}" for i in range(250)])
+
+    assert embed.embed_records(recs, collection=col, batch=100, log=None) == 250
+    assert col.count() == 250, "a batch past the first was dropped"
+
+
+def test_embed_records_keys_on_the_chunk_id_so_a_rerun_updates():
+    """upsert, not add: re-running after a re-caption must replace, never duplicate."""
+    import fakes
+    col = fakes.FakeCollection({})
+    rec = _records("the first caption")[0]
+    embed.embed_records([rec], collection=col, log=None)
+
+    rec["text"] = "the better caption"
+    embed.embed_records([rec], collection=col, log=None)
+    assert col.count() == 1, "the rerun duplicated the row instead of updating it"
+    assert "better" in col.get()["documents"][0]

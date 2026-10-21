@@ -16,6 +16,8 @@ with the massing-program prompt.
 
 import json
 
+from . import caption
+
 MODEL = "claude-haiku-5-5"
 
 RETRIEVE_SCHEMA = {
@@ -69,12 +71,12 @@ Sharing vocabulary is not enough. Give a short reason either way."""
 # The Retrieve token: decides whether this query needs the vector store at all.
 def should_retrieve(client, query: str, *, model: str = MODEL) -> dict:
     r = client.messages.create(
-        model=model, max_tokens=500, system=RETRIEVE_SYSTEM,
+        model=model, max_tokens=16000, system=RETRIEVE_SYSTEM,
         output_config={"effort": "medium",
                        "format": {"type": "json_schema", "schema": RETRIEVE_SCHEMA}},
         messages=[{"role": "user", "content": query}],
     )
-    return json.loads(next(b.text for b in r.content if b.type == "text"))
+    return json.loads(caption.json_text(r))
 
 
 # The IsREL token: drops retrieved chunks that do not actually bear on the query.
@@ -92,7 +94,7 @@ def filter_relevant(client, query: str, hits: list[dict], *, model: str = MODEL)
                    "content": f"Query: {query}\n\nCandidates:\n\n{listing}"}],
     )
     graded = {g["index"]: g for g in
-              json.loads(next(b.text for b in r.content if b.type == "text"))["grades"]}
+              json.loads(caption.json_text(r))["grades"]}
 
     kept, dropped = [], []
     for i, hit in enumerate(hits):

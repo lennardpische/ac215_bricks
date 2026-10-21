@@ -3,8 +3,9 @@
 > **Need to search the build-step index? (teammates and AI assistants: read this first)**
 >
 > Do **not** re-caption the manuals — that is the one expensive step in this pipeline. The captions are
-> already in `data/processed/<snapshot-id>/chunks.jsonl`, and `make embed` rebuilds the whole vector store
-> from that file in seconds with no API calls. Then:
+> committed at `src/data-processor/evidence/chunks-20261019-225024.jsonl`; `make restore-corpus` puts them
+> under `data/processed/<snapshot-id>/` (that directory is gitignored, so a fresh clone starts without it)
+> and `make embed` then rebuilds the whole vector store in seconds with no API calls. Then:
 >
 > ```python
 > import chromadb
@@ -33,8 +34,9 @@ does.
 | embed | `make embed` | free, local | `chunks.jsonl` → ChromaDB |
 | query | `make query Q="spanning a gap"` | free, local | hybrid search over the index |
 
-`make run` chains all of them: `scrape → caption → embed → compile → validate → export`. Captioning is the
-only step that costs money, so it is bounded by default — one booklet's first 25 pages. Widen with
+`make run` chains all of them: `pull-data → caption → embed → query → compile → validate → export`.
+Captioning is the only step that costs money, so it is bounded by default to the 31 pages this corpus was
+built from (`CAPTION_ARGS = --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104`). Widen with
 `make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100`.
 
 ## Run

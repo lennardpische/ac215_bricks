@@ -210,9 +210,8 @@ which applies one embedding function to both sides.
 The decision should be made on a full-corpus run rather than on 19 pages, and `embed` now
 reports the truncation count on every run so the number will be there when it is time.
 
-**Supplementary: the prompts for each LLM call.** There are five system prompts: captioning, plus four
-query-time calls — captioning, query
-rewriting, re-ranking and the two Self-RAG checks — and they were written once and tuned by
+**Supplementary: the prompts for each LLM call.** There are five system prompts: captioning, plus the
+four query-time calls — query rewriting, re-ranking and the two Self-RAG checks — and they were written once and tuned by
 hand. Three concrete improvements, in order of expected value:
 
 1. **Put reasoning before verdicts.** JSON is generated in schema order, so a `why` field

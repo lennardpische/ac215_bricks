@@ -18,6 +18,8 @@ against; that is an M3 comparison, not a closed question.
 
 import json
 
+from . import caption
+
 MODEL = "claude-haiku-5-5"      # a grading task; the capable model is spent on captioning
 
 SCHEMA = {
@@ -70,7 +72,7 @@ def rerank(client, query: str, hits: list[dict], *, n: int = 5, model: str = MOD
         messages=[{"role": "user",
                    "content": f"Query: {query}\n\nCandidates:\n\n{listing}"}],
     )
-    text = next(b.text for b in response.content if b.type == "text")
+    text = caption.json_text(response)
     scored = {s["index"]: s["relevance"] for s in json.loads(text)["scores"]}
 
     out = []

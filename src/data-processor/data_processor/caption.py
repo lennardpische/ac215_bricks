@@ -214,19 +214,7 @@ def caption_pages(
     )
     if response.stop_reason == "refusal":
         raise RuntimeError(f"refused: {response.stop_details}")
-    # Diagnose this here rather than letting it surface as a JSONDecodeError three frames
-    # later. Truncated JSON and malformed JSON look identical to json.loads, but one is
-    # fixed by raising max_tokens and the other is not -- and the run log only keeps the
-    # exception text, so a wrong name here is a wrong name forever.
-    if response.stop_reason == "max_tokens":
-        raise RuntimeError(
-            f"hit max_tokens ({response.usage.output_tokens} out); the JSON is cut off. "
-            "Raise max_tokens in caption_pages -- retrying will not help.")
-    text = next((b.text for b in response.content if b.type == "text"), None)
-    if text is None:
-        raise RuntimeError(
-            f"no text block in the response (stop_reason={response.stop_reason}); "
-            f"blocks were {[b.type for b in response.content]}")
+    text = json_text(response)
     return {
         "caption": json.loads(text),
         "usage": {
@@ -276,6 +264,26 @@ def _flush(pending, chunks_path, pages_path, set_num: str, booklet: int, log) ->
     return len(pending.records)
 
 
+# Returns the JSON text of a response, or says why there is none.
+def json_text(response) -> str:
+    """The one text block, with the two failures that otherwise arrive unnamed.
+
+    A truncated response and a malformed one are identical to json.loads, but only one is
+    fixed by raising max_tokens; and `next(...)` over an empty generator raises a
+    StopIteration carrying no message at all, which the caller logs as an empty reason.
+    """
+    if response.stop_reason == "max_tokens":
+        raise RuntimeError(
+            f"hit max_tokens ({response.usage.output_tokens} out); the JSON is cut off. "
+            "Raise max_tokens at the call site -- retrying will not help.")
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
+        raise RuntimeError(
+            f"no text block in the response (stop_reason={response.stop_reason}); "
+            f"blocks were {[b.type for b in response.content]}")
+    return text
+
+
 # Returns the token totals of one or two calls, so a merged page bills for both.
 def _total(*usages) -> dict:
     return {k: sum((u or {}).get(k, 0) for u in usages)
@@ -323,123 +331,130 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
         prev = None                      # (page_number, png) of the page before this one
         pending = None                   # the page before this one, captioned but not yet written
         selected = select_pages(book["path"], pages, max_pages)
-        for page_no, png in render.render_booklet(book["path"], pages=selected):
-            key = (set_num, booklet, page_no)
+        # finally, not just after the loop: the three `raise SystemExit` paths below and
+        # a Ctrl-C all leave from inside it, and KeyboardInterrupt is a BaseException so
+        # `except Exception` does not see it either. Without this the buffered page -- one
+        # already captioned and paid for -- is discarded with no chunk and no ok line, so a
+        # resume pays for it again. Two of those three exits are ordinary operations.
+        try:
+            for page_no, png in render.render_booklet(book["path"], pages=selected):
+                key = (set_num, booklet, page_no)
 
-            if key in done:
-                stats["already done"] += 1
-                prev = (page_no, png)
-                continue
-            if tries[key] >= MAX_ATTEMPTS:
-                print(f"  p{page_no:03d}  given up after {tries[key]} attempts", file=log)
-                stats["given up"] += 1
-                prev = (page_no, png)
-                continue
+                if key in done:
+                    stats["already done"] += 1
+                    prev = (page_no, png)
+                    continue
+                if tries[key] >= MAX_ATTEMPTS:
+                    print(f"  p{page_no:03d}  given up after {tries[key]} attempts", file=log)
+                    stats["given up"] += 1
+                    prev = (page_no, png)
+                    continue
 
-            try:
-                result = caption_pages(client, [(page_no, png)], set_num=set_num,
-                                       building=building, model=model, effort=effort)
-                cap = result["caption"]
-
-                # A continuation page means nothing on its own -- the parts callout, and so
-                # the step it belongs to, is on the page before. Re-send both together and
-                # attribute the result to that earlier page.
-                # Only merge into the page we are actually holding. `prev` is set for every
-                # page we walk past, including ones skipped as already done, ones that
-                # failed, and continuation pages themselves -- in none of those cases can
-                # the earlier page's records be replaced, and overwriting `pending` would
-                # throw them away unwritten. Two continuations in a row, a failure followed
-                # by a continuation, and a resumed run reaching a continuation all land
-                # here. Leaving the page unmerged costs the better merged caption; merging
-                # anyway costs a page.
-                mergeable = (pending is not None and prev is not None
-                             and pending.page == prev[0])
-                merged_into = None
-                solo_usage = result["usage"]     # this page's own call, before any merge
-                merge_usage = None
-                # Only the facing page counts: with --pages, `prev` can be a page from far earlier.
-                if (cap.get("page_type") == "continuation" and not cap.get("steps") and mergeable
-                        and prev[0] == page_no - 1):
-                    result = caption_pages(client, [prev, (page_no, png)], set_num=set_num,
+                try:
+                    result = caption_pages(client, [(page_no, png)], set_num=set_num,
                                            building=building, model=model, effort=effort)
                     cap = result["caption"]
-                    merged_into = prev[0]
-                    merge_usage = result["usage"]
 
-                # Both calls are billed, so both are counted. Reading result["usage"] here
-                # would miss the solo call entirely, because the merge reassigned `result`.
-                stats["input_tokens"] += _total(solo_usage, merge_usage)["input_tokens"]
-                stats["output_tokens"] += _total(solo_usage, merge_usage)["output_tokens"]
+                    # A continuation page means nothing on its own -- the parts callout, and so
+                    # the step it belongs to, is on the page before. Re-send both together and
+                    # attribute the result to that earlier page.
+                    # Only merge into the page we are actually holding. `prev` is set for every
+                    # page we walk past, including ones skipped as already done, ones that
+                    # failed, and continuation pages themselves -- in none of those cases can
+                    # the earlier page's records be replaced, and overwriting `pending` would
+                    # throw them away unwritten. Two continuations in a row, a failure followed
+                    # by a continuation, and a resumed run reaching a continuation all land
+                    # here. Leaving the page unmerged costs the better merged caption; merging
+                    # anyway costs a page.
+                    mergeable = (pending is not None and prev is not None
+                                 and pending.page == prev[0])
+                    merged_into = None
+                    solo_usage = result["usage"]     # this page's own call, before any merge
+                    merge_usage = None
+                    # Only the facing page counts: with --pages, `prev` can be a page from far earlier.
+                    if (cap.get("page_type") == "continuation" and not cap.get("steps") and mergeable
+                            and prev[0] == page_no - 1):
+                        result = caption_pages(client, [prev, (page_no, png)], set_num=set_num,
+                                               building=building, model=model, effort=effort)
+                        cap = result["caption"]
+                        merged_into = prev[0]
+                        merge_usage = result["usage"]
 
-                if merged_into is not None:
-                    # The merged caption re-describes the EARLIER page's step, now including
-                    # the attachment. Writing it as well as the earlier page's own result
-                    # would put two records with the same id in chunks.jsonl, so it replaces
-                    # the buffered version instead. The continuation page itself contributes
-                    # no chunks and keeps its own page_type.
-                    # Written now, not buffered. `mergeable` already proved `pending` is the
-                    # facing page, and the guard stops anything merging into this page in
-                    # turn, so there is nothing left to replace -- and holding it would open
-                    # a window where the continuation is marked done while the page it
-                    # merged into is not yet on disk. A crash there marks the continuation
-                    # finished forever, so a resume re-captions the earlier page ALONE and
-                    # the merged text is lost with nothing reporting it.
-                    stats["chunks"] += _flush(
-                        _Pending(
-                            page=merged_into,
+                    # Both calls are billed, so both are counted. Reading result["usage"] here
+                    # would miss the solo call entirely, because the merge reassigned `result`.
+                    stats["input_tokens"] += _total(solo_usage, merge_usage)["input_tokens"]
+                    stats["output_tokens"] += _total(solo_usage, merge_usage)["output_tokens"]
+
+                    if merged_into is not None:
+                        # The merged caption re-describes the EARLIER page's step, now including
+                        # the attachment. Writing it as well as the earlier page's own result
+                        # would put two records with the same id in chunks.jsonl, so it replaces
+                        # the buffered version instead. The continuation page itself contributes
+                        # no chunks and keeps its own page_type.
+                        # Written now, not buffered. `mergeable` already proved `pending` is the
+                        # facing page, and the guard stops anything merging into this page in
+                        # turn, so there is nothing left to replace -- and holding it would open
+                        # a window where the continuation is marked done while the page it
+                        # merged into is not yet on disk. A crash there marks the continuation
+                        # finished forever, so a resume re-captions the earlier page ALONE and
+                        # the merged text is lost with nothing reporting it.
+                        stats["chunks"] += _flush(
+                            _Pending(
+                                page=merged_into,
+                                records=chunks.from_caption(
+                                    cap, set_num=set_num, name=building, booklet=booklet,
+                                    page=merged_into, snapshot_id=snapshot_id,
+                                    model=result["model"]),
+                                page_type=pending.page_type,
+                                needs_review=bool(cap.get("needs_review")),
+                                review_reason=cap.get("review_reason", ""),
+                                usage=_total(pending.usage, merge_usage),
+                            ),
+                            chunks_path, pages_path, set_num, booklet, log)
+                        pending = None
+                        runlog.log_page(pages_path, set_num=set_num, booklet=booklet,
+                                        page=page_no, ok=True, page_type="continuation",
+                                        needs_review=False, review_reason="",
+                                        chunks=0, merged_into=merged_into, **solo_usage)
+                        print(f"  p{page_no:03d}  continuation        merged into "
+                              f"p{merged_into}", file=log)
+                    else:
+                        stats["chunks"] += _flush(pending, chunks_path, pages_path,
+                                                  set_num, booklet, log)
+                        pending = _Pending(
+                            page=page_no,
                             records=chunks.from_caption(
                                 cap, set_num=set_num, name=building, booklet=booklet,
-                                page=merged_into, snapshot_id=snapshot_id,
-                                model=result["model"]),
-                            page_type=pending.page_type,
+                                page=page_no, snapshot_id=snapshot_id, model=result["model"]),
+                            page_type=cap.get("page_type", "?"),
                             needs_review=bool(cap.get("needs_review")),
                             review_reason=cap.get("review_reason", ""),
-                            usage=_total(pending.usage, merge_usage),
-                        ),
-                        chunks_path, pages_path, set_num, booklet, log)
-                    pending = None
-                    runlog.log_page(pages_path, set_num=set_num, booklet=booklet,
-                                    page=page_no, ok=True, page_type="continuation",
-                                    needs_review=False, review_reason="",
-                                    chunks=0, merged_into=merged_into, **solo_usage)
-                    print(f"  p{page_no:03d}  continuation        merged into "
-                          f"p{merged_into}", file=log)
-                else:
-                    stats["chunks"] += _flush(pending, chunks_path, pages_path,
-                                              set_num, booklet, log)
-                    pending = _Pending(
-                        page=page_no,
-                        records=chunks.from_caption(
-                            cap, set_num=set_num, name=building, booklet=booklet,
-                            page=page_no, snapshot_id=snapshot_id, model=result["model"]),
-                        page_type=cap.get("page_type", "?"),
-                        needs_review=bool(cap.get("needs_review")),
-                        review_reason=cap.get("review_reason", ""),
-                        usage=result["usage"],
-                    )
-                stats["captioned"] += 1
-                stats["flagged"] += bool(cap.get("needs_review"))
-                consecutive = 0
+                            usage=result["usage"],
+                        )
+                    stats["captioned"] += 1
+                    stats["flagged"] += bool(cap.get("needs_review"))
+                    consecutive = 0
 
-            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
-                raise SystemExit(f"data-processor: {type(e).__name__} -- check ANTHROPIC_API_KEY")
-            except anthropic.BadRequestError as e:
-                raise SystemExit(f"data-processor: the request was rejected, so every page "
-                                 f"would fail the same way:\n  {e}")
-            except Exception as e:                      # bad JSON, timeout, 5xx, render error
-                reason = f"{type(e).__name__}: {e}"[:200]
-                print(f"  p{page_no:03d}  skipped -- {reason}", file=log)
-                runlog.log_page(pages_path, set_num=set_num, booklet=booklet, page=page_no,
-                                ok=False, reason=reason)
-                stats["skipped"] += 1
-                consecutive += 1
-                if consecutive >= ABORT_AFTER_CONSECUTIVE:
-                    raise SystemExit(f"data-processor: {consecutive} failures in a row -- "
-                                     f"stopping. Last: {reason}")
+                except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                    raise SystemExit(f"data-processor: {type(e).__name__} -- check ANTHROPIC_API_KEY")
+                except anthropic.BadRequestError as e:
+                    raise SystemExit(f"data-processor: the request was rejected, so every page "
+                                     f"would fail the same way:\n  {e}")
+                except Exception as e:                      # bad JSON, timeout, 5xx, render error
+                    reason = f"{type(e).__name__}: {e}"[:200]
+                    print(f"  p{page_no:03d}  skipped -- {reason}", file=log)
+                    runlog.log_page(pages_path, set_num=set_num, booklet=booklet, page=page_no,
+                                    ok=False, reason=reason)
+                    stats["skipped"] += 1
+                    consecutive += 1
+                    if consecutive >= ABORT_AFTER_CONSECUTIVE:
+                        raise SystemExit(f"data-processor: {consecutive} failures in a row -- "
+                                         f"stopping. Last: {reason}")
 
-            prev = (page_no, png)
+                prev = (page_no, png)
 
-        stats["chunks"] += _flush(pending, chunks_path, pages_path, set_num, booklet, log)
+        finally:
+            stats["chunks"] += _flush(pending, chunks_path, pages_path, set_num, booklet, log)
         pending = None
 
     return dict(stats)
