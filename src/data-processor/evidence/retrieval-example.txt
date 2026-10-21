@@ -1,5 +1,5 @@
 END-TO-END RETRIEVAL EXAMPLE
-Corpus: 19 chunks from 29 captioned pages of Fallingwater (21005-1), snapshot 20261019-225024.
+Corpus: 19 chunks from 31 captioned pages of Fallingwater (21005-1), snapshot 20261019-225024.
 Generated 2026-10-20T07:30:43Z
 
 Why this query: Milestone 1 measured 221-426 cells dropped on CCTV Headquarters and

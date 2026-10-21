@@ -19,8 +19,8 @@ BATCH = 100
 # parts list last precisely so that tail is what falls off -- Chroma stores the full text,
 # so BM25 still matches every part name from the untruncated document, and only the dense
 # vector loses them. Narrative overflowing this is the case worth knowing about, and until
-# now nothing measured it: the caption prompt's old word cap was the only guard, and it is
-# gone. A model with a 512-piece window (bge-small-en-v1.5) would end this, at the cost of
+# now nothing measured it: the caption prompt's 120-word cap is the
+# only other guard, and it is calibrated to this limit rather than the other way round. A model with a 512-piece window (bge-small-en-v1.5) would end this, at the cost of
 # the torch dependency -- which is a trade worth making only once the count below says so.
 LIMIT = 256
 

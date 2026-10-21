@@ -36,7 +36,7 @@ export ANTHROPIC_API_KEY=sk-ant-...                     # in the container this 
 export DATA_DIR=./data                                  # /data in the container
 
 uv run data-processor pages                             # what's in the snapshot
-uv run data-processor try-page --set 21005-1 --page 12  # one page, ~3 cents
+uv run data-processor try-page --set 21005-1 --page 12  # one page, ~2.4 cents
 uv run pytest -m e2e -s                                 # PDF -> API -> chunk -> retrieve
 uv run data-processor caption --set 21005-1 --max-pages 25   # the pass that costs money
 uv run data-processor embed                             # free, local
@@ -44,7 +44,7 @@ uv run data-processor query "cantilever over a support" # free, local
 ```
 
 `try-page` before `caption` is the whole point of having it: if the key or the request
-shape is wrong you find out for two and a half cents instead of mid-run.
+shape is wrong you find out for 2.4 cents instead of mid-run.
 
 **Running locally, export the key rather than sourcing `.env`.** That file sets
 `CHROMA_HOST=chromadb` and `CHROMA_PORT=8001` for the compose network — the hostname only
@@ -100,9 +100,13 @@ in builder terms"*, which is the behaviour slide 41 asks for. `evidence/llm-stag
 has both cases: a cluttered query stripped down, and a clear one left alone.
 
 **Why Claude for re-ranking instead of a cross-encoder?**
-Lecture 5's re-ranker is a BERT-like cross-encoder, and the standard ones ship with
-PyTorch, whose linux wheel alone is 555 MB — roughly doubling a 2.2 GB image. One Claude call scores all 50 candidates at
-once for less than that dependency costs, and the stage is off by default.
+Lecture 5's re-ranker is a BERT-like cross-encoder. The size argument people reach for
+does not hold here: an ONNX cross-encoder (ms-marco-MiniLM-L-6-v2, ~90 MB) would run on
+the `onnxruntime` this image already carries for the bi-encoder, with no PyTorch at all.
+The real reason is that nothing in this corpus can validate a trained ranker — the chunks
+are model-written prose about technique, not a labelled ranking set — so Claude supplies
+judgement we have no way to train, in one call per query, on a stage that is off by
+default. The ONNX route belongs in the M3 comparison rather than being argued away.
 
 **Why both BM25 and vectors?**
 They fail in different places. Dense matches meaning: "overhang" finds "cantilever" with
@@ -144,9 +148,14 @@ version data-collector last finished, and every chunk records which one. `store.
 to the `chromadb` service over HTTP when `CHROMA_HOST` is set and to a local folder
 otherwise, so `embed` in the container and `query` on a laptop address the same collection.
 
-One line of `docker-compose.yml` is mine: the chroma volume was mounted at
-`/chroma/chroma` but `chromadb:latest` writes to `/data`, so nothing survived
-`compose down`. Committed separately so it can be reviewed on its own.
+Two changes in `docker-compose.yml` are mine, 13 lines over four commits. The chroma volume
+was mounted at `/chroma/chroma` but `chromadb:latest` writes to `/data`, so nothing survived
+`compose down`. And the healthcheck shelled out to `curl` against `/api/v1/heartbeat` — that
+image ships no curl, no wget and no python, and v1 answers 410 on Chroma 1.x, so the probe
+exited 127 every time and chromadb was permanently unhealthy. Every service with
+`condition: service_healthy`, mine and api-service both, refused to start. It now uses bash's
+`/dev/tcp` against v2, which needs no binaries at all. Both are separate commits so they can
+be reviewed or reverted on their own.
 
 ## Evidence
 
@@ -157,7 +166,7 @@ against the embedder's window.
 
 ## Known limits (honest answers)
 
-- **One booklet of fifteen, 29 of its 108 pages.** This demonstrates the pipeline; it is
+- **One booklet of fifteen, 31 of its 108 pages.** This demonstrates the pipeline; it is
   not a processed corpus. Scaling it is a cost decision, not an engineering one.
 - **The 19 stored captions came from a subagent, not the Messages API.** Same prompt, same
   schema, same images, but built before we had a key. Every record says so in its `model`
@@ -200,7 +209,8 @@ which applies one embedding function to both sides.
 The decision should be made on a full-corpus run rather than on 19 pages, and `embed` now
 reports the truncation count on every run so the number will be there when it is time.
 
-**Supplementary: the prompts for each LLM call.** There are four — captioning, query
+**Supplementary: the prompts for each LLM call.** There are five system prompts across four
+query-time calls — captioning, query
 rewriting, re-ranking and the two Self-RAG checks — and they were written once and tuned by
 hand. Three concrete improvements, in order of expected value:
 

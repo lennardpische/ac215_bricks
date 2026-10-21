@@ -77,12 +77,14 @@ def test_a_second_run_skips_what_the_first_finished(monkeypatch, tmp_path):
     assert stats.get("already done") == 1 and client.calls == 0
 
 
-def test_resuming_does_not_duplicate_a_page_its_continuation_merges_into(
+def test_resuming_does_not_recaption_a_page_the_earlier_run_finished(
         monkeypatch, tmp_path):
-    """p52 was captioned in an earlier run; the resumed run reaches p53, its continuation.
+    """p52 was captioned and written by an earlier run; the resume reaches p53.
 
-    The merge re-describes p52, which is already in chunks.jsonl under the same id. The
-    better merged version should replace it, not sit beside it as a second record.
+    p53 is a continuation, so the loop would like to re-send p52 with it -- but p52 is
+    not buffered any more, so there is nothing to replace. Re-captioning it would pay
+    Opus a second time and, if the model relabelled the step at all, leave two records
+    for one step. The resume leaves it alone and keeps the unmerged caption.
     """
     c, p = tmp_path / "chunks.jsonl", tmp_path / "pages.jsonl"
     chunks.write(c, chunks.from_caption(
@@ -95,10 +97,82 @@ def test_resuming_does_not_duplicate_a_page_its_continuation_merges_into(
 
     monkeypatch.setattr(caption.render, "render_booklet",
                         lambda path, pages=None: iter([(52, b"png"), (53, b"png")]))
+    client = fakes.SequenceClient([fakes.CONTINUATION])      # one call only: p53 alone
+    caption.run(client, BOOK, NAMES, "20261019-225024", chunks_path=c, pages_path=p,
+                log=None)
+
+    assert client.calls == 1, "the finished page was re-captioned"
+    recs = chunks.read(c)
+    assert len(recs) == 1 and recs[0]["page"] == 52
+    assert recs[0]["text"] == "builds a module off-model"
+
+
+def test_two_continuations_in_a_row_do_not_lose_the_page_before(monkeypatch, tmp_path):
+    """p52 builds a step, p53 and p54 are both continuations.
+
+    p53 merges into p52 correctly. p54 cannot: the page it follows is p53, which is not
+    what is buffered. Before the guard, replacing the buffer here threw p52's records
+    away -- never written, never logged, and still counted as captioned.
+    """
+    alone = fakes.caption(steps=[fakes.step("10", "builds a module off-model")])
     merged = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
-    caption.run(fakes.SequenceClient([fakes.CONTINUATION, merged]), BOOK, NAMES,
-                "20261019-225024", chunks_path=c, pages_path=p, log=None)
+    bogus = fakes.caption(steps=[fakes.step("11", "what a wrong merge would write")])
+    recs, pages, _ = _run(monkeypatch,
+                          [alone, fakes.CONTINUATION, merged, fakes.CONTINUATION, bogus],
+                          [(52, b"png"), (53, b"png"), (54, b"png")], tmp_path)
+
+    assert [r["page"] for r in recs] == [52], f"page 52 was lost: {[r['page'] for r in recs]}"
+    assert "attaches it" in recs[0]["text"], "the merged version should still win"
+    assert {pg["page"] for pg in pages} == {52, 53, 54}, "every page should be logged"
+
+
+def test_a_failure_between_a_page_and_its_continuation_does_not_lose_it(
+        monkeypatch, tmp_path):
+    """p10 captions, p11 fails, p12 is a continuation.
+
+    p12 follows p11, not the buffered p10, so it must not merge. Before the guard p10's
+    records were dropped while the run reported success.
+    """
+    class FailsOnSecondCall(fakes.SequenceClient):
+        def create(self, **kw):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("504 from the API")
+            return fakes.FakeResponse(self._payloads.pop(0))
+
+    monkeypatch.setattr(caption.render, "render_booklet",
+                        lambda path, pages=None: iter([(10, b"png"), (11, b"png"),
+                                                       (12, b"png")]))
+    c, p = tmp_path / "chunks.jsonl", tmp_path / "pages.jsonl"
+    bogus = fakes.caption(steps=[fakes.step("7", "what a wrong merge would write")])
+    client = FailsOnSecondCall([fakes.caption(steps=[fakes.step("6", "p10 step")]),
+                                fakes.CONTINUATION, bogus])
+    caption.run(client, BOOK, NAMES, "20261019-225024", chunks_path=c, pages_path=p,
+                log=None)
 
     recs = chunks.read(c)
-    assert len(recs) == 1, f"resume duplicated the record: {len(recs)} rows"
-    assert "attaches it" in recs[0]["text"], "the merged version should win"
+    assert [r["page"] for r in recs] == [10], f"page 10 was lost: {[r['page'] for r in recs]}"
+    assert any(pg["page"] == 11 and not pg.get("ok") for pg in runlog.read(p)), \
+        "the failed page should be logged so a rerun retries it"
+
+
+def test_the_merge_sends_the_earlier_page_first_and_both_images(monkeypatch, tmp_path):
+    """The whole argument for the merge path is that a continuation is unreadable alone.
+
+    Nothing checked what the second call actually contained, so sending one image, or
+    the two in the wrong order, left every test green.
+    """
+    alone = fakes.caption(steps=[fakes.step("10", "builds a module off-model")])
+    merged = fakes.caption(steps=[fakes.step("10", "builds a module and attaches it")])
+    monkeypatch.setattr(caption.render, "render_booklet",
+                        lambda path, pages=None: iter([(52, b"page52"), (53, b"page53")]))
+    client = fakes.SequenceClient([alone, fakes.CONTINUATION, merged])
+    caption.run(client, BOOK, NAMES, "20261019-225024",
+                chunks_path=tmp_path / "c.jsonl", pages_path=tmp_path / "p.jsonl", log=None)
+
+    content = client.last["messages"][0]["content"]
+    images = [b for b in content if b["type"] == "image"]
+    assert len(images) == 2, f"the merge call sent {len(images)} image(s), not two"
+    import base64
+    assert base64.b64decode(images[0]["source"]["data"]) == b"page52", "earlier page first"
+    assert base64.b64decode(images[1]["source"]["data"]) == b"page53"

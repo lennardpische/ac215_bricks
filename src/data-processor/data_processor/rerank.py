@@ -7,10 +7,13 @@ which is more accurate and far slower -- hence the two stages: retrieve 50 cheap
 re-rank those 50 carefully into the top 5.
 
 The lecture's re-ranker is a cross-encoder (a BERT-like model over the pair). We use
-Claude instead, for one reason: the usual cross-encoder ships with PyTorch, whose
-linux wheel is 555 MB before its CUDA dependencies -- enough to roughly double a 2.2 GB
-image. A single call that scores all candidates at
-once costs less than loading that dependency, and the stage is off by default.
+Claude instead, and the honest reason is narrower than "it would need PyTorch": an ONNX
+cross-encoder such as ms-marco-MiniLM-L-6-v2 would run on the onnxruntime this image
+already carries for the bi-encoder, at about 90 MB. What Claude buys is judgement the
+corpus has no labels to train or validate -- these chunks are model-written prose about
+LEGO technique, not a ranking benchmark -- in one call per query, on a stage that is off
+by default. The ONNX route is the better one once there is something to evaluate it
+against; that is an M3 comparison, not a closed question.
 """
 
 import json

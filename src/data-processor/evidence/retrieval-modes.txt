@@ -1,5 +1,5 @@
 Retrieval compared across modes and RRF settings.
-Corpus: 19 chunks, 29 pages, snapshot 20261019-225024.
+Corpus: 19 chunks, 31 pages, snapshot 20261019-225024.
 Generated 2026-10-20T07:30:45Z
 
 QUERY: how do I support a slab that projects past its support

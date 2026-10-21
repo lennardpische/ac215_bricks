@@ -125,7 +125,10 @@ def expand_to_page(collection, hit: dict) -> list[dict]:
     """
     m = hit["metadata"]
     got = collection.get(
-        where={"$and": [{"set_num": m["set_num"]}, {"page": int(m["page"])}]},
+        # booklet as well as page: every booklet restarts at page 1, so set+page alone
+        # would pull booklet 2's page 12 into the context for booklet 1's page 12.
+        where={"$and": [{"set_num": m["set_num"]}, {"booklet": int(m["booklet"])},
+                        {"page": int(m["page"])}]},
         include=["documents", "metadatas"],
     )
     rows = list(zip(got["ids"], got["documents"], got["metadatas"]))

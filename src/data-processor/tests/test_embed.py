@@ -1,8 +1,10 @@
 """Embedding: the word-piece check that says when a chunk is too long to fit its vector."""
 
+import io
+
 import fakes
 
-from data_processor import embed
+from data_processor import chunks, embed
 
 CTX = dict(set_num="21005-1", name="Fallingwater", booklet=1,
            snapshot_id="20261019-225024", model="claude-opus-5-5")
@@ -44,16 +46,46 @@ def test_only_the_over_long_chunks_are_reported():
 def test_the_limit_counts_the_whole_document_not_just_the_caption():
     """document() prepends the building name and appends the parts list.
 
-    Those count against the window too, which is why the usable caption length is well
-    under the limit -- the check has to measure what the embedder actually receives.
+    Those count against the embedder's window too, so a chunk whose caption fits can
+    still overflow once the head and tail are added. Measured through over_limit, not
+    by comparing two strings -- the earlier version of this test asserted that
+    head+body+tail is longer than body, which is true however over_limit counts.
     """
-    from data_processor import chunks
-    rec = _records("a plate is added")[0]
-    rec["parts"] = ["2x tan 1x4 plate", "1x dark grey 2x6 brick"]
-    assert words(chunks.document(rec)) > words(rec["text"])
+    rec = _records("word " * 20)[0]
+    rec["parts"] = ["2x tan 1x4 plate"] * 10
+    # caption 20 words; document 65 once the head and the ten-part tail are added.
+
+    over = embed.over_limit([rec], words, limit=30)
+    assert over, "a 20-word caption in a 65-word document was not reported at limit 30"
+    assert over[0][1] == words(chunks.document(rec)) == 65, \
+        "it measured the caption rather than the document"
+    assert embed.over_limit([rec], words, limit=70) == [], \
+        "reported a document that fits"
+
+
+def test_report_truncation_names_each_over_long_chunk_and_counts_them(monkeypatch):
+    """The body of report_truncation, which no earlier test executed.
+
+    The previous version passed log=None, and the guard `if not count or not log`
+    returns 0 before the counter is ever consulted -- so it passed with the counter
+    left unpatched and the counting, the warning lines and the summary all unrun.
+    """
+    monkeypatch.setattr(embed, "piece_counter", lambda: words)
+    out = io.StringIO()
+    recs = _records("short", "word " * 100, "also short")
+
+    n = embed.report_truncation(recs, log=out, limit=50)
+
+    assert n == 1
+    printed = out.getvalue()
+    assert "21005-1/b1/p011/s1" in printed, "the over-long chunk was not named"
+    assert "1/3 chunks exceed 50 word-pieces" in printed
+    assert "p010" not in printed and "p012" not in printed, "a chunk that fits was named"
 
 
 def test_counting_never_breaks_an_embed(monkeypatch):
     """If the tokenizer cannot be loaded the check goes quiet rather than failing."""
     monkeypatch.setattr(embed, "piece_counter", lambda: None)
-    assert embed.report_truncation(_records("word " * 500), log=None) == 0
+    out = io.StringIO()
+    assert embed.report_truncation(_records("word " * 500), log=out, limit=5) == 0
+    assert out.getvalue() == "", "it printed despite having no counter"

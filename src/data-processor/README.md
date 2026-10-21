@@ -43,7 +43,7 @@ From the repo root, after `make build`, `cp .env.example .env` and `make pull-da
 
 ```
 docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2.4 cents
-docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$3
+docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$2.60
 docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$56
 docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
 docker compose run --rm data-processor query "how do I support an overhang"
@@ -75,13 +75,28 @@ data/processed/<snapshot-id>/
 One chunk:
 
 ```json
-{"set_num":"21005-1","name":"Fallingwater","booklet":1,"page":85,"step":"3",
- "parts":["1x tan 1x6 plate"],
- "text":"A 1x6 plate is laid along the near-left edge of the long arm, outlined in red, overlapping the
-         seam where the L-shaped foot meets the long run, so the projecting arm cannot pivot at the seam.",
- "snapshot_id":"20261019-225024","page_type":"build_instructions","needs_review":false,
- "source":"step","model":"claude-opus-5-5"}
+{
+ "set_num": "21005-1",
+ "name": "Fallingwater",
+ "booklet": 1,
+ "page": 85,
+ "step": "3",
+ "parts": [
+  "1x tan 1x6 plate"
+ ],
+ "text": "One tan 1x6 plate is laid into the near row of the long arm of the L-shaped tan base, beginning at the inside corner where the short return branches off and running six studs out along the arm. It sits flush beside the row already there and level with it, widening that stretch of the arm by one stud.",
+ "snapshot_id": "20261019-225024",
+ "page_type": "build_instructions",
+ "needs_review": false,
+ "source": "step",
+ "model": "claude-opus-5 (subagent, production prompt; not via Messages API)"
+}
 ```
+
+That is a real record, trimmed only of the last sentence of `text`. The `model` field is what
+every stored chunk carries: this corpus was captioned by a subagent given the production prompt,
+not through the Messages API. `evidence/README.md` explains why and what it does and does not
+change.
 
 `chunks.jsonl` is the only file worth protecting. ChromaDB is a derived cache — delete it and `make embed`
 rebuilds it. Lose `chunks.jsonl` and you are paying to re-caption 2,376 pages.
@@ -138,9 +153,11 @@ Three optional stages, all off by default and all costing API calls:
 | `--rerank` | post-retrieval | Claude scores all 50 candidates in one call and keeps the best 5 |
 | `--self-rag` | Self-RAG | the **Retrieve** token (is a search worth doing?) and **IsREL** (drop chunks that don't bear on the query) |
 
-Re-ranking uses Claude rather than a cross-encoder deliberately: the usual cross-encoder ships with PyTorch,
-whose linux wheel is 555 MB before its CUDA dependencies — enough to roughly double this 2.2 GB image. One
-Claude call scores all 50 candidates at once for less than that dependency costs.
+Re-ranking uses Claude rather than a cross-encoder. The honest reason is not image size: an ONNX
+cross-encoder (ms-marco-MiniLM-L-6-v2, ~90 MB) would run on the `onnxruntime` already locked here for the
+bi-encoder. It is that this corpus has nothing to validate a trained ranker against — the chunks are
+model-written prose, not a ranking benchmark — and the stage is off by default. Trying the ONNX route is an
+M3 comparison, not a closed question.
 
 Query rewriting follows slide 41's *warning* rather than its example: that rewrite invents specifics the user
 never mentioned, so this prompt forbids adding constraints and the CLI prints both versions. It is free to
@@ -199,10 +216,12 @@ A query for `cantilever over a support` no longer returned it at all.
 So the cap stays, and the prompt now carries the measurement as its justification. The real fix is a wider
 window rather than shorter captions — at 512 word-pieces only 2 of those 19 chunks would truncate, and the
 cantilever sentence would survive. `bge-small-en-v1.5` offers that at the same 384 dimensions, and
-`jina-embeddings-v2-small-en` offers 8192 at a similar parameter count. Both cost a PyTorch dependency
-(+555 MB, roughly doubling the image), which is why this is deferred rather than done: the right moment to
-spend it is when a captioning run over the full corpus says the cap is costing real description, not on the
-strength of 19 pages.
+`jina-embeddings-v2-small-en` offers 8192 at a similar parameter count. The one-line route to either is
+`SentenceTransformerEmbeddingFunction`, which costs a PyTorch dependency (+555 MB, roughly doubling the
+image); both also publish ONNX exports that would run on the `onnxruntime` already locked here, at the cost
+of writing the embedding function by hand. Either way the whole index is re-embedded, since query and chunks
+must share a model. Deferred rather than done because the right moment to spend it is when a captioning run
+over the full corpus says the cap is costing real description, not on the strength of 19 pages.
 
 ## Data versioning
 
@@ -214,7 +233,7 @@ traces back to an exact set of input files.
 
 1. **config** reads `raw/LATEST` and `manifest.json`, so paths come from data-collector's own record rather
    than from globbing, and joins `rebrickable/theme-252/sets.csv` to get real building names.
-2. **render** rasterises each page to PNG at 1400 px wide. Under Anthropic's 1568 px resample threshold, and
+2. **render** rasterises each page to PNG at 1400 px on the long edge. Under Anthropic's 1568 px resample threshold, and
    enough to count studs on the parts in the callout — checked by eye on page 52.
 3. **caption** sends one page to Claude with a strict JSON schema, and re-sends a continuation page together
    with its predecessor. Results append to `chunks.jsonl` and `pages.jsonl` as they arrive.
@@ -263,7 +282,7 @@ be deleted first — Chroma refuses to open a collection with a different embedd
 `embed` reports the truncation count on every run, so the number that decides this will be there
 after the first full-corpus pass.
 
-**Supplementary: the prompts.** Four LLM calls (captioning, query rewriting, re-ranking, and the
+**Supplementary: the prompts.** Five system prompts (captioning, query rewriting, re-ranking, and the
 two Self-RAG checks), written once and tuned by hand. Three concrete improvements: put the
 reasoning fields *before* the verdicts they are meant to inform, since JSON is generated in schema
 order and a trailing `why` is post-hoc narration; delimit injected documents with XML tags rather
