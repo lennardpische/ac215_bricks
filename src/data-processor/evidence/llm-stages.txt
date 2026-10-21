@@ -1,0 +1,99 @@
+THE THREE OPTIONAL LLM STAGES, through the container
+====================================================
+
+Each is off by default and costs API calls. Both runs below use claude-haiku-5-5
+for the grading work; captioning is the only stage that needs the capable model.
+
+--------------------------------------------------------------------------------
+A CLUTTERED QUERY -- the rewriter should strip the story and keep the question
+--------------------------------------------------------------------------------
+$ make query Q="..." QUERY_ARGS="--rewrite --rerank --self-rag -n 2"
+
+Retrieve = Yes: The user is asking how to physically build a stepped tower out of bricks and how to handle a construction problem where cells are dropped at the setback, which is a building-technique question a LEGO build step could answer.
+
+query rewritten (stripped the building and class-project story, rephrased the step-back problem in builder terms):
+  before: I'm building the Empire State Building for a class project and the compiler keeps dropping cells where the tower steps back, what do I do about that
+  after:  supporting a section that steps back from the wall below
+
+re-ranked 19 candidates -> 2
+
+query: 'supporting a section that steps back from the wall below'   mode=hybrid   19 chunks indexed
+
+1. 0.0136  Fallingwater (21005-1) page 94, step 5  [rerank 70/100]  [dense #11, bm25 #16]
+   Fallingwater (21005-1), step 5: 5.1 A tan 2x6 plate and a 2x4 plate are joined edge to edge into one slab.
+5.2 A 2x4 plate is laid across the seam, its ends on both plates, bridging the joint; a 1x2 plate goes at the left corner.
+5.3 Two 1x2 tiles run end to end along the front edge; a plate closes the left end.
+5.4 Turn the assembly over; a 1x4 plate runs along the left edge.
+5.5 Plates including the 2x2 corner plate fill the stepped inner edge.
+Facing page: red arrows lift this module onto the underside of the long tiled terrace slab at two studs; '=' shows them merged, the slab projecting far past its support - a cantilever. Parts: 1x tan 1x6 plate, 1x tan 1x4 plate, 1x tan 1x3 plate, 2x tan 1x2 plate, 1x tan 2x6 plate, 2x tan 2x4 plate, 1x tan 2x3 plate, 1x tan 2x2 corner plate, 2x tan 1x2 tile.
+
+2. 0.0131  Fallingwater (21005-1) page 20, step 9  [rerank 40/100]  [dense #14, bm25 #19]
+   Fallingwater (21005-1), step 9: Six tan 1x4 plates are used as three stacked pairs: the inset box shows two plates pressed face to face, built three times. White leader lines carry one pair to each of three points on the stepped lower terrace - two on the left side, on adjacent ledges one level apart, and one on the matching ledge at the right, beside the clear bricks of the stream opening. Each pair sits flush on the tan course beneath it, raising that short stretch of edge by two plate heights. Parts: 6x tan 1x4 plate.
+
+
+--------------------------------------------------------------------------------
+A CLEAR QUERY -- the rewriter should leave it alone (slide 41 is a warning, not
+a recipe: its rewrite invents specifics the user never mentioned)
+--------------------------------------------------------------------------------
+
+Retrieve = Yes: The question asks how to physically build support for an overhanging section stepping out past a wall, which is a brick construction technique that build-step descriptions could answer.
+
+query unchanged (already a clear technique question in builder terms)
+
+re-ranked 19 candidates -> 1
+
+query: 'how do I support a section that steps out past the wall below'   mode=hybrid   19 chunks indexed
+
+1. 0.0154  Fallingwater (21005-1) page 94, step 5  [rerank 93/100]  [dense #8, bm25 #2]
+   Fallingwater (21005-1), step 5: 5.1 A tan 2x6 plate and a 2x4 plate are joined edge to edge into one slab.
+5.2 A 2x4 plate is laid across the seam, its ends on both plates, bridging the joint; a 1x2 plate goes at the left corner.
+5.3 Two 1x2 tiles run end to end along the front edge; a plate closes the left end.
+
+--------------------------------------------------------------------------------
+What the two runs establish
+--------------------------------------------------------------------------------
+Pre-retrieval, query manipulation (Lecture 5, slides 38-41). The cluttered query lost the
+building, the class project and the first person, and kept the construction problem. The
+clear query came back `changed: false`. Slide 41's rewrite invents specifics the user
+never mentioned -- "completely made up by the LLM" -- so the prompt forbids adding
+constraints and the CLI prints both versions. A rewriter that cannot decline is the
+failure mode that slide warns about.
+
+Post-retrieval, re-ranking (slides 55-69). Both runs show why the stage exists:
+
+  cluttered query   dense #11, bm25 #16  ->  rerank 70/100  ->  1st
+  clear query       dense  #8, bm25  #2  ->  rerank 93/100  ->  1st
+
+The bi-encoder compressed each chunk into 384 numbers before it had ever seen the query,
+and buried the right answer at 11th and 8th. Reading the (query, chunk) pair together
+recovers it. That is slide 59's "a simple score like cosine similarity might miss key
+details", measured on this corpus.
+
+Self-RAG (slides 73-100), scoped to the two tokens a retrieval-only pipeline can use.
+Retrieve answered Yes on both, with a reason. IsSUP and IsUSE grade a generated answer
+against its context, so they wait for Milestone 3 and the massing-program prompt. The
+third run below shows IsREL doing its job.
+
+Cost: four Haiku calls per query with all three flags on -- Retrieve, rewrite, rerank,
+IsREL. Fractions of a cent. All three are off by default.
+
+--------------------------------------------------------------------------------
+ISREL ON ITS OWN -- --self-rag without --rerank, so weaker candidates survive to
+the relevance check and it has something to discard
+--------------------------------------------------------------------------------
+$ make query Q="..." QUERY_ARGS="--self-rag -n 5"
+
+Retrieve = Yes: The question asks how to physically build support for a section overhanging a wall below, which is a brick construction technique that build-step descriptions could answer.
+IsREL = No  Fallingwater p24: Describes laying studless tan tiles as a ledge following a wall. It does not explain how to support an overhanging section.
+IsREL = No  Fallingwater p21: Covers edging and plates for a terrace's low border and drops. Nothing about holding up a projecting section.
+IsREL = No  Fallingwater p22: Covers placing a top course of bricks on the rear walls and floor plates. It is not about supporting an overhang.
+IsREL = No  Fallingwater p23: Describes building a small core enclosure and floor plates near the middle. It does not involve supporting a projecting section.
+query: 'how do I support a section that steps out past the wall below'   mode=hybrid   19 chunks indexed
+1. 0.0154  Fallingwater (21005-1) page 94, step 5  [dense #8, bm25 #2]
+
+IsREL kept one of five. The four it discarded are all real build steps from nearby pages
+that hybrid search ranked highly -- ledges, edging, a top course, a core enclosure -- and
+each reason says the same thing in different words: this describes laying bricks near a
+wall, not holding up something that projects past one. That is the gap the lecture names
+on slide 73, "doesn't guarantee the relevancy of the chunk to the query", and it is why
+sharing vocabulary with the query is not the same as answering it.

@@ -81,6 +81,24 @@ is re-sent together with the page before it and the merged caption replaces that
 page's record. This is where the cantilever on page 94 actually gets described, because
 the cantilever only exists once page 95 shows the merge.
 
+**What does query manipulation actually do, and why is it off by default?**
+Lecture 5 names two problems with a raw query: *cluttered* (the question buried in
+irrelevant context) and *ambiguous* (too little to search on). For this corpus the useful
+rewrite is a translation, because the chunks are written in builder's vocabulary and a
+question arrives in other terms -- *"the compiler keeps dropping cells where the tower
+steps out"* has no words in common with *"a slab projecting past its support"*, and that
+gap is exactly what dense retrieval is worst at closing.
+
+Slide 41 is the warning, not the recipe: its rewritten query invents specifics the user
+never mentioned and ends up "completely made up by the LLM". So the prompt forbids adding
+constraints -- no part sizes, no building names, no counts that were not in the question --
+and the CLI prints both versions so drift is visible rather than silent. It is off by
+default because it costs a call and because a question already in build vocabulary needs
+no rewriting at all. In `evidence/` you can see it decline: given a clear construction
+question it returned `changed: false` with the reason *"already a clear technique question
+in builder terms"*, which is the behaviour slide 41 asks for. `evidence/llm-stages.txt`
+has both cases: a cluttered query stripped down, and a clear one left alone.
+
 **Why Claude for re-ranking instead of a cross-encoder?**
 Lecture 5's re-ranker is a BERT-like cross-encoder, and the standard ones ship with
 PyTorch, whose linux wheel alone is 555 MB — roughly doubling a 2.2 GB image. One Claude call scores all 50 candidates at

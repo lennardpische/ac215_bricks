@@ -139,9 +139,15 @@ Three optional stages, all off by default and all costing API calls:
 | `--self-rag` | Self-RAG | the **Retrieve** token (is a search worth doing?) and **IsREL** (drop chunks that don't bear on the query) |
 
 Re-ranking uses Claude rather than a cross-encoder deliberately: the usual cross-encoder ships with PyTorch,
-whose linux wheel is 555 MB before its CUDA dependencies -- enough to roughly double this 2.2 GB image. Self-RAG's other two tokens, **IsSUP** and **IsUSE**,
-grade a *generated* answer against its context — Milestone 2 has no generation step, so they arrive in
-Milestone 3 with the massing-program prompt.
+whose linux wheel is 555 MB before its CUDA dependencies — enough to roughly double this 2.2 GB image. One
+Claude call scores all 50 candidates at once for less than that dependency costs.
+
+Query rewriting follows slide 41's *warning* rather than its example: that rewrite invents specifics the user
+never mentioned, so this prompt forbids adding constraints and the CLI prints both versions. It is free to
+decline, and does — on a query already in build vocabulary it returns `changed: false`.
+
+Self-RAG's other two tokens, **IsSUP** and **IsUSE**, grade a *generated* answer against its context —
+Milestone 2 has no generation step, so they arrive in Milestone 3 with the massing-program prompt.
 
 ## Embeddings
 

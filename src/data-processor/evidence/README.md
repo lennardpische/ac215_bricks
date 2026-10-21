@@ -11,6 +11,7 @@ snapshot `20261019-225024`.
 | `container-run.txt` | the containerized pipeline: chromadb healthy, embed, query, and the index surviving a restart |
 | `retrieval-example.txt` | the end-to-end retrieval example, with the full text of the top 3 |
 | `retrieval-modes.txt` | the same query under dense, BM25 and hybrid, and at two RRF `k` values |
+| `llm-stages.txt` | `--rewrite`, `--rerank` and `--self-rag` running, on a cluttered query and a clear one |
 | `tests.txt` | the test suite |
 
 ## The pipeline is verified against the real API
