@@ -13,6 +13,8 @@ snapshot `20261019-225024`.
 | `retrieval-modes.txt` | the same query under dense, BM25 and hybrid, and at two RRF `k` values |
 | `llm-stages.txt` | `--rewrite`, `--rerank` and `--self-rag` running, on a cluttered query and a clear one |
 | `tests.txt` | the test suite |
+| `chunks-20261019-225024.jsonl` | the corpus itself, 19 chunks — `make restore-corpus` puts it back on a fresh clone |
+| `pages-20261019-225024.jsonl` | the per-page run log for the same snapshot |
 
 ## The pipeline is verified against the real API
 

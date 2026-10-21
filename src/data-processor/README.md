@@ -98,7 +98,11 @@ every stored chunk carries: this corpus was captioned by a subagent given the pr
 not through the Messages API. `evidence/README.md` explains why and what it does and does not
 change.
 
-`chunks.jsonl` is the only file worth protecting. ChromaDB is a derived cache — delete it and `make embed`
+`chunks.jsonl` is the only file worth protecting, so a copy of it is committed:
+`evidence/chunks-20261019-225024.jsonl` (17 KB) and the matching run log. `data/` is
+gitignored, so on a fresh clone `make restore-corpus` puts them back and `make embed` then
+works with **no API key and no GCS credentials** — which is what makes every retrieval
+result in `evidence/` checkable by someone who is not me. ChromaDB is a derived cache — delete it and `make embed`
 rebuilds it. Lose `chunks.jsonl` and you are paying to re-caption 2,376 pages.
 
 ## What a chunk is, and why
