@@ -321,9 +321,19 @@ def run(client, booklets: list[dict], names: dict, snapshot_id: str, *,
                 # A continuation page means nothing on its own -- the parts callout, and so
                 # the step it belongs to, is on the page before. Re-send both together and
                 # attribute the result to that earlier page.
+                # Only merge into the page we are actually holding. `prev` is set for every
+                # page we walk past, including ones skipped as already done, ones that
+                # failed, and continuation pages themselves -- in none of those cases can
+                # the earlier page's records be replaced, and overwriting `pending` would
+                # throw them away unwritten. Two continuations in a row, a failure followed
+                # by a continuation, and a resumed run reaching a continuation all land
+                # here. Leaving the page unmerged costs the better merged caption; merging
+                # anyway costs a page.
+                mergeable = (pending is not None and prev is not None
+                             and pending.page == prev[0])
                 merged_into = None
                 # Only the facing page counts: with --pages, `prev` can be a page from far earlier.
-                if (cap.get("page_type") == "continuation" and not cap.get("steps") and prev
+                if (cap.get("page_type") == "continuation" and not cap.get("steps") and mergeable
                         and prev[0] == page_no - 1):
                     result = caption_pages(client, [prev, (page_no, png)], set_num=set_num,
                                            building=building, model=model, effort=effort)

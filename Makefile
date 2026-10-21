@@ -10,7 +10,7 @@ LIMIT ?= 15
 # data-processor stamps it on every chunk. Change it only when a new snapshot is published (`make scrape`).
 DATA_VERSION ?= 20261019-225024
 
-# What `make run` captions (the only step that costs money, ~3 cents a page): the Fallingwater booklet pages of
+# What `make run` captions (the only step that costs money, ~2.4 cents a page): the Fallingwater booklet pages of
 # the documented retrieval example. Captioning resumes, so pages already in processed/<DATA_VERSION>/ are free.
 CAPTION_ARGS ?= --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104
 # Widen with: make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100 (replaces CAPTION_ARGS).

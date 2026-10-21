@@ -27,25 +27,49 @@ CONTINUATION = caption("continuation", needs_review=True,
 COVER = caption("non_instruction")
 
 
+DEFAULT_META = {"set_num": "21005-1", "booklet": 1, "page": 1, "step": "1"}
+
+
 class FakeCollection:
-    """Enough of a Chroma collection for the retrieval functions."""
+    """Enough of a Chroma collection for the retrieval functions.
 
-    def __init__(self, docs):           # docs: {id: text}
-        self._docs = dict(docs)
+    `docs` maps id -> text, or id -> (text, metadata) when a test needs to tell rows
+    apart. `get` honours a `where` of {"$and": [{field: value}, ...]} because the code
+    under test filters on one -- a fake that ignored it would pass a broken filter.
+    """
 
-    def get(self, include=None, **kw):
-        ids = list(self._docs)
-        return {"ids": ids, "documents": [self._docs[i] for i in ids],
-                "metadatas": [{"set_num": "21005-1", "page": 1, "step": "1"} for _ in ids]}
+    def __init__(self, docs):
+        self._docs = {k: (v if isinstance(v, tuple) else (v, DEFAULT_META))
+                      for k, v in docs.items()}
+
+    # Returns True if a row's metadata satisfies a Chroma $and of equality clauses.
+    @staticmethod
+    def _matches(meta, where):
+        if not where:
+            return True
+        return all(meta.get(f) == v
+                   for clause in where["$and"] for f, v in clause.items())
+
+    def get(self, include=None, where=None, **kw):
+        ids = [i for i, (_, m) in self._docs.items() if self._matches(m, where)]
+        return {"ids": ids, "documents": [self._docs[i][0] for i in ids],
+                "metadatas": [self._docs[i][1] for i in ids]}
+
+    def upsert(self, ids, documents, metadatas):
+        for i, d, m in zip(ids, documents, metadatas):
+            self._docs[i] = (d, m)
+
+    def count(self):
+        return len(self._docs)
 
     def query(self, query_texts, n_results=10, **kw):
         """Ranks by naive word overlap -- enough to give dense_search a plausible order."""
         q = set(query_texts[0].lower().split())
         scored = sorted(self._docs.items(),
-                        key=lambda kv: -len(q & set(kv[1].lower().split())))[:n_results]
+                        key=lambda kv: -len(q & set(kv[1][0].lower().split())))[:n_results]
         return {"ids": [[i for i, _ in scored]],
-                "documents": [[d for _, d in scored]],
-                "metadatas": [[{"set_num": "21005-1", "page": 1, "step": "1"} for _ in scored]],
+                "documents": [[v[0] for _, v in scored]],
+                "metadatas": [[v[1] for _, v in scored]],
                 "distances": [[0.1 * n for n in range(len(scored))]]}
 
 

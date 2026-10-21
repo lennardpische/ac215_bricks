@@ -30,6 +30,6 @@
   p099  build_instructions  1 chunk(s)
   p104  non_instruction     0 chunk(s)
 
-29 pages -> 19 chunks
+31 pages -> 19 chunks
 chunks -> ./data/processed/20261019-225024/chunks.jsonl
 log    -> ./data/processed/20261019-225024/pages.jsonl

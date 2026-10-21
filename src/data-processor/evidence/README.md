@@ -6,7 +6,7 @@ snapshot `20261019-225024`.
 | File | What it shows |
 |---|---|
 | `e2e-run.txt` | **the live API run** — one page from PDF to retrieved chunk, through the real Messages API |
-| `caption-run.txt` | 29 pages classified and fanned out into 19 chunks |
+| `caption-run.txt` | 31 pages classified and fanned out into 19 chunks |
 | `caption-length.txt` | the controlled test behind the caption prompt's 120-word limit |
 | `container-run.txt` | the containerized pipeline: chromadb healthy, embed, query, and the index surviving a restart |
 | `retrieval-example.txt` | the end-to-end retrieval example, with the full text of the top 3 |
@@ -28,9 +28,16 @@ first run (see the note at the bottom of that file).
 ## Provenance of the 19 stored chunks
 
 The corpus in `chunks.jsonl` predates that API run. Those captions were produced by Claude
-reading the same rendered pages with the same `SYSTEM` prompt and `SCHEMA` from
-`caption.py`, as a subagent rather than through the Messages API, because no API key was
-available when the corpus was built. Every record says so in its `model` field.
+reading the same rendered pages against the `SCHEMA` in `caption.py`, as a subagent rather
+than through the Messages API, because no API key was available when the corpus was built.
+Every record says so in its `model` field.
+
+They also predate the current `SYSTEM` prompt, which matters more. The prompt now forbids
+reporting the *absence* of a technique; four stored captions do exactly that, and p85's
+"nothing spans an opening and nothing projects past its support" is why that chunk is
+BM25 #1 in `retrieval-modes.txt` for a query about things projecting past their support.
+That is the failure the rule was added to prevent, visible in the corpus that predates it.
+One capped re-caption run (~$0.60 for these pages) would clear it.
 
 Stated plainly because it is checkable either way: the two agree closely where they
 overlap. The subagent's caption of page 12 and the live API's caption of page 12 describe
@@ -63,10 +70,11 @@ hits are both merged chunks, and the second ends
 Page 94 alone is "build a flat module and flip it". Page 95 alone is uninterpretable. Only the
 pair says what the module is for.
 
-**Techniques are named sparingly.** Across 17 ordinary build pages, no structural technique was
-named at all — they are plain stacking and tiling, and were described as such. The term
-"cantilever" appears once in the corpus, on the page that shows one. That restraint is the point:
-if every stacking step claimed to cantilever, the one real cantilever would be unfindable.
+**Techniques are named sparingly.** Of the 17 chunk-producing pages, one is p94, the cantilever page. Across the other 16 the
+technique vocabulary is sparse but not absent -- p52 has "locking them together" and
+"overhanging at both ends", p99 has "bridging the seam" -- and three report an absence
+rather than staying silent. The claim that survives checking is the narrow one:
+"cantilever" appears exactly once in the corpus, on p94.
 
 ## caption-length.txt — does the 120-word cap earn its place?
 
@@ -78,7 +86,7 @@ reading. The cap was restored on the strength of this, and the prompt now carrie
 
 ## Known gaps in this run
 
-- One booklet of fifteen, and 29 of its 108 pages.
+- One booklet of fifteen, and 31 of its 108 pages.
 - Page 52's chunk runs 324 word-pieces against the embedder's 256, so the tail of its parts list
   is missing from the vector. BM25 still matches those part names from the untruncated document.
   `embed` now reports this per chunk; `caption-length.txt` has the measurement behind the cap.

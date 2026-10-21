@@ -81,15 +81,61 @@ def test_unknown_mode_is_rejected():
     raise AssertionError("expected ValueError")
 
 
-def test_expand_to_page_orders_steps_by_number_not_alphabetically():
+def _page(set_num, booklet, page, step, text="a plate is added"):
+    return (f"{set_num} p{page} s{step}: {text}",
+            {"set_num": set_num, "booklet": booklet, "page": page, "step": step})
+
+
+def test_step_order_sorts_numerically_not_alphabetically():
     """Step 10 comes after step 2. Sorted as strings it would come before it."""
-    assert [query._step_order(s) for s in ("2", "10")] == sorted(
-        [query._step_order(s) for s in ("2", "10")]
-    )
-    labels = ["10", "2", "9", "11", "3"]
-    assert sorted(labels, key=query._step_order) == ["2", "3", "9", "10", "11"]
+    assert sorted(["10", "2", "9", "11", "3"], key=query._step_order) == \
+        ["2", "3", "9", "10", "11"]
 
 
 def test_step_order_tolerates_labels_that_are_not_numbers():
     """Deduplicated labels like "7-2" and unlabelled "u1" must not raise."""
     assert sorted(["u1", "4", "7-2"], key=query._step_order) == ["4", "7-2", "u1"]
+
+
+def test_expand_to_page_returns_the_pages_other_steps_in_order():
+    """The "retrieve narrow, return wide" contract, exercised rather than asserted."""
+    col = fakes.FakeCollection({
+        "a/b1/p012/s2": _page("A", 1, 12, "2"),
+        "a/b1/p012/s10": _page("A", 1, 12, "10"),
+        "a/b1/p013/s3": _page("A", 1, 13, "3"),
+    })
+    hit = {"id": "a/b1/p012/s2", "metadata": {"set_num": "A", "booklet": 1, "page": 12}}
+    got = query.expand_to_page(col, hit)
+    assert [r["metadata"]["step"] for r in got] == ["2", "10"], \
+        "page 13 leaked in, or step 10 sorted before step 2"
+
+
+def test_expand_to_page_does_not_cross_booklets():
+    """Every booklet restarts at page 1, so set+page alone would mix two buildings'
+    page 12 together. booklet is part of a chunk's identity for exactly this reason."""
+    col = fakes.FakeCollection({
+        "a/b1/p012/s3": _page("A", 1, 12, "3"),
+        "a/b2/p012/s9": _page("A", 2, 12, "9", "a different booklet entirely"),
+    })
+    hit = {"id": "a/b1/p012/s3", "metadata": {"set_num": "A", "booklet": 1, "page": 12}}
+    assert [r["id"] for r in query.expand_to_page(col, hit)] == ["a/b1/p012/s3"]
+
+
+def test_search_passes_k_and_weights_through_to_the_fusion():
+    """The CLI's --rrf-k and --w-dense/--w-bm25 reach rrf() only via search().
+
+    Asserted end to end because every other RRF test calls rrf() directly, so a search()
+    that quietly dropped its tuning arguments would leave those flags inert.
+    """
+    col = fakes.FakeCollection(DOCS)
+    at_60 = query.search(col, "span the opening", n=3)
+    at_0 = query.search(col, "span the opening", n=3, k=0)
+    assert at_60[0]["score"] != at_0[0]["score"], "k never reached rrf()"
+
+    # Weights are checked by scale rather than by order. On this corpus the two
+    # retrievers rank the three documents identically, so any pair of weights summing
+    # to 1.0 gives the same score for every document -- doubling both is what makes a
+    # dropped weights dict visible.
+    doubled = query.search(col, "span the opening", n=3,
+                           weights={"dense": 1.0, "bm25": 1.0})
+    assert doubled[0]["score"] == at_60[0]["score"] * 2, "weights never reached rrf()"
