@@ -199,7 +199,12 @@ def caption_pages(
 
     response = client.messages.create(
         model=model,
-        max_tokens=4000,
+        # Thinking is adaptive on claude-opus-5-5 and cannot be disabled, and max_tokens
+        # caps thinking plus response together. At 4000 a dense page -- six sub-steps and
+        # a fifteen-part callout, exactly the pages worth having -- could spend the budget
+        # thinking and return truncated JSON. ~16000 is the guidance for a non-streaming
+        # call; the page itself never needs it, so this costs nothing when unused.
+        max_tokens=16000,
         system=SYSTEM,
         output_config={
             "effort": effort,
@@ -209,7 +214,19 @@ def caption_pages(
     )
     if response.stop_reason == "refusal":
         raise RuntimeError(f"refused: {response.stop_details}")
-    text = next(b.text for b in response.content if b.type == "text")
+    # Diagnose this here rather than letting it surface as a JSONDecodeError three frames
+    # later. Truncated JSON and malformed JSON look identical to json.loads, but one is
+    # fixed by raising max_tokens and the other is not -- and the run log only keeps the
+    # exception text, so a wrong name here is a wrong name forever.
+    if response.stop_reason == "max_tokens":
+        raise RuntimeError(
+            f"hit max_tokens ({response.usage.output_tokens} out); the JSON is cut off. "
+            "Raise max_tokens in caption_pages -- retrying will not help.")
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
+        raise RuntimeError(
+            f"no text block in the response (stop_reason={response.stop_reason}); "
+            f"blocks were {[b.type for b in response.content]}")
     return {
         "caption": json.loads(text),
         "usage": {

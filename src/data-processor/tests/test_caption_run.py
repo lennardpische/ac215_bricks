@@ -244,3 +244,42 @@ def test_a_merged_page_bills_for_both_of_its_calls(monkeypatch, tmp_path):
     by_page = {pg["page"]: pg for pg in pages}
     assert by_page[52]["input_tokens"] == 2, "p52's own call and the merge call"
     assert by_page[53]["input_tokens"] == 1, "p53's solo call only"
+
+
+def test_a_truncated_response_is_named_as_max_tokens_not_as_bad_json():
+    """Truncated JSON and malformed JSON are indistinguishable to json.loads.
+
+    One is fixed by raising max_tokens and the other is not, and pages.jsonl keeps only
+    the exception text -- so if this surfaces as "JSONDecodeError: Unterminated string"
+    the run log sends whoever reads it after the wrong problem, three times over, at full
+    price, before giving the page up.
+    """
+    import pytest
+    from data_processor import caption as cap
+
+    class Truncated(fakes.FakeClient):
+        def create(self, **kw):
+            r = fakes.FakeResponse(fakes.TWO_CALLOUTS)
+            r.stop_reason = "max_tokens"
+            return r
+
+    with pytest.raises(RuntimeError, match="max_tokens"):
+        cap.caption_pages(Truncated(None), [(85, b"png")],
+                          set_num="21005-1", building="Fallingwater")
+
+
+def test_a_response_with_no_text_block_says_so(monkeypatch):
+    """`next(...)` over an empty generator raises a bare StopIteration with no message,
+    which the caller logs as an empty reason string."""
+    import pytest
+    from data_processor import caption as cap
+
+    class NoText(fakes.FakeClient):
+        def create(self, **kw):
+            r = fakes.FakeResponse(fakes.TWO_CALLOUTS)
+            r.content = []
+            return r
+
+    with pytest.raises(RuntimeError, match="no text block"):
+        cap.caption_pages(NoText(None), [(85, b"png")],
+                          set_num="21005-1", building="Fallingwater")
