@@ -1,17 +1,22 @@
 $ uv run pytest -q
 
-........................................................................ [100%]
-72 passed, 1 deselected, 7 warnings in 1.89s
+........................................................................ [ 80%]
+..................                                                       [100%]
+90 passed, 1 deselected, 7 warnings in 1.97s
 
-72 offline tests: no network, no API key, no Docker. fakes.py supplies canned caption
-responses and a stand-in collection that honours Chroma's where filter. A 73rd is
-marked e2e and deselected by default (addopts = -m 'not e2e'); it needs a real key,
-and its run is in e2e-run.txt.
+Offline: no network, no API key, no Docker. fakes.py supplies canned caption responses
+and a stand-in collection that honours Chroma's where filter. One more test is marked
+e2e and deselected by default (addopts = -m 'not e2e'); it needs a real key, and its
+run is in e2e-run.txt.
+
+This file is generated -- the count above is the suite's own output, not a number
+typed into prose. It drifted four times in one evening before that stopped being true.
 
 Collected cases by file (parametrised tests count once per case, not once per def):
-  test_caption_run.py      10  The caption pass: how pages become records, and what a continuation does to them
+  test_caption_run.py      19  The caption pass: how pages become records, and what a continuation does to them
   test_chunks.py           12  The record format: how a caption fans out, and what makes an id unique
-  test_embed.py             6  Embedding: the word-piece check that says when a chunk is too long to fit its vector
+  test_cli.py               6  import argparse
+  test_embed.py             9  Embedding: the word-piece check that says when a chunk is too long to fit its vector
   test_end_to_end.py        0  The one test that calls the real Anthropic API
   test_query.py            15  Retrieval: tokenizing, the two searches, and how their rankings are fused
   test_render.py            9  Rendering: page geometry, page bounds, and that one open serves a whole booklet

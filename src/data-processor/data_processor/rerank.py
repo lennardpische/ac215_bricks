@@ -18,6 +18,8 @@ against; that is an M3 comparison, not a closed question.
 
 import json
 
+from . import caption
+
 MODEL = "claude-haiku-5-5"      # a grading task; the capable model is spent on captioning
 
 SCHEMA = {
@@ -60,14 +62,17 @@ def rerank(client, query: str, hits: list[dict], *, n: int = 5, model: str = MOD
     listing = "\n\n".join(f"[{i}] {h['document']}" for i, h in enumerate(hits))
     response = client.messages.create(
         model=model,
-        max_tokens=4000,
+        # Shared with adaptive thinking, same as the captioner: 50 candidates each
+        # needing a score is a small response, but a budget spent thinking returns
+        # truncated JSON that json.loads cannot distinguish from malformed JSON.
+        max_tokens=16000,
         system=SYSTEM,
         output_config={"effort": "medium",
                        "format": {"type": "json_schema", "schema": SCHEMA}},
         messages=[{"role": "user",
                    "content": f"Query: {query}\n\nCandidates:\n\n{listing}"}],
     )
-    text = next(b.text for b in response.content if b.type == "text")
+    text = caption.json_text(response)
     scored = {s["index"]: s["relevance"] for s in json.loads(text)["scores"]}
 
     out = []

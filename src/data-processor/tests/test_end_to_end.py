@@ -1,7 +1,7 @@
 """The one test that calls the real Anthropic API.
 
 Everything else in this suite stubs the model out, which proves the loop around it but
-never the call itself: a wrong field in `output_config` would pass all 46 and still fail
+never the call itself: a wrong field in `output_config` would pass every offline test and still fail
 on the first real page. This renders one real page, captions it through the live API,
 embeds it and retrieves it -- the whole chain, one page, one call.
 

@@ -17,6 +17,8 @@ constraints, and the CLI prints both versions, so any drift is visible rather th
 
 import json
 
+from . import caption
+
 MODEL = "claude-haiku-5-5"
 
 SCHEMA = {
@@ -55,12 +57,12 @@ unchanged and set changed to false."""
 def rewrite_query(client, query: str, *, model: str = MODEL) -> dict:
     """Returns {'rewritten', 'changed', 'why'}; the caller decides whether to use it."""
     r = client.messages.create(
-        model=model, max_tokens=1000, system=SYSTEM,
+        model=model, max_tokens=16000, system=SYSTEM,
         output_config={"effort": "medium",
                        "format": {"type": "json_schema", "schema": SCHEMA}},
         messages=[{"role": "user", "content": query}],
     )
-    out = json.loads(next(b.text for b in r.content if b.type == "text"))
+    out = json.loads(caption.json_text(r))
     # A rewrite that came back empty is worse than no rewrite.
     if not (out.get("rewritten") or "").strip():
         return {"rewritten": query, "changed": False, "why": "empty rewrite ignored"}

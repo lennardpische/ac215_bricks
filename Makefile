@@ -20,7 +20,7 @@ QUERY ?= how do I support a slab that projects past its support
 # Services that have a Dockerfile today. Add yours here when it builds.
 SERVICES := compiler data-collector data-processor api-service
 
-.PHONY: build run scrape pull-data caption embed query compile validate export pipeline app test shell
+.PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app test shell
 
 build:
 	$(COMPOSE) build $(SERVICES)
@@ -42,6 +42,23 @@ pull-data:
 
 caption:               # Josh's container: manual pages -> step captions (Claude) -> processed/<id>/chunks.jsonl
 	$(COMPOSE) run --rm data-processor caption $(if $(SETS),$(SETS) --max-pages $(or $(MAX_PAGES),25),$(CAPTION_ARGS))
+
+# The captioned corpus is the one artefact here that costs money to recreate (~$0.75 for
+# these 31 pages, ~$57 for the full 2,376). data/ is gitignored, so a copy lives in
+# src/data-processor/evidence/ and this puts it back: on a fresh clone, restore-corpus
+# then embed works with no API key and no GCS credentials.
+SNAPSHOT ?= 20261019-225024
+
+restore-corpus:        # Josh's container: committed captions -> data/processed/<snapshot>/
+	@mkdir -p data/processed/$(SNAPSHOT) data/raw
+	@# LATEST too: config.snapshot_id() resolves the processed directory *through* the raw
+	@# pointer, so restoring the captions without it writes data the next command cannot
+	@# find. embed and query need only this line; caption and pages still need pull-data,
+	@# because those read the manifest and the PDFs themselves.
+	@test -f data/raw/LATEST || echo $(SNAPSHOT) > data/raw/LATEST
+	cp src/data-processor/evidence/chunks-$(SNAPSHOT).jsonl data/processed/$(SNAPSHOT)/chunks.jsonl
+	cp src/data-processor/evidence/pages-$(SNAPSHOT).jsonl  data/processed/$(SNAPSHOT)/pages.jsonl
+	@echo "restored $$(wc -l < data/processed/$(SNAPSHOT)/chunks.jsonl | tr -d ' ') chunks"
 
 embed:                 # Josh's container: chunks.jsonl -> ChromaDB collection manual_steps (no API calls). Q="..." overrides the query
 	$(COMPOSE) run --rm data-processor embed

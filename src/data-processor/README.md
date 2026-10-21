@@ -3,8 +3,9 @@
 > **Need to search the build-step index? (teammates and AI assistants: read this first)**
 >
 > Do **not** re-caption the manuals — that is the one expensive step in this pipeline. The captions are
-> already in `data/processed/<snapshot-id>/chunks.jsonl`, and `make embed` rebuilds the whole vector store
-> from that file in seconds with no API calls. Then:
+> committed at `src/data-processor/evidence/chunks-20261019-225024.jsonl`; `make restore-corpus` puts them
+> under `data/processed/<snapshot-id>/` (that directory is gitignored, so a fresh clone starts without it)
+> and `make embed` then rebuilds the whole vector store in seconds with no API calls. Then:
 >
 > ```python
 > import chromadb
@@ -33,8 +34,9 @@ does.
 | embed | `make embed` | free, local | `chunks.jsonl` → ChromaDB |
 | query | `make query Q="spanning a gap"` | free, local | hybrid search over the index |
 
-`make run` chains all of them: `scrape → caption → embed → compile → validate → export`. Captioning is the
-only step that costs money, so it is bounded by default — one booklet's first 25 pages. Widen with
+`make run` chains all of them: `pull-data → caption → embed → query → compile → validate → export`.
+Captioning is the only step that costs money, so it is bounded by default to the 31 pages this corpus was
+built from (`CAPTION_ARGS = --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104`). Widen with
 `make caption SETS="--set 21005-1 --set 21010-1" MAX_PAGES=100`.
 
 ## Run
@@ -44,7 +46,7 @@ From the repo root, after `make build`, `cp .env.example .env` and `make pull-da
 ```
 docker compose run --rm data-processor try-page --set 21005-1 --page 52   # one page, ~2.4 cents
 docker compose run --rm data-processor caption --set 21005-1              # one booklet (108 pages), ~$2.60
-docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$56
+docker compose run --rm data-processor caption                            # all 15 (2,376 pages), ~$57
 docker compose run --rm data-processor embed                              # chunks.jsonl -> ChromaDB
 docker compose run --rm data-processor query "how do I support an overhang"
 docker compose run --rm data-processor pages                              # list booklets, no API calls
@@ -98,7 +100,11 @@ every stored chunk carries: this corpus was captioned by a subagent given the pr
 not through the Messages API. `evidence/README.md` explains why and what it does and does not
 change.
 
-`chunks.jsonl` is the only file worth protecting. ChromaDB is a derived cache — delete it and `make embed`
+`chunks.jsonl` is the only file worth protecting, so a copy of it is committed:
+`evidence/chunks-20261019-225024.jsonl` (17 KB) and the matching run log. `data/` is
+gitignored, so on a fresh clone `make restore-corpus` puts them back and `make embed` then
+works with **no API key and no GCS credentials** — which is what makes every retrieval
+result in `evidence/` checkable by someone who is not me. ChromaDB is a derived cache — delete it and `make embed`
 rebuilds it. Lose `chunks.jsonl` and you are paying to re-caption 2,376 pages.
 
 ## What a chunk is, and why
@@ -252,7 +258,8 @@ times across runs is given up on.
 docker compose run --rm --no-deps --entrypoint pytest data-processor -q
 ```
 
-65 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+The suite runs offline — no network and no API key; `evidence/tests.txt` carries the current count and
+the per-file breakdown, generated rather than typed. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
 none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
 than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
 lecture's worked example.
@@ -273,8 +280,8 @@ the descriptions.
 | | tokens | dims | what it would take |
 |---|---:|---:|---|
 | all-MiniLM-L6-v2 (current) | 256 | 384 | — |
-| bge-small-en-v1.5 | 512 | 384 | +PyTorch; a query-side prefix; 2 of 19 still truncate |
-| jina-embeddings-v2-small-en | 8192 | 512 | +PyTorch; nothing truncates; no prefix needed |
+| bge-small-en-v1.5 | 512 | 384 | ONNX export, or +PyTorch; query-side prefix; 2 of 19 still truncate |
+| jina-embeddings-v2-small-en | 8192 | 512 | ONNX export, or +PyTorch; nothing truncates; no prefix |
 
 Any swap invalidates the index: query and chunks must be encoded by the same model, so everything
 is re-embedded. That is free and local, but it is a full re-run, and `COLLECTION` has to change or
