@@ -306,6 +306,15 @@ def build_parser() -> argparse.ArgumentParser:
 # Parses the arguments and runs the chosen command.
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    # Every command resolves paths through the snapshot pointer, so a missing one is the
+    # single most likely first-run failure. It said its piece in a traceback before.
+    try:
+        config.snapshot_id()
+    except FileNotFoundError as e:
+        print(f"data-processor: {e}", file=sys.stderr)
+        print("  `make restore-corpus` is enough for embed and query;"
+              " caption and pages need `make pull-data`.", file=sys.stderr)
+        return 1
     if getattr(args, "model", None) is None and args.command in ("try-page", "caption"):
         from . import caption
         args.model = caption.MODEL

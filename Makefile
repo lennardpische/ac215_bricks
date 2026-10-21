@@ -50,7 +50,12 @@ caption:               # Josh's container: manual pages -> step captions (Claude
 SNAPSHOT ?= 20261019-225024
 
 restore-corpus:        # Josh's container: committed captions -> data/processed/<snapshot>/
-	@mkdir -p data/processed/$(SNAPSHOT)
+	@mkdir -p data/processed/$(SNAPSHOT) data/raw
+	@# LATEST too: config.snapshot_id() resolves the processed directory *through* the raw
+	@# pointer, so restoring the captions without it writes data the next command cannot
+	@# find. embed and query need only this line; caption and pages still need pull-data,
+	@# because those read the manifest and the PDFs themselves.
+	@test -f data/raw/LATEST || echo $(SNAPSHOT) > data/raw/LATEST
 	cp src/data-processor/evidence/chunks-$(SNAPSHOT).jsonl data/processed/$(SNAPSHOT)/chunks.jsonl
 	cp src/data-processor/evidence/pages-$(SNAPSHOT).jsonl  data/processed/$(SNAPSHOT)/pages.jsonl
 	@echo "restored $$(wc -l < data/processed/$(SNAPSHOT)/chunks.jsonl | tr -d ' ') chunks"
