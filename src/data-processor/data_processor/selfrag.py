@@ -85,7 +85,7 @@ def filter_relevant(client, query: str, hits: list[dict], *, model: str = MODEL)
 
     listing = "\n\n".join(f"[{i}] {h['document']}" for i, h in enumerate(hits))
     r = client.messages.create(
-        model=model, max_tokens=4000, system=REL_SYSTEM,
+        model=model, max_tokens=16000, system=REL_SYSTEM,
         output_config={"effort": "medium",
                        "format": {"type": "json_schema", "schema": REL_SCHEMA}},
         messages=[{"role": "user",

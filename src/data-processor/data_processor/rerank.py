@@ -60,7 +60,10 @@ def rerank(client, query: str, hits: list[dict], *, n: int = 5, model: str = MOD
     listing = "\n\n".join(f"[{i}] {h['document']}" for i, h in enumerate(hits))
     response = client.messages.create(
         model=model,
-        max_tokens=4000,
+        # Shared with adaptive thinking, same as the captioner: 50 candidates each
+        # needing a score is a small response, but a budget spent thinking returns
+        # truncated JSON that json.loads cannot distinguish from malformed JSON.
+        max_tokens=16000,
         system=SYSTEM,
         output_config={"effort": "medium",
                        "format": {"type": "json_schema", "schema": SCHEMA}},

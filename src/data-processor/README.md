@@ -252,7 +252,7 @@ times across runs is given up on.
 docker compose run --rm --no-deps --entrypoint pytest data-processor -q
 ```
 
-83 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
+85 tests, no network and no API. They cover the fan-out (two callouts → two records, sub-steps → one, a cover →
 none), id uniqueness across the step-number resets, the continuation merge producing exactly one record rather
 than a duplicate, resume skipping finished pages, `1x6` surviving tokenisation, and RRF reproducing the
 lecture's worked example.
