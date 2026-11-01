@@ -222,6 +222,7 @@ def train(cfg: TrainConfig) -> dict:
     swap0 = swap_used_gb()
     max_swap_growth = float(os.environ.get("MAX_SWAP_GROWTH_GB", "4"))
     aborted = {"reason": None}
+    t_train0 = [None]
 
     class Recorder(TrainerCallback):
         def on_log(self, args, state, control, logs=None, **k):
@@ -234,13 +235,29 @@ def train(cfg: TrainConfig) -> dict:
             write_metrics(records, out)
             print(f"[train] {json.dumps(r)}", flush=True)
 
+        def _swap_exceeded(self, state) -> bool:
+            if swap0 is None or aborted["reason"]:
+                return False
+            s = swap_used_gb()
+            if s is not None and s - swap0 > max_swap_growth:
+                aborted["reason"] = f"swap grew {s - swap0:.1f} GB (> {max_swap_growth}) at step {state.global_step}"
+                print(f"[train] ABORT: {aborted['reason']}", flush=True)
+                return True
+            return False
+
         def on_step_end(self, args, state, control, **k):
-            if swap0 is not None and state.global_step % 5 == 0:
-                s = swap_used_gb()
-                if s is not None and s - swap0 > max_swap_growth:
-                    aborted["reason"] = f"swap grew {s - swap0:.1f} GB (> {max_swap_growth}) at step {state.global_step}"
-                    print(f"[train] ABORT: {aborted['reason']}", flush=True)
-                    control.should_training_stop = True
+            if self._swap_exceeded(state):
+                control.should_training_stop = True
+            if cfg.max_train_minutes and t_train0[0] and time.time() - t_train0[0] > 60 * cfg.max_train_minutes:
+                if not aborted.get("time_cap"):
+                    aborted["time_cap"] = f"stopped at step {state.global_step}: max_train_minutes={cfg.max_train_minutes}"
+                    print(f"[train] {aborted['time_cap']}", flush=True)
+                control.should_training_stop = True
+
+        def on_prediction_step(self, args, state, control, **k):
+            # evaluation cannot be stopped through `control`; fail fast instead of thrashing the machine
+            if not aborted["reason"] and self._swap_exceeded(state):
+                raise MemoryError(aborted["reason"])
 
     targs = TrainingArguments(
         output_dir=str(out / "checkpoints"), run_name=cfg.run_name, num_train_epochs=cfg.epochs, max_steps=cfg.max_steps,
@@ -265,6 +282,7 @@ def train(cfg: TrainConfig) -> dict:
         if wb:
             wb.log({"eval/loss": first_eval, "train/global_step": 0})
     t_train = time.time()
+    t_train0[0] = t_train
     result = trainer.train()
     train_seconds = round(time.time() - t_train, 1)
     final_eval = trainer.evaluate()["eval_loss"] if val_enc else None
@@ -314,7 +332,7 @@ def train(cfg: TrainConfig) -> dict:
     write_metrics(records, out)
     plot_loss(records, out / "loss.png", f"{cfg.run_name}: LoRA on {cfg.base_model.split('/')[-1]}")
     card = {
-        "config": cfg.to_dict(), "metrics": metrics, "samples_summary": samples_summary, "aborted": aborted["reason"],
+        "config": cfg.to_dict(), "metrics": metrics, "samples_summary": samples_summary, "aborted": aborted["reason"], "time_cap": aborted.get("time_cap"),
         "data": {"train_file": cfg.train_file, "val_file": cfg.val_file, "train_sha256": sha256(cfg.train_file),
                  "val_sha256": sha256(cfg.val_file), "n_train": len(train_enc), "n_val": len(val_enc),
                  "dropped_train": dropped_tr, "dropped_val": dropped_va,

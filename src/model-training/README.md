@@ -59,6 +59,24 @@ Result: 48 steps of SmolLM2-135M-Instruct + LoRA r=16 on MPS, train loss 1.52 ->
 card, metrics, samples, W&B offline log): `docs/milestone3/training/`. This is a plumbing check on a templated
 smoke sample, not a model-quality result.
 
+## Real run on dataset v1 (local)
+
+`docs/milestone3/training/real-run-v1/`: SmolLM2-135M + LoRA, 300 steps (0.23 epoch) on MPS, val loss 1.39 -> 0.22.
+On 40 held-out test prompts the valid-program rate went from **0% (base) to 30% (fine-tuned)**, reproduced by
+workstream I's evaluator. Most valid programs are still not faithful to the spec (mean footprint IoU 0.20). Larger
+models did not fit on the Mac alongside other jobs; that README lists every attempt.
+
+Before/after evaluation (base = adapter disabled, same prompts):
+
+```bash
+uv run python -m trainer.before_after --data-dir D --dataset v1 --run-name R --per-reason heldout_real_building=20,heldout_family=10,heldout_building=10
+# writes D/models/R/predictions/test.jsonl ({id, completion}, for model-evaluation pipeline mode), predictions/base-test.jsonl,
+# D/models/R/before_after/{table.md,table.json,results.jsonl}, and the subset as dataset v1-sub<N>
+```
+
+`--max-train-minutes M` stops training cleanly (final eval, then save) after M minutes. `MAX_SWAP_GROWTH_GB` (default 4)
+stops it if macOS swap grows by more than that amount.
+
 ## Vertex AI
 
 Not run (no GCP on the dev machine). Exact build / submit / logs commands and cost estimates:
