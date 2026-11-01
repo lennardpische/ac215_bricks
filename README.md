@@ -1,5 +1,12 @@
 # BrickedUp: Agentic Brick Building (AC215 Milestone 2)
 
+> **Milestone 3 (branch `milestone3`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
+> engine as `compiler --engine studio`, the program-writing agent (`src/generator`), fine-tuning with W&B and Vertex AI
+> (`src/model-training`), the benchmark harness (`src/model-evaluation`), the Vertex AI pipeline (`src/ml-workflow`),
+> API v1 with logging and metrics, and Cloud Run deployment (`src/deployment/cloudrun`). Why the model changed:
+> [docs/milestone3/WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md). Everything below describes Milestone 2.
+
+
 A user names a building. An LLM writes a short *massing program* (the building's shape in metres). A
 deterministic **compiler** turns that into a LEGO model: picks a scale to hit a piece budget, tiles the shape
 with real bricks, checks it (collisions, floating parts, weak joints, score out of 100) and exports an `.ldr`
