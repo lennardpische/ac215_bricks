@@ -64,28 +64,35 @@ def main(argv=None) -> int:
     p.add_argument("--max-new-tokens", type=int, default=700)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--device", default="auto")
+    p.add_argument("--dtype", default="auto", help="auto | fp32 | bf16 (base weights at inference)")
+    p.add_argument("--repetition-penalty", type=float, default=1.0, help="HF repetition_penalty, same for base and fine-tuned")
+    p.add_argument("--subset-file", help="reuse an existing subset jsonl (e.g. processed/train/v1-sub40/test.jsonl) instead of sampling")
     p.add_argument("--compiler-dir", default=None)
     a = p.parse_args(argv)
 
     D = Path(a.data_dir)
     per = {k: int(v) for k, v in (x.split("=") for x in a.per_reason.split(","))}
-    rows = pick_subset(load_jsonl(D / "processed" / "train" / a.dataset / "test.jsonl"), per)
-    sub = D / "processed" / "train" / f"{a.dataset}-sub{len(rows)}"
-    sub.mkdir(parents=True, exist_ok=True)
-    (sub / "test.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    if a.subset_file:
+        rows = load_jsonl(a.subset_file)
+        sub = Path(a.subset_file).parent
+    else:
+        rows = pick_subset(load_jsonl(D / "processed" / "train" / a.dataset / "test.jsonl"), per)
+        sub = D / "processed" / "train" / f"{a.dataset}-sub{len(rows)}"
+        sub.mkdir(parents=True, exist_ok=True)
+        (sub / "test.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(f"[ba] {len(rows)} prompts -> {sub}/test.jsonl", file=sys.stderr, flush=True)
 
     run = D / "models" / a.run_name
-    model, tok = load_model(run / "adapter", device=a.device)
+    model, tok = load_model(run / "adapter", device=a.device, dtype=a.dtype)
     specs = [r["prompt"] for r in rows]
     gens, secs = {}, {}
     for name in ("base", "finetuned"):
         t = time.time()
         if name == "base":
             with model.disable_adapter():
-                gens[name] = generate_programs(model, tok, specs, a.max_new_tokens, a.batch_size)
+                gens[name] = generate_programs(model, tok, specs, a.max_new_tokens, a.batch_size, a.repetition_penalty)
         else:
-            gens[name] = generate_programs(model, tok, specs, a.max_new_tokens, a.batch_size)
+            gens[name] = generate_programs(model, tok, specs, a.max_new_tokens, a.batch_size, a.repetition_penalty)
         secs[name] = round(time.time() - t, 1)
         print(f"[ba] generated {name} in {secs[name]} s", file=sys.stderr, flush=True)
     del model
@@ -110,12 +117,12 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in results))
     table = {"subset": str(sub / "test.jsonl"), "n": len(rows), "per_reason": per, "max_new_tokens": a.max_new_tokens,
-             "decoding": "greedy", "generation_seconds": secs, "compile_target": 600,
+             "decoding": "greedy", "repetition_penalty": a.repetition_penalty, "dtype": a.dtype, "generation_seconds": secs, "compile_target": 600,
              "base": summarize(results, "base"), "finetuned": summarize(results, "finetuned")}
     (out / "table.json").write_text(json.dumps(table, indent=2))
     lines = ["| split_reason | n | model | compile rate | valid rate | mean score (all) | mean score (valid) | mean pieces (valid) |",
              "|---|---|---|---|---|---|---|---|"]
-    for g in [*per, "ALL"]:
+    for g in [*dict.fromkeys(r["split_reason"] for r in results), "ALL"]:
         for m in ("base", "finetuned"):
             t = table[m].get(g)
             if t:

@@ -48,6 +48,7 @@ class TrainConfig:
     gradient_checkpointing: bool = False
     seed: int = 215
     device: str = "auto"                   # auto | cuda | mps | cpu
+    dtype: str = "auto"                    # auto (bf16 on cuda, fp32 elsewhere) | fp32 | bf16 ; LoRA weights stay fp32
     # logging / eval
     logging_steps: int = 5
     eval_steps: int = 50

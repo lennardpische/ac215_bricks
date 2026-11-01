@@ -190,8 +190,8 @@ def train(cfg: TrainConfig) -> dict:
                                                        bnb_4bit_use_double_quant=True,
                                                        bnb_4bit_compute_dtype=torch.bfloat16)
         kw["device_map"] = {"": 0}
-    dtype = torch.bfloat16 if device == "cuda" else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(cfg.base_model, torch_dtype=dtype, **kw)
+    dtype = {"fp32": torch.float32, "bf16": torch.bfloat16}.get(cfg.dtype) or (torch.bfloat16 if device == "cuda" else torch.float32)
+    model = AutoModelForCausalLM.from_pretrained(cfg.base_model, dtype=dtype, **kw)
     if qlora_active:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=cfg.gradient_checkpointing)
     elif cfg.gradient_checkpointing:
@@ -200,6 +200,9 @@ def train(cfg: TrainConfig) -> dict:
     lcfg = LoraConfig(r=cfg.lora_r, lora_alpha=cfg.lora_alpha, lora_dropout=cfg.lora_dropout,
                       target_modules=cfg.target_modules, bias="none", task_type="CAUSAL_LM")
     model = get_peft_model(model, lcfg)
+    for p_ in model.parameters():          # frozen base may be bf16; trainable LoRA weights always fp32
+        if p_.requires_grad and p_.dtype != torch.float32:
+            p_.data = p_.data.float()
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     total = sum(p.numel() for p in model.parameters())
     print(f"[train] trainable params {trainable:,} / {total:,} ({100 * trainable / total:.2f}%)", flush=True)
@@ -341,7 +344,7 @@ def train(cfg: TrainConfig) -> dict:
                 "platform": platform.platform(), "torch": torch.__version__, "transformers": transformers.__version__,
                 "peft": peft.__version__, "wandb_mode": os.environ.get("WANDB_MODE", "online") if use_wandb else "disabled",
                 "wandb_run_dir": getattr(wb, "dir", None) if wb else None,
-                "vertex_job": os.environ.get("CLOUD_ML_JOB_ID")},
+                "vertex_job": os.environ.get("CLOUD_ML_JOB_ID"), "base_dtype": str(dtype)},
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
     (out / "run_card.json").write_text(json.dumps(card, indent=2))
