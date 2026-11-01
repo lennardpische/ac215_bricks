@@ -1,0 +1,339 @@
+{
+ "counts": {
+  "train": {
+   "teacher": 462,
+   "augmented_real_footprint": 1089,
+   "procedural": 344,
+   "total": 1895,
+   "buildings": 429
+  },
+  "val": {
+   "teacher": 12,
+   "procedural": 35,
+   "total": 47,
+   "buildings": 39
+  },
+  "test": {
+   "teacher": 18,
+   "procedural": 34,
+   "total": 52,
+   "buildings": 40
+  },
+  "heldout-real": 30
+ },
+ "tokens": {
+  "train/teacher": {
+   "prompt": {
+    "min": 73,
+    "median": 160,
+    "p95": 225,
+    "max": 251,
+    "mean": 161.3
+   },
+   "completion": {
+    "min": 58,
+    "median": 116,
+    "p95": 257,
+    "max": 286,
+    "mean": 123.8
+   },
+   "total": {
+    "min": 150,
+    "median": 279,
+    "p95": 426,
+    "max": 513,
+    "mean": 285.1
+   }
+  },
+  "train/augmented_real_footprint": {
+   "prompt": {
+    "min": 87,
+    "median": 173,
+    "p95": 213,
+    "max": 247,
+    "mean": 167.7
+   },
+   "completion": {
+    "min": 57,
+    "median": 110,
+    "p95": 246,
+    "max": 293,
+    "mean": 126.9
+   },
+   "total": {
+    "min": 146,
+    "median": 288,
+    "p95": 421,
+    "max": 513,
+    "mean": 294.6
+   }
+  },
+  "train/procedural": {
+   "prompt": {
+    "min": 91,
+    "median": 134,
+    "p95": 204,
+    "max": 235,
+    "mean": 140.5
+   },
+   "completion": {
+    "min": 58,
+    "median": 108,
+    "p95": 244,
+    "max": 286,
+    "mean": 125.2
+   },
+   "total": {
+    "min": 151,
+    "median": 252,
+    "p95": 397,
+    "max": 496,
+    "mean": 265.7
+   }
+  },
+  "val/teacher": {
+   "prompt": {
+    "min": 76,
+    "median": 136,
+    "p95": 191,
+    "max": 197,
+    "mean": 136.7
+   },
+   "completion": {
+    "min": 83,
+    "median": 92,
+    "p95": 263,
+    "max": 263,
+    "mean": 132.5
+   },
+   "total": {
+    "min": 168,
+    "median": 226,
+    "p95": 454,
+    "max": 460,
+    "mean": 269.2
+   }
+  },
+  "val/procedural": {
+   "prompt": {
+    "min": 97,
+    "median": 132,
+    "p95": 186,
+    "max": 212,
+    "mean": 138.9
+   },
+   "completion": {
+    "min": 64,
+    "median": 108,
+    "p95": 285,
+    "max": 286,
+    "mean": 139.2
+   },
+   "total": {
+    "min": 161,
+    "median": 255,
+    "p95": 424,
+    "max": 445,
+    "mean": 278.0
+   }
+  },
+  "test/teacher": {
+   "prompt": {
+    "min": 78,
+    "median": 160,
+    "p95": 220,
+    "max": 233,
+    "mean": 160.1
+   },
+   "completion": {
+    "min": 71,
+    "median": 146,
+    "p95": 277,
+    "max": 277,
+    "mean": 145.3
+   },
+   "total": {
+    "min": 149,
+    "median": 301,
+    "p95": 472,
+    "max": 495,
+    "mean": 305.4
+   }
+  },
+  "test/procedural": {
+   "prompt": {
+    "min": 98,
+    "median": 126,
+    "p95": 197,
+    "max": 213,
+    "mean": 139.4
+   },
+   "completion": {
+    "min": 61,
+    "median": 117,
+    "p95": 231,
+    "max": 284,
+    "mean": 128.8
+   },
+   "total": {
+    "min": 159,
+    "median": 260,
+    "p95": 361,
+    "max": 426,
+    "mean": 268.2
+   }
+  }
+ },
+ "gate": {
+  "train/teacher": {
+   "pass": 420,
+   "pass_relative": 42,
+   "fail": 6
+  },
+  "train/augmented_real_footprint": {
+   "pass": 1024,
+   "fail": 186,
+   "pass_relative": 65
+  },
+  "train/procedural": {
+   "pass": 344,
+   "fail": 76
+  },
+  "val/teacher": {
+   "pass": 12
+  },
+  "val/procedural": {
+   "pass": 35,
+   "fail": 5
+  },
+  "test/teacher": {
+   "pass": 15,
+   "pass_relative": 3
+  },
+  "test/procedural": {
+   "pass": 34,
+   "fail": 6
+  }
+ },
+ "gate_rule": "valid & pieces>0 & shape_iou>=0.85 & |aspect_err|<=20 (pass); or, on footprints whose plain-prism baseline IoU < 0.9, shape_iou >= baseline-0.05 (pass_relative)",
+ "baseline_iou": {
+  "cctv": 1.0,
+  "citic": 1.0,
+  "willis": 0.888,
+  "esb": 0.783,
+  "burj": 0.654,
+  "petronas": 0.879,
+  "shanghai": 0.86,
+  "taipei": 1.0,
+  "washington": 1.0,
+  "chrysler": 0.869,
+  "one-wtc": 0.911,
+  "shard": 0.843,
+  "cn-tower": 0.872,
+  "one-vanderbilt": 0.882,
+  "432-park": 0.918,
+  "woolworth": 0.809,
+  "seagram": 0.853,
+  "rockefeller": 0.939,
+  "hearst": 0.912,
+  "un-hq": 0.897,
+  "john-hancock-chicago": 1.0,
+  "aon-center-chicago": 0.931,
+  "trump-chicago": 0.897,
+  "marina-city": 0.937,
+  "tribune-tower": 0.912,
+  "hancock-boston": 0.835,
+  "prudential-boston": 0.912,
+  "custom-house-boston": 0.892,
+  "salesforce-tower": 0.98,
+  "coit-tower": 0.94,
+  "space-needle": 0.863,
+  "us-bank-tower": 0.963,
+  "comcast-center": 0.927,
+  "bank-of-america-plaza": 0.899,
+  "first-canadian": 0.919,
+  "torre-latino": 0.914,
+  "torre-reforma": 0.743,
+  "gran-torre": 0.955,
+  "edificio-italia": 0.855,
+  "copan": 0.798,
+  "kavanagh": 0.806,
+  "flatiron": 0.992,
+  "gherkin": 0.926,
+  "transamerica": 0.858,
+  "marina-bay-sands": 0.827,
+  "giza": 0.965,
+  "arc": 0.927,
+  "parthenon": 0.943,
+  "big-ben": 0.96,
+  "pisa": 0.991,
+  "brandenburg": 0.981,
+  "taj-mahal": 1.0,
+  "lotus-temple": 0.94,
+  "eiffel": 0.989,
+  "brasilia-cathedral": 0.916,
+  "notre-dame": 0.996,
+  "sagrada": 0.8,
+  "st-peters": 0.941,
+  "hagia-sophia": 0.918,
+  "cologne": 0.941,
+  "kings-chapel": 0.916,
+  "hassan-ii": 0.934,
+  "st-basils": 0.919,
+  "guggenheim-bilbao": 0.916,
+  "guggenheim-ny": 0.923,
+  "pompidou": 0.953,
+  "sydney-opera": 0.958,
+  "fallingwater": 0.934,
+  "villa-savoye": 0.923,
+  "robie": 0.981,
+  "colosseum": 0.954,
+  "birds-nest": 0.972,
+  "harvard-stadium": 0.988,
+  "us-capitol": 0.951,
+  "westminster": 0.941,
+  "reichstag": 0.968,
+  "grand-central": 0.95,
+  "st-pancras": 0.976,
+  "stata": 0.953,
+  "radcliffe-camera": 0.943,
+  "memorial-hall": 0.975,
+  "widener": 0.954,
+  "sather": 0.908,
+  "nassau-hall": 0.911,
+  "patneff": 0.855,
+  "cathedral-of-learning": 0.815,
+  "lowell-house": 0.924,
+  "aqua-chicago": 0.938,
+  "colpatria": 0.921,
+  "palacio-salvo": 0.936,
+  "bt-tower": 0.788,
+  "walkie-talkie": 0.934,
+  "lloyds": 0.971,
+  "one-canada-square": 0.915,
+  "heron-tower": 0.927
+ },
+ "train_share": {
+  "teacher": 0.244,
+  "augmented_real_footprint": 0.575,
+  "procedural": 0.182
+ },
+ "test_composition": {
+  "teacher:willis": 3,
+  "teacher:chrysler": 3,
+  "teacher:gherkin": 3,
+  "teacher:pisa": 3,
+  "teacher:brandenburg-gate": 3,
+  "teacher:taj-mahal": 3,
+  "procedural:setback": 4,
+  "procedural:profiled": 3,
+  "procedural:slab": 6,
+  "procedural:ziggurat": 5,
+  "procedural:obelisk": 2,
+  "procedural:dome": 4,
+  "procedural:courtyard": 2,
+  "procedural:corner": 2,
+  "procedural:church": 4,
+  "procedural:podium": 2
+ }
+}
