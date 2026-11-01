@@ -1,18 +1,25 @@
-"""Geometry of a compiled model against a building spec: scale, height, ground footprint, IoU.
+"""Geometry of a compiled model against a building spec: scale, height, footprints, IoU, aspect ratio.
 
-Units. A model.json brick has x, z (studs) and y, h (plates: a brick is h=3, a plate h=1). One stud is
-`metersPerStud` real metres at the model's scale; one plate is 0.4 stud tall (3.2 mm / 8 mm), so
-metres per plate = 0.4 * metersPerStud.
+Two model.json shapes are read (both engines' compiler output, PLAN.md):
+- massing: `bricks: [{x, z, y, w, d, h}]`, x/z in studs (min corner), y/h in plates (brick h=3, plate h=1);
+  `options.metersPerStud` gives the scale.
+- studio: `parts: [{t, x0, z0, rw, rd, y, ...}]`, x0/z0 min corner in studs, rw/rd the rotated footprint, y the
+  bottom in plates; the part height comes from the studio catalogue (`studio_parts.json`, exported from
+  src/compiler/studio/engine/parts.js). Studio designs carry no metres-per-stud: the only scale is what the
+  author wrote ("1 stud = 2.8 m") in the description or code, used as a *stated* scale when present.
+One plate is 0.4 stud tall (3.2 mm / 8 mm), so metres per plate = 0.4 * metersPerStud.
 
-Scale lookup, in order: options.metersPerStud (massing engine writes it), top-level metersPerStud,
-options.scale / scale "1:N" (8 mm stud at 1:N -> N * 0.008 m per stud). If none is present the geometry
-metrics are skipped (None), never guessed.
+Absolute metrics (height error in metres, ground-plate IoU at true size) need a scale. Scale-invariant metrics
+(shape IoU after a best-fit uniform scale, aspect-ratio error) work for both engines and are the cross-engine
+comparison.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import re
+from pathlib import Path
 from typing import Iterable
 
 import numpy as np
@@ -20,31 +27,91 @@ from matplotlib.path import Path as MplPath
 
 STUD_MM = 8.0
 PLATE_PER_STUD = 0.4  # 3.2 mm plate / 8 mm stud
+# Studio setting parts (people, trees, street furniture) are not the building.
+SETTING_KINDS = {"figure", "flower", "flower2", "leaves", "pine", "bush", "lamp", "lantern", "leafplate", "grass",
+                 "lily", "foliage", "fence", "flag", "chain"}
+SETTING_TAGS = {"veg", "trunk0", "tree", "people", "figure"}
+_STUDIO = json.loads((Path(__file__).with_name("studio_parts.json")).read_text())["types"]
 
 
-def meters_per_stud(model: dict) -> float | None:
+def is_studio(model: dict) -> bool:
+    return model.get("engine") == "studio" or ("parts" in model and "bricks" not in model)
+
+
+def stated_meters_per_stud(model: dict) -> float | None:
+    """'1 stud = 2.8 m' / '1 stud = about 6.6 m' / '1 stud ~ 4 m' in the description, then the code."""
+    pat = re.compile(r"1\s*stud\s*(?:=|≈|~|is)\s*(?:about|approx\.?|approximately|roughly|~)?\s*([0-9]+(?:\.[0-9]+)?)\s*m\b", re.I)
+    for text in (model.get("description"), model.get("code")):
+        if isinstance(text, str):
+            m = pat.search(text)
+            if m and float(m.group(1)) > 0:
+                return float(m.group(1))
+    return None
+
+
+def scale_of(model: dict) -> tuple[float | None, str | None]:
+    """(metres per stud, source) with source in {"model", "scale", "stated", None}."""
     opts = model.get("options") or {}
     for v in (opts.get("metersPerStud"), model.get("metersPerStud")):
         if isinstance(v, (int, float)) and v > 0:
-            return float(v)
+            return float(v), "model"
     for s in (opts.get("scale"), model.get("scale")):
         if isinstance(s, str):
             m = re.match(r"\s*1\s*:\s*([0-9.]+)", s)
             if m and float(m.group(1)) > 0:
-                return float(m.group(1)) * STUD_MM / 1000.0
+                return float(m.group(1)) * STUD_MM / 1000.0, "scale"
         if isinstance(s, (int, float)) and s > 0:  # a bare denominator
-            return float(s) * STUD_MM / 1000.0
-    return None
+            return float(s) * STUD_MM / 1000.0, "scale"
+    st = stated_meters_per_stud(model)
+    return (st, "stated") if st else (None, None)
+
+
+def meters_per_stud(model: dict) -> float | None:
+    return scale_of(model)[0]
+
+
+def _studio_height(t: str) -> float:
+    T = _STUDIO.get(t)
+    if T and T.get("h") is not None:
+        return float(T["h"])
+    s = str(t).lower()
+    return 3.0 if s.startswith(("brick", "round brick")) else 1.0
+
+
+def boxes(model: dict) -> list[dict]:
+    """Every part as {x, z, w, d, y, h, setting} (studs, plates), whichever engine wrote it."""
+    out = []
+    if is_studio(model):
+        for p in model.get("parts") or []:
+            T = _STUDIO.get(p.get("t")) or {}
+            w = int(p.get("rw") or p.get("w") or T.get("w") or 1)
+            d = int(p.get("rd") or p.get("d") or T.get("d") or 1)
+            x0 = p.get("x0", round(p.get("x", 0) - w / 2))
+            z0 = p.get("z0", round(p.get("z", 0) - d / 2))
+            setting = T.get("kind") in SETTING_KINDS or p.get("tag") in SETTING_TAGS or (p.get("o") or {}).get("tag") in SETTING_TAGS
+            out.append({"x": int(x0), "z": int(z0), "w": w, "d": d, "y": float(p.get("y", 0)), "h": _studio_height(p.get("t")), "setting": setting})
+    else:
+        for b in model.get("bricks") or []:
+            out.append({"x": int(b.get("x", 0)), "z": int(b.get("z", 0)), "w": int(b.get("w", 1)), "d": int(b.get("d", 1)),
+                        "y": float(b.get("y", 0)), "h": float(max(1, b.get("h", 1))), "setting": False})
+    return out
+
+
+def colours(model: dict) -> int:
+    if is_studio(model):
+        return len({p.get("c") for p in model.get("parts") or []})
+    return len({b.get("color") for b in model.get("bricks") or []})
 
 
 def _plate_cells(bricks: Iterable[dict]) -> dict[int, set[tuple[int, int]]]:
-    """Occupied stud cells per plate level."""
+    """Occupied stud cells per (integer) plate level."""
     layers: dict[int, set[tuple[int, int]]] = {}
     for b in bricks:
-        x, z, y = int(b.get("x", 0)), int(b.get("z", 0)), int(b.get("y", 0))
-        w, d, h = int(b.get("w", 1)), int(b.get("d", 1)), max(1, int(b.get("h", 1)))
+        x, z, y = int(b.get("x", 0)), int(b.get("z", 0)), int(math.floor(b.get("y", 0)))
+        w, d = int(b.get("w", 1)), int(b.get("d", 1))
+        top = int(math.ceil(b.get("y", 0) + max(0.25, float(b.get("h", 1)))))
         cells = {(x + i, z + j) for i in range(w) for j in range(d)}
-        for p in range(y, y + h):
+        for p in range(y, max(top, y + 1)):
             layers.setdefault(p, set()).update(cells)
     return layers
 
@@ -52,11 +119,10 @@ def _plate_cells(bricks: Iterable[dict]) -> dict[int, set[tuple[int, int]]]:
 def ground_slab_plates(model: dict, layers: dict[int, set] | None = None) -> int:
     """Plates of base slab under the building (0 if none).
 
-    Compiler versions >= 0.1 lay a full-site ground plate at plate 0 (massing.js G=1). For other models
-    (studio engine, unknown versions) a bottom plate that covers >= 98% of the bounds rectangle while the
-    plate above covers clearly less is treated as a slab.
+    Compiler versions >= 0.1 lay a full-site ground plate at plate 0 (massing.js G=1). A bottom plate that covers
+    >= 98% of the bounds rectangle while the plate above covers clearly less is treated as a slab.
     """
-    layers = layers if layers is not None else _plate_cells(model.get("bricks", []))
+    layers = layers if layers is not None else _plate_cells(boxes(model))
     if not layers:
         return 0
     lo = min(layers)
@@ -73,25 +139,89 @@ def ground_slab_plates(model: dict, layers: dict[int, set] | None = None) -> int
     return slab
 
 
+def heightmap(bs: list[dict]) -> dict[tuple[int, int], float]:
+    """Top (plates) of each stud column."""
+    hm: dict[tuple[int, int], float] = {}
+    for b in bs:
+        top = b["y"] + b["h"]
+        for i in range(b["w"]):
+            for j in range(b["d"]):
+                k = (b["x"] + i, b["z"] + j)
+                if top > hm.get(k, -1e9):
+                    hm[k] = top
+    return hm
+
+
+BUILDING_MIN_FRAC = 0.05   # a column is "building" if it rises >= 5% of the building height above the ground
+BUILDING_MIN_PLATES = 4    # ... and at least 4 plates (sidewalks, kerbs and baseplates stay out)
+HERO_FRAC = 0.5            # ... and belongs to a connected mass that reaches >= 50% of the building height
+
+
+def hero_cells(hm: dict[tuple[int, int], float], ground: float, height: float) -> set[tuple[int, int]]:
+    """Columns of the building itself: above the threshold, in a 4-connected mass whose peak reaches HERO_FRAC of
+    the height. Studio scenes include neighbours (other Loop towers, a mall, the lesser pyramids); low ones drop out,
+    and twin towers joined by a skybridge or podium stay together."""
+    thr = ground + max(BUILDING_MIN_PLATES, BUILDING_MIN_FRAC * height)
+    cand = {k for k, t in hm.items() if t >= thr}
+    out, seen = set(), set()
+    for start in cand:
+        if start in seen:
+            continue
+        comp, stack = [], [start]
+        seen.add(start)
+        while stack:
+            c = stack.pop()
+            comp.append(c)
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (c[0] + dx, c[1] + dz)
+                if n in cand and n not in seen:
+                    seen.add(n)
+                    stack.append(n)
+        if max(hm[c] for c in comp) - ground >= HERO_FRAC * height:
+            out.update(comp)
+    return out
+
+
 def model_geometry(model: dict) -> dict:
-    """Height (m), ground footprint cells and metres per stud for a model.json dict."""
-    bricks = model.get("bricks") or []
-    mps = meters_per_stud(model)
-    layers = _plate_cells(bricks)
-    if not layers:
-        return {"meters_per_stud": mps, "top_plate": 0, "slab_plates": 0, "height_m": None, "ground_cells": set(), "ground_area_m2": None}
-    slab = ground_slab_plates(model, layers)
-    base = min(layers) + slab
-    top = max(b.get("y", 0) + max(1, b.get("h", 1)) for b in bricks)  # plates above y=0
-    plates_tall = top - base
-    ground = layers.get(base, set())
+    """Scale, heights, ground-plate cells (absolute IoU) and building cells (scale-invariant metrics)."""
+    mps, source = scale_of(model)
+    studio = is_studio(model)
+    bs = boxes(model)
+    empty = {"meters_per_stud": mps, "scale_source": source, "top_plate": 0, "slab_plates": 0, "ground_plate": 0,
+             "height_plates": 0, "height_m": None, "ground_cells": set(), "ground_area_m2": None, "building_cells": set(),
+             "height_studs": 0.0, "long_side_studs": 0, "aspect": None}
+    if not bs:
+        return empty
+    layers = _plate_cells([b for b in bs if not b["setting"]] or bs)
+    if studio:
+        # studio stands on a baseplate with streets and plazas: ground = the lowest column top of the site
+        hm_all = heightmap(bs)
+        ground_level = min(hm_all.values())
+        slab = 0
+    else:
+        slab = ground_slab_plates(model, layers)
+        ground_level = min(layers) + slab
+    bld = [b for b in bs if not b["setting"]] or bs
+    hm = heightmap(bld)
+    top = max(hm.values())
+    height_plates = top - ground_level
+    building = hero_cells(hm, ground_level, height_plates)
+    ground = set() if studio else layers.get(int(ground_level), set())
+    if building:
+        xs = [k[0] for k in building]; zs = [k[1] for k in building]
+        long_side = max(max(xs) - min(xs) + 1, max(zs) - min(zs) + 1)
+    else:
+        long_side = 0
+    height_studs = height_plates * PLATE_PER_STUD
     return {
-        "meters_per_stud": mps,
-        "top_plate": top,
-        "slab_plates": slab,
-        "height_m": plates_tall * PLATE_PER_STUD * mps if mps else None,
+        "meters_per_stud": mps, "scale_source": source,
+        "top_plate": top, "slab_plates": slab, "ground_plate": ground_level, "height_plates": height_plates,
+        "height_m": height_studs * mps if mps else None,
         "ground_cells": ground,
-        "ground_area_m2": len(ground) * mps * mps if mps else None,
+        "ground_area_m2": len(ground) * mps * mps if (mps and ground) else None,
+        "building_cells": building,
+        "height_studs": height_studs, "long_side_studs": long_side,
+        "aspect": height_studs / long_side if long_side else None,
     }
 
 
@@ -146,6 +276,11 @@ def rasterise(polys: list[np.ndarray], cell_m: float, origin=(0.0, 0.0), shape=N
     return {(int(a), int(b)) for a, b in zip(ii.ravel()[inside], jj.ravel()[inside])}
 
 
+def _to_min_corner(polys: list[np.ndarray]) -> list[np.ndarray]:
+    lo = np.vstack(polys).min(axis=0)
+    return [p - lo for p in polys]
+
+
 def iou(a: set, b: set) -> float:
     if not a and not b:
         return 1.0
@@ -171,7 +306,7 @@ def footprint_iou(model_cells: set[tuple[int, int]], footprint, cell_m: float) -
     for rot in (0, 90, 180, 270):
         t = math.radians(rot)
         R = np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
-        local = rasterise([(p - c0) @ R.T for p in polys], cell_m)
+        local = rasterise(_to_min_corner([(p - c0) @ R.T for p in polys]), cell_m)
         if not local:
             continue
         sc = np.array(sorted(local), dtype=float)
@@ -183,4 +318,53 @@ def footprint_iou(model_cells: set[tuple[int, int]], footprint, cell_m: float) -
             best = {"iou": score, "rotation_deg": rot, "spec_cells": len(cells), "model_cells": len(model_cells)}
     if best["iou"] < 0:
         return {"iou": None, "rotation_deg": None, "spec_cells": 0, "model_cells": len(model_cells)}
+    return best
+
+
+def bbox_dims(polys: list[np.ndarray]) -> tuple[float, float]:
+    allp = np.vstack(polys)
+    span = allp.max(axis=0) - allp.min(axis=0)
+    return float(span[0]), float(span[1])
+
+
+def spec_aspect(height_m: float | None, footprint) -> float | None:
+    """Spec height / long side of the footprint's bounding box (unitless)."""
+    polys = as_polygons(footprint)
+    if not height_m or not polys:
+        return None
+    long_side = max(bbox_dims(polys))
+    return height_m / long_side if long_side else None
+
+
+def shape_iou(model_cells: set[tuple[int, int]], footprint) -> dict:
+    """Scale-invariant footprint IoU. For each 90-degree rotation of the spec polygon, a uniform scale maps the
+    spec's bounding box onto the model's (geometric mean of the two axis ratios, so a stretched plan still
+    loses), the spec is rasterised on the model's stud grid, centroids are aligned, and the best IoU is kept."""
+    polys = as_polygons(footprint)
+    if not model_cells or not polys:
+        return {"iou": None, "rotation_deg": None, "scale_m_per_stud": None}
+    mc = np.array(sorted(model_cells), dtype=float)
+    mw = mc[:, 0].max() - mc[:, 0].min() + 1
+    md = mc[:, 1].max() - mc[:, 1].min() + 1
+    mci, mcj = mc[:, 0].mean(), mc[:, 1].mean()
+    allp = np.vstack(polys)
+    c0 = (allp.min(axis=0) + allp.max(axis=0)) / 2
+    best = {"iou": -1.0, "rotation_deg": None, "scale_m_per_stud": None}
+    for rot in (0, 90, 180, 270):
+        t = math.radians(rot)
+        R = np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
+        rp = _to_min_corner([(p - c0) @ R.T for p in polys])  # grid edges on the bbox edges
+        sw, sd = bbox_dims(rp)
+        cell = math.sqrt(max(sw, 1e-9) * max(sd, 1e-9) / (mw * md))  # metres per model stud, uniform
+        local = rasterise(rp, cell)
+        if not local:
+            continue
+        sc = np.array(sorted(local), dtype=float)
+        di, dj = int(round(mci - sc[:, 0].mean())), int(round(mcj - sc[:, 1].mean()))
+        cells = {(i + di, j + dj) for i, j in local}
+        score = iou(model_cells, cells)
+        if score > best["iou"]:
+            best = {"iou": score, "rotation_deg": rot, "scale_m_per_stud": cell}
+    if best["iou"] < 0:
+        return {"iou": None, "rotation_deg": None, "scale_m_per_stud": None}
     return best

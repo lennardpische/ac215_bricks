@@ -38,8 +38,21 @@ The Vertex pipeline's evaluate step runs `model-evaluation --data-dir /data eval
 test`: the model's `predictions/test.jsonl` becomes program files, the same steps run, and `models/R/eval.json`
 (`validity_rate`, `n`, `valid`, ...) feeds the deploy gate.
 
-## Model 0 numbers (target 1500, compiler v0)
+## Across engines
 
-13/13 compile and valid, mean score 92.7, mean |pieces - target| 1.8%, mean 2.9 colours, 34 weak joints, 0 collisions
-or floating parts; median |height error| 0.16% (heights are near-circular: the programs were written from the same
-published heights), mean footprint IoU 0.69 (median 0.74). Full table: `docs/milestone3/eval/model0/report.md`.
+Studio models store no metres per stud and are not built to a piece budget, so the cross-engine metrics are the
+scale-invariant ones: shape IoU (the plan scaled bbox-to-bbox onto the model before IoU) and aspect-ratio error
+(height over footprint long side). Validator scores differ by engine and are never compared across engines.
+
+## Numbers (target 1500 for massing)
+
+| | model 0 (massing, 13) | model 1 (studio, 12) |
+|---|---|---|
+| validity rate | 1.0 | 1.0 |
+| mean shape IoU | 0.877 | 0.775 |
+| median abs aspect error | 4.4% | 7.4% |
+| weak joints per 1000 pieces | 1.8 | 7.9 |
+| mean colours | 2.9 | 20.8 |
+| mean pieces | 1486 | 5890 |
+
+Full tables: `docs/milestone3/eval/model0/report.md`, `studio/report.md`, `compare-model0-studio/compare.md`.

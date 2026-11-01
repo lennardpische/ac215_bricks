@@ -17,7 +17,8 @@ from .spec import find_spec, load_specs
 
 FIELDS = [
     "key", "name", "engine", "compiled", "valid", "score", "collisions", "floating", "disconnected", "weak",
-    "pieces", "target", "piece_error_pct", "colours", "scale", "meters_per_stud",
+    "pieces", "target", "piece_error_pct", "weak_per_1000", "colours", "scale", "meters_per_stud", "scale_source",
+    "shape_iou", "shape_rotation_deg", "model_aspect", "spec_aspect", "aspect_error_pct", "abs_aspect_error_pct",
     "model_height_m", "spec_height_m", "height_error_pct", "abs_height_error_pct",
     "footprint_iou", "iou_rotation_deg", "model_ground_area_m2", "spec_footprint_area_m2", "area_error_pct",
     "has_spec", "compile_seconds", "error",
@@ -68,29 +69,51 @@ def building_metrics(key: str, model: dict | None, validation: dict | None, spec
         row["valid"] = False
         return row
     v = validation or {}
-    bricks = model.get("bricks") or []
-    pieces = v.get("pieces", len(bricks))
+    studio = geometry.is_studio(model) or engine == "studio"
+    pieces = v.get("pieces") or (model.get("stats") or {}).get("pieces") or len(model.get("bricks") or model.get("parts") or [])
+    weak = v.get("weak")
     row.update(
-        name=re.sub(r"\s+1:\d+\s*$", "", model.get("name", key)),
+        name=re.sub(r"\s+1:\d+\s*$", "", model.get("name") or model.get("title") or key),
         valid=bool(v.get("valid", False)), score=v.get("score"),
-        collisions=v.get("collisions"), floating=v.get("floating"), disconnected=v.get("disconnected"), weak=v.get("weak"),
-        pieces=pieces, piece_error_pct=_r(pct_error(pieces, target)),
-        colours=len({b.get("color") for b in bricks}),
+        collisions=v.get("collisions"), floating=v.get("floating"), disconnected=v.get("disconnected"), weak=weak,
+        pieces=pieces,
+        # the piece budget is a massing-compiler input; studio designs are not built to a target
+        target=None if studio else target,
+        piece_error_pct=None if studio else _r(pct_error(pieces, target)),
+        weak_per_1000=_r(weak / pieces * 1000) if (weak is not None and pieces) else None,
+        colours=geometry.colours(model),
         scale=(model.get("options") or {}).get("scale"),
     )
     g = geometry.model_geometry(model)
     row["meters_per_stud"] = _r(g["meters_per_stud"], 4)
+    row["scale_source"] = g["scale_source"]
+    if studio and g["meters_per_stud"]:
+        row["scale"] = f"1 stud = {g['meters_per_stud']:g} m (stated)"
     row["model_height_m"] = _r(g["height_m"], 1)
     row["model_ground_area_m2"] = _r(g["ground_area_m2"], 1)
-    if spec and g["meters_per_stud"]:
+    row["model_aspect"] = _r(g["aspect"], 3)
+    if not spec:
+        return row
+    fp = spec.get("footprint_m")
+    sa = geometry.spec_aspect(spec.get("height_m"), fp)
+    row["spec_aspect"] = _r(sa, 3)
+    ae = pct_error(g["aspect"], sa)
+    row["aspect_error_pct"] = _r(ae)
+    row["abs_aspect_error_pct"] = _r(abs(ae)) if ae is not None else None
+    if fp:
+        si = geometry.shape_iou(g["building_cells"], fp)
+        row["shape_iou"] = _r(si["iou"], 3)
+        row["shape_rotation_deg"] = si["rotation_deg"]
+    if g["meters_per_stud"]:  # absolute metrics only with a known (or stated) scale
         he = pct_error(g["height_m"], spec.get("height_m"))
         row["height_error_pct"] = _r(he)
         row["abs_height_error_pct"] = _r(abs(he)) if he is not None else None
-        row["area_error_pct"] = _r(pct_error(g["ground_area_m2"], row["spec_footprint_area_m2"]))
-        if spec.get("footprint_m"):
-            fi = geometry.footprint_iou(g["ground_cells"], spec["footprint_m"], g["meters_per_stud"])
-            row["footprint_iou"] = _r(fi["iou"], 3)
-            row["iou_rotation_deg"] = fi["rotation_deg"]
+        if g["ground_cells"]:
+            row["area_error_pct"] = _r(pct_error(g["ground_area_m2"], row["spec_footprint_area_m2"]))
+            if fp:
+                fi = geometry.footprint_iou(g["ground_cells"], fp, g["meters_per_stud"])
+                row["footprint_iou"] = _r(fi["iou"], 3)
+                row["iou_rotation_deg"] = fi["rotation_deg"]
     return row
 
 
@@ -112,12 +135,18 @@ def aggregate(rows: list[dict]) -> dict:
         "mean_score": mean(_vals(compiled, "score")),
         "mean_pieces": mean(_vals(compiled, "pieces")),
         "mean_abs_piece_error_pct": mean([abs(x) for x in _vals(compiled, "piece_error_pct")]),
+        "mean_weak_per_1000": mean(_vals(compiled, "weak_per_1000")),
         "mean_colours": mean(_vals(compiled, "colours")),
         "total_collisions": sum(_vals(compiled, "collisions")),
         "total_floating": sum(_vals(compiled, "floating")),
         "total_weak": sum(_vals(compiled, "weak")),
         "median_abs_height_error_pct": med(_vals(rows, "abs_height_error_pct")),
         "mean_abs_height_error_pct": mean(_vals(rows, "abs_height_error_pct")),
+        "mean_shape_iou": mean(_vals(rows, "shape_iou")),
+        "median_shape_iou": med(_vals(rows, "shape_iou")),
+        "median_abs_aspect_error_pct": med(_vals(rows, "abs_aspect_error_pct")),
+        "mean_abs_aspect_error_pct": mean(_vals(rows, "abs_aspect_error_pct")),
+        "n_with_scale": sum(1 for r in rows if r.get("meters_per_stud")),
         "mean_footprint_iou": mean(_vals(rows, "footprint_iou")),
         "median_footprint_iou": med(_vals(rows, "footprint_iou")),
     }
@@ -172,7 +201,7 @@ def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_p
         rows.append(row)
         status = "ok" if row["compiled"] else "FAILED"
         print(f"  {key}: {status} valid={row['valid']} score={row['score']} pieces={row['pieces']} "
-              f"height_err={row['height_error_pct']}% iou={row['footprint_iou']}", flush=True)
+              f"shape_iou={row['shape_iou']} aspect_err={row['aspect_error_pct']}% height_err={row['height_error_pct']}%", flush=True)
 
     agg = aggregate(rows)
     meta = {

@@ -52,11 +52,28 @@ benchmark landmarks until the OSM dataset lands: published heights, simple footp
 
 ## Metrics
 
-See the "How the numbers are computed" section at the end of every `report.md`. In short: height = (top plate -
-ground slab) x 0.4 x metersPerStud (from model.json, else scale 1:N x 8 mm per stud, else n/a); footprint IoU =
-the model's lowest building plate vs the spec polygon rasterised on the same stud grid, centroids aligned, best of
-4 rotations. Aggregates: compile rate, validity rate (failed compiles count as invalid), mean score, mean
-|pieces - target| %, median and mean |height error| %, mean and median IoU, total collisions/floating/weak.
+The method is spelled out at the end of every `report.md`. Per building and aggregated:
+
+| Metric | Engines | Needs a scale |
+|---|---|---|
+| compiled, valid, collisions, floating, weak joints | both | no |
+| validator score | both, **engine-specific** (not comparable across engines) | no |
+| pieces; pieces vs target (%) | pieces both; target error **massing only** | no |
+| weak joints per 1000 pieces | both | no |
+| colours | both | no |
+| **shape IoU**: building cells vs spec footprint after a best-fit uniform scale (bbox to bbox), centroids aligned, best of 4 rotations | both | no |
+| **aspect-ratio error**: (height / footprint long side) model vs spec | both | no |
+| absolute height error | massing; studio only with a stated "1 stud = X m" | yes |
+| ground-plate IoU at true scale | massing only | yes |
+
+Building cells = stud columns rising at least max(4 plates, 5% of the height) above the ground, in connected masses
+that reach half the height; studio setting parts (figures, trees, plants, lamps, fences, flags) are ignored. Studio
+part heights come from `model_evaluation/studio_parts.json`, exported from `src/compiler/studio/engine/parts.js`:
+refresh it when the studio catalogue changes (from `src/compiler`):
+
+```
+node -e "global.window=global; require('./studio/engine/parts.js'); const o={}; for (const [k,v] of Object.entries(Parts.TYPES)) o[k]={h:v.h,kind:v.kind||null,w:v.w,d:v.d}; require('fs').writeFileSync('../model-evaluation/model_evaluation/studio_parts.json', JSON.stringify({_source:'src/compiler/studio/engine/parts.js TYPES (h in plates)', types:o}))"
+```
 
 ## W&B
 
@@ -66,8 +83,11 @@ Install with `uv sync --extra wandb` (the Docker image includes it). Not run wit
 
 ## Results
 
-`docs/milestone3/eval/model0/` is model 0 (the 13 hand-written massing programs, compiler v0, target 1500);
-`model0-v03/` the same programs at compiler 0.3; `compare-v0-v03/` the comparison.
+In `docs/milestone3/eval/`:
+- `model0/`: model 0, the 13 hand-written massing programs, compiler v0, target 1500.
+- `model0-v03/`: the same programs at compiler 0.3.
+- `studio/`: model 1, the 12 benchmark studio programs from `src/compiler/studio/programs`.
+- `compare-model0-studio/` and `compare-v0-v03/`: the side-by-side comparisons.
 
 ## Test
 
