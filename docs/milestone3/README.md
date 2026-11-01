@@ -31,7 +31,7 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 |---|---|---|---|
 | `src/compiler` (changed) | `--engine studio` next to `--engine massing` (byte-identical M2 behaviour); vendored engine, studio programs, 0-100 score + liveliness in `validation.json` | `make studio` or `docker compose run --rm compiler pipeline --engine studio --buildings all --run-id studio` | 15 tests; runs in the Node 18 image |
 | `src/generator` (new) | the program-writing agent: spec -> retrieve examples/techniques -> draft -> compile/fix loop -> metric critique -> keep best | `make generate NAME="Lowell House"` (needs `ANTHROPIC_API_KEY`) | 38 tests (fake LLM + real compiler); real API not run |
-| `src/data-collector` (changed) | `buildings` source: real buildings from Wikipedia + OpenStreetMap (footprint polygon, height) | `docker compose run --rm data-collector scrape --sources buildings` | see its README |
+| `src/data-collector` (changed) | `buildings` source: real buildings from Wikipedia + OpenStreetMap (footprint polygon, height); 454-building seed list, 50-building benchmark | `docker compose run --rm data-collector scrape --sources buildings` | 39 tests; 50/50 benchmark buildings fetched live (`data/buildings.jsonl`) |
 | `src/model-training` (new) | dataset builder (procedural + Claude-written programs, compiler-filtered) and LoRA/QLoRA fine-tuning with W&B; Vertex AI custom job | `trainer --data-dir D train --dataset v1 --run-name R`; Vertex: `src/model-training/vertex/README.md` | 16 tests; real local smoke run (below); Vertex not run |
 | `src/model-evaluation` (new) | benchmark harness: validity, score, height error, footprint IoU, comparisons, charts | `make evaluate` | 21 tests; model-0 report committed |
 | `src/ml-workflow` (new) | Vertex AI pipeline (KFP v2): collect -> preprocess -> train -> evaluate -> deploy gate; local runner | `make pipeline-compile`, `make pipeline-local PIPELINE_ARGS=--dry-run`, `ml-workflow run ...` | 29 tests; compiled spec committed; Vertex not run |
@@ -90,12 +90,22 @@ Claude as teacher examples, 13 from `massing.js`). Split by building: 1,337 / 95
 whole family (`arch_gate`) and real landmarks (Chrysler, Gherkin, Turning Torso, Pantheon, Pisa, Bank of China, Taj
 Mahal, Brandenburg Gate, Willis).
 
-**Fine-tuning** (`training/`): a smoke run (SmolLM2-135M + LoRA, 48 steps on Apple MPS) proved the plumbing (train
-loss 1.52 -> 0.18). The real run on dataset v1 is in `training/real-run-v1/` (base vs fine-tuned validity on the
-held-out test split). The production run is Qwen2.5-Coder-1.5B on a Vertex L4 (about $1-1.5 per run, estimated).
+**Fine-tuning** (`training/real-run-v1/`): LoRA on dataset v1, run for real on the Mac (SmolLM2-135M, 300 steps;
+Qwen2.5-Coder-0.5B did not fit in memory here). On 40 held-out test prompts, compiled by the real compiler:
 
-**Tests**: 298 offline tests across 8 containers pass on this branch (compiler 15, data-collector 21, data-processor
-90, api-service 55, generator 38, model-evaluation 28, ml-workflow 29, model-training 22).
+| held-out test prompts (40) | base model | fine-tuned (LoRA) |
+|---|---|---|
+| real landmarks (20) | 0% valid | **35% valid** |
+| unseen building family (10) | 0% valid | **20% valid** |
+| unseen buildings (10) | 0% valid | **30% valid** |
+| **all 40** | **0%** | **30%** (mean score of valid programs 96) |
+
+It learns the format (0% -> 30% buildable) but not yet the dimensions (mean footprint IoU 0.20). The milestone run is
+Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4 (`src/model-training/vertex/README.md`, about $1-1.5 per run,
+estimated), with a repetition penalty for the main failure mode (runaway repetition).
+
+**Tests**: 318 offline tests across 8 containers pass on this branch (compiler 15, data-collector 39, data-processor
+90, api-service 55, generator 38, model-evaluation 28, ml-workflow 29, model-training 24).
 
 **Brick Studio's own design loop** (outside the repo, `../studio/docs/DESIGN-LOOP.md`) now renders each version,
 sends the renders and metrics back to Claude, optionally runs a separate critic, and keeps the best version.

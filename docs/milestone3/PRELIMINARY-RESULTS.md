@@ -69,9 +69,25 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
 
   ![smoke loss](training/smoke-loss.png)
 
-- **Real local run (in progress):** Qwen2.5-Coder-0.5B-Instruct + LoRA r=16 on dataset v1 (Apple MPS), then base
-  vs fine-tuned on held-out test buildings: % that compile, % valid, mean score. Results will land in
-  `training/real-run-v1/`.
+- **Real local run (done):** SmolLM2-135M + LoRA r=16 on dataset v1, 300 steps (0.23 epoch) on Apple MPS, 5.5 min.
+  Qwen2.5-Coder-0.5B and SmolLM2-360M did not fit in memory on this Mac alongside the other jobs (attempt log in
+  `training/real-run-v1/README.md`). Train loss 1.30 -> 0.39, val 1.39 -> 0.22. Every generated program compiled by
+  the real compiler:
+
+| held-out test prompts (40) | base model | fine-tuned (LoRA) |
+|---|---|---|
+| real landmarks (20) | 0% valid | **35% valid** |
+| unseen building family (10) | 0% valid | **20% valid** |
+| unseen buildings (10) | 0% valid | **30% valid** |
+| **all 40** | **0%** | **30%** (mean score of valid programs 96) |
+
+  Honest reading: fine-tuning teaches the format (0% -> 30% buildable), but valid programs often ignore the spec's
+  dimensions (mean footprint IoU 0.20; a "valid" Taj Mahal is a 95 m stick). Main failure: runaway repetition until
+  the token cap. Next: Qwen2.5-Coder-1.5B on a Vertex L4, ~3 epochs, repetition penalty.
+
+  ![real-run loss](training/real-run-v1/loss.png)
+
+  Samples (good / valid-but-unfaithful / bad): [training/real-run-v1/samples.md](training/real-run-v1/samples.md).
 - **Milestone run (configured, not run):** Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4
   (`src/model-training/vertex/README.md`).
 
