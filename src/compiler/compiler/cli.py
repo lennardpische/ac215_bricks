@@ -6,6 +6,7 @@
     compiler export   --buildings ...
     compiler pipeline --buildings ...          # compile + validate + export + metrics.csv
     compiler pipeline --engine studio --buildings memorial-hall   # engine 2: Brick Studio (studio/programs/<key>.js)
+    compiler pipeline --spec-input esb.json [--target 600] --run-id R   # BrickSpec v1 + real footprint (js/spec.js)
 
 Files land under $DATA_DIR/outputs/<run-id>/<building>/ (model.json, validation.json, <b>.ldr, <b>-parts.csv)
 and $DATA_DIR/outputs/<run-id>/metrics.csv.
@@ -39,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
         g.add_argument("--buildings", "--building", dest="buildings", default="all", help="comma-separated building keys, or 'all' (the 12 baseline buildings)")
         if allow_program:
             g.add_argument("--program", help="path to a massing program file (see js/ENCODING.md); registered under its file name")
+            g.add_argument("--spec-input", help="BrickSpec input JSON {name, height_m, footprint_m, spec} (docs/milestone3/structured/SPEC.md), "
+                                                "expanded by js/spec.js into a massing program; key = file name without .spec.json/.json")
         p.add_argument("--run-id", default=os.environ.get("RUN_ID", "latest"), help="subfolder of outputs/ (default: $RUN_ID or 'latest')")
         p.add_argument("--engine", choices=["massing", "studio"], default="massing",
                        help="massing (default; M1/M2 massing compiler) or studio (Brick Studio design language; --target/--version ignored)")
@@ -69,7 +72,12 @@ def main(argv=None) -> int:
         return 1
 
     cmd = [node, str(JS_ENTRY), args.command, "--run-id", args.run_id, "--data-dir", args.data_dir]
-    if getattr(args, "program", None):
+    if getattr(args, "spec_input", None):
+        if args.engine != "massing":
+            print("compiler: --spec-input builds a massing program; it cannot be combined with --engine studio", file=sys.stderr)
+            return 2
+        cmd += ["--spec-input", args.spec_input]
+    elif getattr(args, "program", None):
         cmd += ["--program", args.program]
     else:
         cmd += ["--buildings", args.buildings]

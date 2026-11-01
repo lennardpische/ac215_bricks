@@ -3,6 +3,7 @@
 //   node run.js <compile|validate|export|pipeline> --buildings all|a,b --target N --version 0 --run-id ID --data-dir DIR
 //   node run.js compile --program /data/programs/x.js ...
 //   node run.js pipeline --engine studio --buildings memorial-hall ...   (engine 2: Brick Studio, see run_studio.js)
+//   node run.js pipeline --spec-input /data/specs/esb.json ...           (BrickSpec v1 -> massing program, see spec.js)
 //
 // Files exchanged, under <data-dir>/outputs/<run-id>/<building>/:
 //   compile  -> model.json              (bricks + positions, from massing.js generateBuilding)
@@ -22,11 +23,12 @@ const M = require("./massing.js");
 const BASELINE = ["cctv", "citic", "willis", "esb", "burj", "petronas", "shanghai", "taipei", "washington", "giza", "arc", "patneff"];
 
 function parseArgs(argv) {
-  const a = { command: argv[0], buildings: null, program: null, target: 1500, version: "0", runId: "latest", dataDir: process.env.DATA_DIR || "./data", engine: "massing" };
+  const a = { command: argv[0], buildings: null, program: null, specInput: null, target: 1500, version: "0", runId: "latest", dataDir: process.env.DATA_DIR || "./data", engine: "massing" };
   for (let i = 1; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === "--buildings" || k === "--building") { a.buildings = v; i++; }
     else if (k === "--program") { a.program = v; i++; }
+    else if (k === "--spec-input") { a.specInput = v; i++; }
     else if (k === "--target") { a.target = +v; i++; }
     else if (k === "--version") { a.version = String(v); i++; }
     else if (k === "--run-id") { a.runId = v; i++; }
@@ -53,7 +55,27 @@ function loadProgram(file) {
   return key;
 }
 
+// A BrickSpec input file {name, city?, height_m, footprint_m, spec} (docs/milestone3/structured/SPEC.md) is
+// expanded by spec.js into a massing program entry and registered under its file name (".spec.json" / ".json"
+// stripped). Schema errors stop here with every problem listed, like a compile error. The expansion summary
+// (site, tiers, warnings) is written next to the outputs as brickspec.json.
+function loadSpecInput(a) {
+  const S = require("./spec.js");
+  const abs = path.resolve(a.specInput);
+  if (!fs.existsSync(abs)) fail(`spec input not found: ${abs}`);
+  let input;
+  try { input = JSON.parse(fs.readFileSync(abs, "utf8")); } catch (e) { fail(`spec input ${abs} is not valid JSON: ${e.message}`); }
+  const r = S.expand(input);
+  if (r.errors.length) fail(`BrickSpec errors in ${path.basename(abs)}:\n  ${r.errors.join("\n  ")}`);
+  const key = path.basename(abs).replace(/\.json$/i, "").replace(/\.spec$/i, "");
+  M.BUILDINGS[key] = r.entry;
+  for (const w of r.warnings) console.log(`  ${key}: warning: ${w}`);
+  write(path.join(outDir(a, key), "brickspec.json"), JSON.stringify({ input: { name: input.name, city: input.city, height_m: input.height_m, footprint_m: input.footprint_m }, warnings: r.warnings, ...r.info }, null, 2));
+  return key;
+}
+
 function resolveBuildings(a) {
+  if (a.specInput) return [loadSpecInput(a)];
   if (a.program) return [loadProgram(a.program)];
   if (!a.buildings || a.buildings === "all") return BASELINE;
   const keys = a.buildings.split(",").map(s => s.trim()).filter(Boolean);
