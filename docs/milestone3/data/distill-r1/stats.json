@@ -1,0 +1,91 @@
+{
+  "version": "distill-r1",
+  "teacher": "claude (agent)",
+  "compiler_target": 600,
+  "gate": {
+    "valid": true,
+    "min_score": 85,
+    "max_dropped_frac": 0.05,
+    "min_shape_iou": 0.6,
+    "max_abs_aspect_err_pct": 25
+  },
+  "buildings": {
+    "in_specs": 88,
+    "held_out_excluded": [
+      "brandenburg (= brandenburg-gate)",
+      "chrysler",
+      "flatiron",
+      "gherkin",
+      "hagia-sophia",
+      "pisa",
+      "taj-mahal",
+      "transamerica",
+      "washington",
+      "willis"
+    ],
+    "no_footprint_or_height": 8,
+    "eligible": 70,
+    "skipped_spec_error": 3,
+    "written": 67,
+    "kept": 67,
+    "first_try_pass": 62,
+    "attempts_total": 76
+  },
+  "examples": {
+    "total": 201,
+    "teacher": 201,
+    "correction": 0
+  },
+  "kept_metrics": {
+    "score": {
+      "mean": 92.209,
+      "median": 92,
+      "min": 88,
+      "max": 96
+    },
+    "pieces": {
+      "mean": 600.746,
+      "median": 600,
+      "min": 551,
+      "max": 641
+    },
+    "shape_iou": {
+      "mean": 0.888,
+      "median": 0.899,
+      "min": 0.722,
+      "max": 1.0
+    },
+    "abs_aspect_err_pct": {
+      "mean": 4.513,
+      "median": 3.8,
+      "min": 0.0,
+      "max": 18.7
+    },
+    "dropped_frac": {
+      "mean": 0.003,
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.045
+    }
+  },
+  "approx_tokens": {
+    "prompt": {
+      "mean": 79.985,
+      "median": 80.5,
+      "min": 41.0,
+      "max": 125.0
+    },
+    "completion": {
+      "mean": 386.336,
+      "median": 368.5,
+      "min": 235.5,
+      "max": 615.25
+    },
+    "total": {
+      "mean": 466.321,
+      "median": 457.5,
+      "min": 293.0,
+      "max": 706.75
+    }
+  }
+}
