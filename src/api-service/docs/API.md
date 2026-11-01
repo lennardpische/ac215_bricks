@@ -30,7 +30,7 @@ In the examples, `B=http://localhost:8000` (or the Cloud Run URL). If the servic
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `engine` | `"massing"` or `"studio"` | `massing` | Model 0 (massing solids voxelised and tiled) or the Brick Studio design language (facades, roofs, setting) |
+| `engine` | `"massing"`, `"studio"` or `"brickspec"` | `massing` | Model 0 (massing solids voxelised and tiled), the Brick Studio design language (facades, roofs, setting), or (mode=generate only) the **student agent**: the fine-tuned small model writes BrickSpec JSON for the real footprint, see below |
 | `mode` | `"catalogue"`, `"program"`, `"generate"` | inferred | `catalogue` if `building` is given, `program` if `program` is given, `generate` if only `name` is given |
 | `building` | string | | mode=catalogue: a key from `GET /api/v1/models` for that engine |
 | `program` | string | | mode=program: program source text, at most 200 KB (`PROGRAM_MAX_BYTES`) |
@@ -39,8 +39,10 @@ In the examples, `B=http://localhost:8000` (or the Cloud Run URL). If the servic
 | `target` | int, 60..20000 | 1500 | Piece budget (1500 is the benchmark budget) |
 | `version` | string of digits | `"0"` | Compiler version flag |
 | `force` | bool | false | Recompile even when this exact input is already on disk |
+| `agent` | object | | engine=brickspec only: `{n: 1..16 = 4, repair_rounds: 0..5 = 2, fallback: "none" \| "teacher" = "none"}` |
 
-Unknown fields, two inputs at once, or a mode without its input are rejected with 422.
+Unknown fields, two inputs at once, or a mode without its input are rejected with 422; so are `engine=brickspec`
+outside mode=generate, `agent` without `engine=brickspec`, and `agent` values out of range.
 
 Program formats: a **massing** program is a CommonJS module exporting one building entry, or `(api) => entry`
 (`src/compiler/js/ENCODING.md`, example `src/compiler/js/examples/stepped-tower.js`). A **studio** program is a
@@ -85,6 +87,33 @@ studio engine, `lively` carries the liveliness metrics from `validation.json` an
 validator. For mode=generate, `generator` is the generator's `summary.json` and `program_source` the program it
 wrote. `log` is the compiler output with server paths replaced by `$DATA_DIR` and `<compiler>`.
 
+### engine=brickspec: the student agent
+
+`{"mode": "generate", "engine": "brickspec", "name": ..., "spec": {...}, "agent": {...}}` runs
+`generator generate --engine brickspec --client student --n N --repair-rounds R --fallback F --target T --data-dir $DATA_DIR`
+(src/generator, "Student agent"): N BrickSpec samples from the fine-tuned student, each expanded + compiled and
+scored shape-first; repair rounds that show the student its best attempt and the concrete defects; with
+`fallback: "teacher"`, an escalation to the LLM teacher when the student stays below the bar (accepted teacher
+specs are appended to `$DATA_DIR/distill/escalations.jsonl` as training rows). The winner (`<key>.spec.json`) is
+then compiled here with `compiler pipeline --spec-input`, through the same untrusted-run limits as a program.
+`spec` must carry (or the buildings dataset must have) `height_m` and `footprint_m`; optional `reference_spec` (a gold
+BrickSpec) or `reference_profile` (10 silhouette bands) turns on the silhouette check. The response adds:
+
+```json
+"brickspec": {"tiers": [{"top_m": 25, "inset_m": 0}, {"top_m": 90, "inset_m": 8}, {"top_m": 320, "scale": 0.45}, {"top_m": 381, "scale": 0.25}],
+              "roof": {"type": "spire", "height_m": 62, "scale": 0.08}},
+"agent": {"candidates_tried": 4, "rounds": 2, "student_samples": 4, "best_score": 0.960, "shape_iou": 0.966,
+          "silhouette_error": 0.007, "winner": "teacher", "escalated": true, "escalation_accepted": true,
+          "stop_reason": "escalated_accepted", "defects": []}
+```
+
+(A real run through this API with the real generator CLI, a scripted FakeStudent (`STUDENT_FAKE`) whose squat and
+slab specs stay below the bar, and a scripted teacher (`TEACHER_FAKE`): 632 pieces, valid, 94/100.) `generator`
+still carries the full summary (every round's history, the student's best, the bar). The server needs the student
+weights (`STUDENT_ADAPTER`, optionally `STUDENT_BASE`; torch in the generator's environment), and
+`ANTHROPIC_API_KEY` for `fallback: "teacher"`. `STUDENT_FAKE` / `TEACHER_FAKE` (paths to scripts) make the
+generator run without weights or keys, for tests and demos.
+
 ### Errors
 
 | Status | When | Body |
@@ -93,8 +122,8 @@ wrote. `log` is the compiler output with server paths replaced by `$DATA_DIR` an
 | 413 | program over `PROGRAM_MAX_BYTES`, or request body over `MAX_BODY_BYTES` | `{"detail": "program is 250005 bytes; the limit is 200000 (PROGRAM_MAX_BYTES)"}` |
 | 422 | request fails validation, or the submitted program does not compile | pydantic's error list, or `{"detail": {"error": "compiler exited with 1", "log": "..."}}` |
 | 500 | a catalogue key failed to compile (a bug on our side) | `{"detail": {"error", "log"}}` |
-| 501 | `engine=studio` on a build without the studio engine; `mode=generate` when it is off or not installed | `{"detail": "mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)"}` |
-| 502 | the generator failed or wrote a program that does not compile | `{"detail": {"error", "log"}}` |
+| 501 | `engine=studio` on a build without the studio engine (`brickspec` without `--spec-input`); `mode=generate` when it is off or not installed | `{"detail": "mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)"}` |
+| 502 | the generator failed, wrote no program / `<key>.spec.json`, or wrote one that does not compile | `{"detail": {"error", "log"}}` |
 | 504 | the compiler (`PROGRAM_TIMEOUT` for programs, `COMPILER_TIMEOUT` for keys) or the generator timed out | `{"detail": {"error": "compiler timed out after 60 s", "log": ""}}` |
 
 Every response carries an `X-Request-ID` header (yours, if you sent one); the same id is in every log line.
@@ -131,6 +160,12 @@ curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' -d @/tmp/r
 # 4. the LLM generator (needs ENABLE_GENERATE=1, the generator CLI and ANTHROPIC_API_KEY on the server)
 curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' \
   -d '{"mode": "generate", "engine": "studio", "name": "Lowell House", "spec": {"city": "Cambridge", "height_m": 45}}'
+
+# 5. the student agent (ENABLE_GENERATE=1, STUDENT_ADAPTER on the server; fallback teacher also needs ANTHROPIC_API_KEY)
+curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' \
+  -d '{"engine": "brickspec", "name": "Empire State Building", "target": 600,
+       "spec": {"city": "New York", "height_m": 443, "footprint_m": [[0,0],[129,0],[129,57],[0,57]]},
+       "agent": {"n": 8, "repair_rounds": 2, "fallback": "teacher"}}'
 
 # download the files a prediction lists
 curl -s -O $B/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr
@@ -213,5 +248,7 @@ the dashboard and alert policies: `src/deployment/monitoring/README.md`.
 | `ENABLE_GENERATE` | off | `1` turns on mode=generate |
 | `GENERATOR_CMD` / `GENERATOR_MODEL` / `GENERATOR_TIMEOUT` | `generator` / unset / `900` | The generator CLI, its `--model`, its timeout |
 | `ANTHROPIC_API_KEY` | unset | Read by the generator only; on Cloud Run it comes from Secret Manager |
+| `STUDENT_ADAPTER` / `STUDENT_BASE` / `STUDENT_DEVICE` | unset / run card / `auto` | engine=brickspec: the student's LoRA adapter dir, base model id, torch device (read by the generator) |
+| `STUDENT_FAKE` / `TEACHER_FAKE` | unset | engine=brickspec: scripted FakeStudent rounds / FakeClient teacher script instead of the real models (tests, demos) |
 | `LOG_FORMAT` / `LOG_LEVEL` | `json` / `INFO` | `text` for reading logs on a laptop |
 | `GOOGLE_CLOUD_PROJECT` | unset | Writes trace ids as `projects/<p>/traces/<id>` so Logs Explorer groups a request's lines |

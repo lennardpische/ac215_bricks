@@ -82,7 +82,7 @@ def health_detail() -> dict:
     version = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=10).stdout.strip() if node else None
     gen_ok, gen_reason = predict_mod.generator_status()
     return {"status": "ok" if node else "degraded", "node": version, "data_dir": str(settings.data_dir()),
-            "engines": {e: runner.supports_engine(e) for e in ("massing", "studio")}, "generate": gen_ok, "generate_reason": gen_reason,
+            "engines": {e: runner.supports_engine(e) for e in ("massing", "studio", "brickspec")}, "generate": gen_ok, "generate_reason": gen_reason,
             "revision": os.environ.get("K_REVISION"), "service": os.environ.get("K_SERVICE")}
 
 
@@ -107,6 +107,10 @@ PREDICT_EXAMPLES = {
                                                                   "program": STEPPED_TOWER, "target": 600}},
     "generate": {"summary": "LLM generator (needs ENABLE_GENERATE=1)", "value": {"mode": "generate", "engine": "studio", "name": "Lowell House",
                                                                                  "spec": {"city": "Cambridge", "height_m": 45}}},
+    "brickspec": {"summary": "Student agent: BrickSpec best-of-N + repair (+ teacher) (needs ENABLE_GENERATE=1)",
+                  "value": {"mode": "generate", "engine": "brickspec", "name": "Empire State Building", "target": 600,
+                            "spec": {"city": "New York", "height_m": 443, "footprint_m": [[0, 0], [129, 0], [129, 57], [0, 57]]},
+                            "agent": {"n": 8, "repair_rounds": 2, "fallback": "none"}}},
 }
 
 

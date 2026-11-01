@@ -106,6 +106,21 @@ def test_schema_error_feedback_reaches_the_student(tmp_path):
     assert "schema error: not valid JSON" in st2.prompts[1] and s2["valid"]
 
 
+JS_PROGRAM = """module.exports = (api) => {
+  const { prism, rect } = api.primitives;
+  return { name: "ESB", site: { width: 130, depth: 58, height: 443 }, scheme: { wall: 71 },
+           facade() { return 71; }, build() { return prism({ footprint: rect(0, 0, 129, 57), y0: 0, height: 443 }); } };
+};"""
+
+
+@needs_node
+def test_a_js_program_is_not_accepted_as_brickspec(tmp_path):
+    """A JS-trained adapter writes massing programs; best_of_n would compile them with --program. Here: schema error."""
+    s, st = run(tmp_path, [[JS_PROGRAM], [GOOD]], n=1)
+    assert "the reply is a JavaScript massing program, not BrickSpec" in st.prompts[1]
+    assert s["history"][0]["usable"] == 0 and s["best"]["round"] == "r1" and s["valid"]
+
+
 @needs_node
 def test_no_escalation_above_the_bar(tmp_path):
     teacher = FakeClient([{"program": json.dumps(GOOD)}], model="fake-teacher")

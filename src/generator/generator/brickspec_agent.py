@@ -176,6 +176,9 @@ def defects_for(cand: dict, model: dict | None, geo: dict, ref_profile: list[flo
     """Concrete, actionable defects of one candidate, in the order the student should fix them."""
     bon, _ = import_trainer()
     out: list[str] = []
+    if not cand["compiled"] and is_program(cand.get("completion") or ""):
+        return ["schema error: the reply is a JavaScript massing program, not BrickSpec; reply with one BrickSpec JSON "
+                'object only ({"tiers": [...], "roof": {...}, ...}), no module.exports']
     if not cand["compiled"]:
         body = bon.extract_brickspec(cand.get("completion") or "")
         try:
@@ -225,6 +228,17 @@ def defects_for(cand: dict, model: dict | None, geo: dict, ref_profile: list[flo
     return out
 
 
+def is_program(text: str) -> bool:
+    """A JS massing program instead of BrickSpec (what a JS-trained adapter writes). trainer.best_of_n would compile it
+    with --program; here it is a schema error, because the engine's output must be BrickSpec."""
+    bon, _ = import_trainer()
+    return "module.exports" in text or bon.completion_kind(text) != "brickspec"
+
+
+NOT_BRICKSPEC = {"kind": "program", "compiled": False, "valid": False, "pieces": 0, "score": 0, "model": None,
+                 "errors": ["not BrickSpec: the reply is a JavaScript program"]}
+
+
 def below_bar(c: dict | None, cfg: Config) -> bool:
     if c is None or c.get("score") is None or c["score"] == NEG_INF:
         return True
@@ -243,7 +257,7 @@ def evaluate(texts: list[str], geo: dict, key: str, tag: str, source: str, workd
     models: dict[str, dict] = {}
 
     def compile_fn(text, row, k, wd, target=600, compiler_dir=None):
-        r = bon.compile_candidate(text, row, k, wd, target=target, compiler_dir=compiler_dir)
+        r = dict(NOT_BRICKSPEC) if is_program(text) else bon.compile_candidate(text, row, k, wd, target=target, compiler_dir=compiler_dir)
         models[k] = r
         return r
 
