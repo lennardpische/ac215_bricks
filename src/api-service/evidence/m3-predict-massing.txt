@@ -1,0 +1,18 @@
+$ curl -s -i -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -H 'X-Request-ID: evidence-washington-1' -d '{"building": "washington", "engine": "massing", "target": 1500}'
+HTTP/1.1 200 OK
+date: Sun, 01 Nov 2026 16:41:26 GMT
+server: uvicorn
+content-length: 1630
+content-type: application/json
+x-request-id: evidence-washington-1
+
+{"run_id":"v1-massing-washington-t1500-v0","key":"washington","name":"Washington Monument 1:144","engine":"massing","mode":"catalogue","cached":false,"pieces":1455,"score":95.0,"valid":true,"scale":"1:144","colours":2,"dropped_cells":0,"target":1500,"lively":null,"validation":{"valid":true,"score":95.0,"collisions":0,"floating":0,"disconnected":0,"weak":0,"errors":[],"warnings":["All elevated parts meet the minimum support threshold."]},"files":{"model":"/api/outputs/v1-massing-washington-t1500-v0/washington/model.json","validation":"/api/outputs/v1-massing-washington-t1500-v0/washington/validation.json","ldr":"/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr","parts":"/api/outputs/v1-massing-washington-t1500-v0/washington/washington-parts.csv"},"compile_seconds":3.685,"request_id":"evidence-washington-1","generator":null,"program_source":null,"log":"$ compiler --data-dir $DATA_DIR pipeline --buildings washington --target 1500 --version 0 --run-id v1-massing-washington-t1500-v0\npipeline: 1 building(s), target 1500 pieces, version 0, run v1-massing-washington-t1500-v0, data dir $DATA_DIR\nwrote $DATA_DIR/outputs/v1-massing-washington-t1500-v0/washington/model.json\n  washington: Washington Monument 1:144, scale 1:144, 1455 pieces\nwrote $DATA_DIR/outputs/v1-massing-washington-t1500-v0/washington/validation.json\n  washington: score 95/100, valid\nwrote $DATA_DIR/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr\nwrote $DATA_DIR/outputs/v1-massing-washington-t1500-v0/washington/washington-parts.csv\nwrote $DATA_DIR/outputs/v1-massing-washington-t1500-v0/metrics.csv\n"}
+
+$ curl -s -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"building": "washington", "engine": "massing", "target": 1500}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k: d[k] for k in ("run_id","cached","pieces","score","valid","compile_seconds")})'
+{'run_id': 'v1-massing-washington-t1500-v0', 'cached': True, 'pieces': 1455, 'score': 95.0, 'valid': True, 'compile_seconds': 0.0}
+
+
+$ curl -s -o /dev/null -w 'HTTP %{http_code} %{size_download} bytes\n' localhost:8810/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr
+HTTP 200 67117 bytes
+
+

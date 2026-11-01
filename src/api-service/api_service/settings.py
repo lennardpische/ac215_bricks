@@ -1,7 +1,21 @@
-"""Configuration, all from environment variables (compose loads .env; nothing here is secret).
+"""Configuration, all from environment variables (compose loads .env; Cloud Run sets them with --set-env-vars).
 
-DATA_DIR         root of the shared data folder: /data in the container, ./data on a laptop
-COMPILER_TIMEOUT seconds one `compiler pipeline` run may take before it is killed (default 120)
+DATA_DIR            root of the shared data folder: /data in the container, ./data on a laptop
+LOCK_DIR            where the per-run lock files go (default $DATA_DIR/outputs/.locks). Set it to local disk
+                    (e.g. /tmp/brickedup-locks) when DATA_DIR is a gcsfuse / Cloud Storage volume: flock does not work there
+PORT                port uvicorn listens on (Cloud Run sets it; default 8000, which compose maps)
+COMPILER_TIMEOUT    seconds one `compiler pipeline` run may take before it is killed (default 120)
+PROGRAM_TIMEOUT     seconds for a run of user-submitted program source (default 60; it is untrusted code)
+PROGRAM_MAX_BYTES   largest program source /api/v1/predict accepts, in bytes (default 200000 = 200 KB)
+MAX_BODY_BYTES      largest request body any route accepts (default 1000000); bigger gives 413
+NODE_MAX_OLD_SPACE  MB of V8 heap the compiler's Node may use on untrusted programs (default 512)
+ENABLE_GENERATE     "1"/"true" turns on mode=generate (the LLM generator; costs money). Default off -> 501
+GENERATOR_CMD       the generator command (default `generator`, workstream D's CLI)
+GENERATOR_MODEL     passed as --model when set
+GENERATOR_TIMEOUT   seconds one generator run may take (default 900)
+LOG_FORMAT          json (default; Cloud Logging structured logs) or text (for reading on a laptop)
+LOG_LEVEL           INFO (default), DEBUG, WARNING, ...
+GOOGLE_CLOUD_PROJECT  when set, trace ids are written in Cloud Logging's projects/<p>/traces/<id> form
 """
 
 import os
@@ -16,5 +30,57 @@ def outputs_dir() -> Path:
     return data_dir() / "outputs"
 
 
+def lock_dir() -> Path:
+    return Path(os.environ["LOCK_DIR"]) if os.environ.get("LOCK_DIR") else outputs_dir() / ".locks"
+
+
+def port() -> int:
+    return int(os.environ.get("PORT", "8000"))
+
+
 def compiler_timeout() -> float:
     return float(os.environ.get("COMPILER_TIMEOUT", "120"))
+
+
+def program_timeout() -> float:
+    return float(os.environ.get("PROGRAM_TIMEOUT", "60"))
+
+
+def program_max_bytes() -> int:
+    return int(os.environ.get("PROGRAM_MAX_BYTES", "200000"))
+
+
+def max_body_bytes() -> int:
+    return int(os.environ.get("MAX_BODY_BYTES", "1000000"))
+
+
+def node_max_old_space() -> int:
+    return int(os.environ.get("NODE_MAX_OLD_SPACE", "512"))
+
+
+def generate_enabled() -> bool:
+    return os.environ.get("ENABLE_GENERATE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def generator_cmd() -> str:
+    return os.environ.get("GENERATOR_CMD", "generator")
+
+
+def generator_model() -> str | None:
+    return os.environ.get("GENERATOR_MODEL") or None
+
+
+def generator_timeout() -> float:
+    return float(os.environ.get("GENERATOR_TIMEOUT", "900"))
+
+
+def log_format() -> str:
+    return os.environ.get("LOG_FORMAT", "json").lower()
+
+
+def log_level() -> str:
+    return os.environ.get("LOG_LEVEL", "INFO").upper()
+
+
+def gcp_project() -> str | None:
+    return os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCP_PROJECT_ID") or None

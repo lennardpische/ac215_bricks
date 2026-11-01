@@ -1,0 +1,21 @@
+# Cloud Run simulation: the image built for linux/amd64, run as Cloud Run would (PORT=8080, no /data mount)
+$ docker build --platform linux/amd64 --build-context compiler=src/compiler -t brickedup-api-m3:local src/api-service   (exit 0)
+$ docker run -d --platform linux/amd64 -e PORT=8080 -e LOCK_DIR=/tmp/brickedup-locks -p 8811:8080 brickedup-api-m3:local
+
+$ docker exec ... id
+uid=10001(app) gid=999(app) groups=999(app)
+
+$ curl -s localhost:8811/health
+{"status":"ok"}
+
+$ curl -s -X POST localhost:8811/api/v1/predict -d '{"building": "giza", "target": 300}' (summary)
+{'run_id': 'v1-massing-giza-t300-v0', 'pieces': 308, 'score': 95.0, 'valid': True, 'compile_seconds': 3.3}
+
+$ docker logs (container stdout, JSON lines; the healthcheck's own /health requests are not logged)
+{"severity": "INFO", "message": "Application startup complete.", "time": "2026-11-01T16:40:53.279591Z", "logger": "uvicorn.error", "logging.googleapis.com/sourceLocation": {"file": "/app/.venv/lib/python3.12/site-packages/uvicorn/lifespan/on.py", "line": "62", "function": "startup"}}
+{"severity": "INFO", "message": "Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)", "time": "2026-11-01T16:40:53.280559Z", "logger": "uvicorn.error", "logging.googleapis.com/sourceLocation": {"file": "/app/.venv/lib/python3.12/site-packages/uvicorn/server.py", "line": "234", "function": "_log_started_message"}}
+{"severity": "INFO", "message": "prediction", "time": "2026-11-01T16:40:57.401735Z", "logger": "brickedup.predict", "logging.googleapis.com/sourceLocation": {"file": "/app/api_service/predict.py", "line": "161", "function": "predict"}, "request_id": "7b29eaed025249888bd4fc3e1be5ad9e", "event": "prediction", "engine": "massing", "mode": "catalogue", "run_id": "v1-massing-giza-t300-v0", "key": "giza", "cached": false, "pieces": 308, "score": 95, "valid": true, "target": 300, "compile_seconds": 3.3}
+{"severity": "INFO", "message": "POST /api/v1/predict 200 3898ms", "time": "2026-11-01T16:40:57.412125Z", "logger": "brickedup.api", "logging.googleapis.com/sourceLocation": {"file": "/app/api_service/observability.py", "line": "203", "function": "__call__"}, "request_id": "7b29eaed025249888bd4fc3e1be5ad9e", "httpRequest": {"requestMethod": "POST", "requestUrl": "/api/v1/predict", "status": 200, "latency": "3.897526s", "userAgent": "curl/8.7.1", "remoteIp": "192.168.65.1", "protocol": "HTTP/1.1"}, "route": "/api/v1/predict", "latency_ms": 3897.53, "event": "request"}
+
+$ docker inspect --format '{{.State.Health.Status}}'
+healthy

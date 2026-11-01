@@ -1,0 +1,217 @@
+# BrickedUp API (v1)
+
+The api-service turns a building into a buildable brick model and returns the model's numbers and files. It is
+one FastAPI app; the compiler (Node + `src/compiler`) runs inside the same container as a subprocess.
+
+- Local: `cd src/api-service && DATA_DIR=../../data uv run api-service` serves http://localhost:8000
+  (`PORT=8810` to change it). Docker: `make app`.
+- Cloud Run: the URL printed by `src/deployment/cloudrun/deploy.sh url` (deployment: `src/deployment/cloudrun/README.md`).
+- Interactive docs: `/docs` (Swagger UI) and `/openapi.json`. Every v1 request and response model there has examples.
+
+In the examples, `B=http://localhost:8000` (or the Cloud Run URL). If the service is IAM-only (not public), add
+`-H "Authorization: Bearer $(gcloud auth print-identity-token)"` to each `curl`.
+
+## Endpoints
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/v1/predict` | Build one model from a catalogue key, from program source, or with the LLM generator. Returns pieces, score, validity, studio's liveliness metrics and file URLs |
+| `GET /api/v1/models` | The programs each engine can build by key, which modes this deployment serves, and the limits |
+| `GET /api/v1/health` | Readiness detail: Node version, engines and modes available, Cloud Run revision |
+| `GET /health` | Liveness: `{"status": "ok"}`. Used by the compose healthcheck and the Cloud Run probes |
+| `GET /metrics` | Prometheus metrics (see "Monitoring" below) |
+| `GET /api/outputs/{run_id}/{key}` | Summary of a compiled model |
+| `GET /api/outputs/{run_id}/{key}/{file}` | `model.json`, `validation.json`, `<key>.ldr` or `<key>-parts.csv`. Any other name is 400 |
+| `GET /api/buildings`, `POST /api/generate`, `GET /api/runs` | The Milestone 2 routes, unchanged; the web page at `/` uses them |
+
+## POST /api/v1/predict
+
+### Request
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `engine` | `"massing"` or `"studio"` | `massing` | Model 0 (massing solids voxelised and tiled) or the Brick Studio design language (facades, roofs, setting) |
+| `mode` | `"catalogue"`, `"program"`, `"generate"` | inferred | `catalogue` if `building` is given, `program` if `program` is given, `generate` if only `name` is given |
+| `building` | string | | mode=catalogue: a key from `GET /api/v1/models` for that engine |
+| `program` | string | | mode=program: program source text, at most 200 KB (`PROGRAM_MAX_BYTES`) |
+| `name` | string | | mode=generate: the building to design; mode=program: the key the program is saved under (slugged) |
+| `spec` | object | | mode=generate: optional building spec (the buildings-dataset record: `height_m`, `footprint_m`, ...) |
+| `target` | int, 60..20000 | 1500 | Piece budget (1500 is the benchmark budget) |
+| `version` | string of digits | `"0"` | Compiler version flag |
+| `force` | bool | false | Recompile even when this exact input is already on disk |
+
+Unknown fields, two inputs at once, or a mode without its input are rejected with 422.
+
+Program formats: a **massing** program is a CommonJS module exporting one building entry, or `(api) => entry`
+(`src/compiler/js/ENCODING.md`, example `src/compiler/js/examples/stepped-tower.js`). A **studio** program is a
+CommonJS module exporting `{ key, title, design(B, Math) { ... } }` (`src/compiler/studio/LANGUAGE.md`).
+
+### Response (200)
+
+```json
+{
+  "run_id": "v1-massing-washington-t1500-v0",
+  "key": "washington",
+  "name": "Washington Monument 1:144",
+  "engine": "massing",
+  "mode": "catalogue",
+  "cached": false,
+  "pieces": 1455,
+  "score": 95.0,
+  "valid": true,
+  "scale": "1:144",
+  "colours": 2,
+  "dropped_cells": 0,
+  "target": 1500,
+  "lively": null,
+  "validation": {"valid": true, "score": 95.0, "collisions": 0, "floating": 0, "disconnected": 0, "weak": 0, "errors": [],
+                 "warnings": ["All elevated parts meet the minimum support threshold."]},
+  "files": {
+    "model": "/api/outputs/v1-massing-washington-t1500-v0/washington/model.json",
+    "validation": "/api/outputs/v1-massing-washington-t1500-v0/washington/validation.json",
+    "ldr": "/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr",
+    "parts": "/api/outputs/v1-massing-washington-t1500-v0/washington/washington-parts.csv"
+  },
+  "compile_seconds": 3.302,
+  "request_id": "evidence-washington-1",
+  "generator": null,
+  "program_source": null,
+  "log": "$ compiler --data-dir $DATA_DIR pipeline --buildings washington ..."
+}
+```
+
+(Real output from `evidence/m3-predict-massing.txt`, with the log shortened. It matches the Milestone 1 baseline row: 1455 pieces, 95/100.) For the
+studio engine, `lively` carries the liveliness metrics from `validation.json` and `pieces` comes from the
+validator. For mode=generate, `generator` is the generator's `summary.json` and `program_source` the program it
+wrote. `log` is the compiler output with server paths replaced by `$DATA_DIR` and `<compiler>`.
+
+### Errors
+
+| Status | When | Body |
+|---|---|---|
+| 404 | `building` is not a key of that engine | `{"detail": "unknown massing building 'atlantis'; see GET /api/v1/models"}` |
+| 413 | program over `PROGRAM_MAX_BYTES`, or request body over `MAX_BODY_BYTES` | `{"detail": "program is 250005 bytes; the limit is 200000 (PROGRAM_MAX_BYTES)"}` |
+| 422 | request fails validation, or the submitted program does not compile | pydantic's error list, or `{"detail": {"error": "compiler exited with 1", "log": "..."}}` |
+| 500 | a catalogue key failed to compile (a bug on our side) | `{"detail": {"error", "log"}}` |
+| 501 | `engine=studio` on a build without the studio engine; `mode=generate` when it is off or not installed | `{"detail": "mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)"}` |
+| 502 | the generator failed or wrote a program that does not compile | `{"detail": {"error", "log"}}` |
+| 504 | the compiler (`PROGRAM_TIMEOUT` for programs, `COMPILER_TIMEOUT` for keys) or the generator timed out | `{"detail": {"error": "compiler timed out after 60 s", "log": ""}}` |
+
+Every response carries an `X-Request-ID` header (yours, if you sent one); the same id is in every log line.
+
+### Caching
+
+The compiler is deterministic, so the run id is the cache key: `v1-<engine>-<key>-t<target>-v<version>` for a
+catalogue key, `v1-<engine>-p<sha256[:12]>-t<target>-v<version>` for program source (the hash covers the source
+and its key). A repeat returns `cached: true` in milliseconds. Generate runs are never cached
+(`v1-<engine>-g-<slug>-<random>`), since the LLM is not deterministic.
+
+## curl examples
+
+```bash
+B=http://localhost:8000
+
+# health, the catalogue, what this deployment serves
+curl -s $B/health
+curl -s $B/api/v1/models | python3 -m json.tool
+
+# 1. a catalogue building, massing engine (model 0)
+curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' \
+  -d '{"building": "washington", "engine": "massing", "target": 1500}'
+
+# 2. the same with the studio engine (needs workstream A's compiler; 501 before it is merged)
+curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' \
+  -d '{"building": "lowell", "engine": "studio", "target": 3000}'
+
+# 3. your own program: JSON-encode the file into the request body
+python3 -c 'import json,sys; print(json.dumps({"mode": "program", "engine": "massing", "name": "stepped-tower",
+  "target": 600, "program": open(sys.argv[1]).read()}))' src/compiler/js/examples/stepped-tower.js > /tmp/req.json
+curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' -d @/tmp/req.json
+
+# 4. the LLM generator (needs ENABLE_GENERATE=1, the generator CLI and ANTHROPIC_API_KEY on the server)
+curl -s -X POST $B/api/v1/predict -H 'Content-Type: application/json' \
+  -d '{"mode": "generate", "engine": "studio", "name": "Lowell House", "spec": {"city": "Cambridge", "height_m": 45}}'
+
+# download the files a prediction lists
+curl -s -O $B/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr
+curl -s -O $B/api/outputs/v1-massing-washington-t1500-v0/washington/washington-parts.csv
+
+# metrics
+curl -s $B/metrics | grep ^brickedup_
+```
+
+Recorded runs of each of these (and the error paths) are in `src/api-service/evidence/m3-*.txt`.
+
+## Security of submitted programs
+
+A program is JavaScript, and the compiler runs it by `require()`-ing it in Node. **Anyone who can call
+`/api/v1/predict` with `mode=program` can run code in the container.** What the API does about it:
+
+| Control | Where | Effect |
+|---|---|---|
+| Size limit 200 KB (`PROGRAM_MAX_BYTES`), body limit 1 MB (`MAX_BODY_BYTES`), no NUL bytes | `predict.check_program`, middleware | 413 / 422 before anything runs |
+| Only through the compiler subprocess, never `eval` in the API process | `runner.pipeline` | a crash or hang cannot take down the server |
+| Wall-clock timeout 60 s (`PROGRAM_TIMEOUT`), then the whole process group is killed | `runner.run_command` | `while(true){}` gives 504 (tested) |
+| `RLIMIT_CPU` and `RLIMIT_FSIZE` (200 MB per file), V8 heap cap 512 MB (`NODE_MAX_OLD_SPACE`) | `runner._LIMITER`, `NODE_OPTIONS` | bounded CPU, disk and memory per run |
+| Scrubbed environment: only `PATH`, `HOME`, `LANG`, `DATA_DIR`, `NODE_OPTIONS` | `runner._sandbox_env` | the program cannot read `ANTHROPIC_API_KEY` or `GOOGLE_*` from `process.env` (tested) |
+| Non-root user (uid 10001) in the image | `Dockerfile` | no root inside the container |
+| Cloud Run: gVisor sandbox, its own service account with only log/metric/trace writer roles, `--max-instances 3` | `deploy.sh` | the blast radius is one disposable instance with no data access and a spend cap |
+| Server paths redacted from returned logs | `runner.redact` | |
+
+**What is not prevented (be honest about it):** the Node process is sandboxed only by the container. A program
+can still read any file the container user can read (the app code, other users' outputs and programs under
+`DATA_DIR`), open outbound network connections, spawn child processes (`require('child_process')`), and use its
+full CPU/time budget. On Cloud Run the metadata server is reachable, so a program could obtain a token for the
+runtime service account; that account is deliberately given no data roles, but it can still write logs and
+metrics. With `mode=generate` enabled, `ANTHROPIC_API_KEY` is in the server's environment (not the program's),
+and a program could in principle read it from `/proc/<parent pid>/environ` because it runs as the same user.
+**Keep `ENABLE_GENERATE` off on a public URL**, or make the service IAM-only when it is on.
+
+Plan for Milestone 4:
+1. Run user programs in a real JS sandbox: [`isolated-vm`](https://github.com/laverdet/isolated-vm) (a separate
+   V8 isolate with no `require`, `process` or I/O, and hard memory/time limits) inside the compiler, with the
+   design-language API passed in explicitly; or Node's permission model (`node --permission`, no fs-write,
+   child-process or worker access) as a cheaper first step.
+2. Move program compiles to a separate Cloud Run **job** (or a second service) with no service-account roles, no
+   secrets and egress blocked (`--vpc-egress all-traffic` to a VPC without NAT), so even an escape reaches nothing.
+3. A different OS user for the compile than for the API process, so `/proc/<pid>/environ` of the server is unreadable.
+4. Per-IP rate limiting (Cloud Armor in front of a load balancer, or an API gateway with keys).
+
+## Monitoring
+
+Logs are JSON lines on stdout in Cloud Logging's structured format (`severity`, `message`, `httpRequest`,
+`logging.googleapis.com/trace`, `request_id`, plus `event`, `route`, `latency_ms`, and for predictions `engine`,
+`mode`, `pieces`, `score`, `valid`, `cached`). `/metrics` exposes:
+
+| Metric | Type | Labels |
+|---|---|---|
+| `brickedup_http_requests_total` | counter | method, route, status |
+| `brickedup_http_request_duration_seconds` | histogram | method, route |
+| `brickedup_http_errors_total` | counter | route, kind (`server_error`, `exception`, `client_error`, `not_implemented`) |
+| `brickedup_requests_in_progress` | gauge | |
+| `brickedup_predictions_total` | counter | engine, mode, outcome (`ok`, `cached`, `invalid`, `error`, `rejected`, `unavailable`) |
+| `brickedup_prediction_score` | histogram | engine |
+| `brickedup_prediction_pieces` | histogram | engine |
+| `brickedup_compile_duration_seconds` | histogram | engine, mode |
+| `brickedup_program_rejected_total` | counter | reason (`too_large`, `not_text`) |
+
+`route` is the route template, so label cardinality stays bounded. Cloud Logging queries, log-based metrics,
+the dashboard and alert policies: `src/deployment/monitoring/README.md`.
+
+## Configuration
+
+| Variable | Default | Used for |
+|---|---|---|
+| `DATA_DIR` | `/data` in the image, `./data` otherwise | Root of the shared data folder (outputs, programs, generated) |
+| `PORT` | `8000` (Cloud Run sets `8080`) | Listen port |
+| `LOCK_DIR` | `$DATA_DIR/outputs/.locks` | Lock files; set to local disk when `DATA_DIR` is a GCS FUSE volume |
+| `COMPILER_TIMEOUT` | `120` | Seconds for a catalogue compile |
+| `PROGRAM_TIMEOUT` | `60` | Seconds for an untrusted program compile |
+| `PROGRAM_MAX_BYTES` | `200000` | Largest program source |
+| `MAX_BODY_BYTES` | `1000000` | Largest request body |
+| `NODE_MAX_OLD_SPACE` | `512` | V8 heap cap (MB) for program compiles |
+| `ENABLE_GENERATE` | off | `1` turns on mode=generate |
+| `GENERATOR_CMD` / `GENERATOR_MODEL` / `GENERATOR_TIMEOUT` | `generator` / unset / `900` | The generator CLI, its `--model`, its timeout |
+| `ANTHROPIC_API_KEY` | unset | Read by the generator only; on Cloud Run it comes from Secret Manager |
+| `LOG_FORMAT` / `LOG_LEVEL` | `json` / `INFO` | `text` for reading logs on a laptop |
+| `GOOGLE_CLOUD_PROJECT` | unset | Writes trace ids as `projects/<p>/traces/<id>` so Logs Explorer groups a request's lines |

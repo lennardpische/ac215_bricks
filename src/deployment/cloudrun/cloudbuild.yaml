@@ -1,0 +1,55 @@
+# Cloud Build: build the api-service image (two contexts: src/api-service and src/compiler), push it to
+# Artifact Registry, and optionally deploy it. NOT RUN (no GCP access while writing it).
+#
+#   gcloud builds submit --config src/deployment/cloudrun/cloudbuild.yaml \
+#     --substitutions _IMAGE=us-central1-docker.pkg.dev/ac215-bricks/brickedup/api-service:$(git rev-parse --short HEAD) .
+#
+# Run from the repo root (the upload is the whole repo minus .gcloudignore / .gitignore; data/ is git-ignored).
+# With a Cloud Build trigger on the milestone3 branch, set _DEPLOY=1 to deploy every push (continuous deployment).
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/ac215-bricks/brickedup/api-service:manual
+  _DEPLOY: "0"
+  _REGION: us-central1
+  _SERVICE: brickedup-api
+
+steps:
+  # buildx with the docker-container driver: the Dockerfile uses a named build context (--build-context compiler=...)
+  # and RUN --mount, which need BuildKit.
+  - id: builder
+    name: gcr.io/cloud-builders/docker
+    args: ["buildx", "create", "--name", "cb", "--driver", "docker-container", "--use"]
+
+  - id: build-and-push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - buildx
+      - build
+      - --platform=linux/amd64
+      - --build-context=compiler=src/compiler
+      - --tag=${_IMAGE}
+      - --push
+      - src/api-service
+
+  # Offline tests inside the built image (the same `make test` runs locally): a red test fails the build before deploy.
+  - id: test
+    name: ${_IMAGE}
+    entrypoint: pytest
+    args: ["-q", "/app/tests"]
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if [ "${_DEPLOY}" = "1" ]; then
+          IMAGE=${_IMAGE} TAG=${SHORT_SHA} REGION=${_REGION} SERVICE=${_SERVICE} GCP_PROJECT_ID=${PROJECT_ID} \
+            bash src/deployment/cloudrun/deploy.sh deploy
+        else
+          echo "_DEPLOY=0: image pushed, not deployed (src/deployment/cloudrun/deploy.sh deploy)"
+        fi
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 1800s

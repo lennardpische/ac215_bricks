@@ -12,7 +12,8 @@ from pathlib import Path
 
 from . import settings
 
-ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# Lowercase letters, digits, '-' and '_' (studio keys may use '_'); never '.', '/' or uppercase.
+ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
 
 
 class BadPath(ValueError):
@@ -42,24 +43,47 @@ def is_complete(run_id: str, building: str) -> bool:
     return all((d / f).is_file() for f in files_for(building).values())
 
 
+def complete_key(run_id: str) -> str | None:
+    """The one building folder under outputs/<run_id>/ with all four files, or None (used for program runs,
+    where the compiler, not the API, picks the key)."""
+    run_dir = building_dir(run_id, "x").parent
+    if not run_dir.is_dir():
+        return None
+    keys = sorted(p.name for p in run_dir.iterdir() if p.is_dir() and ID.match(p.name) and is_complete(run_id, p.name))
+    return keys[0] if keys else None
+
+
+VALIDATION_KEYS = ("valid", "score", "collisions", "floating", "disconnected", "weak", "errors", "warnings")
+
+
 def summary(run_id: str, building: str) -> dict:
-    """What the page shows for one compiled building: scale, pieces, colours, dropped cells and the validator."""
+    """What the page shows for one compiled building: scale, pieces, colours, dropped cells and the validator.
+
+    Written against the M3 contract for both engines: the massing model.json has `bricks` and `options`; for a
+    studio model any of those may be missing, so every field falls back (pieces from validation.json's
+    `pieces`, which studio adds). Studio's `lively` metrics are passed through as they are.
+    """
     d = building_dir(run_id, building)
     model = json.loads((d / "model.json").read_text())
     val = json.loads((d / "validation.json").read_text())
-    return {
+    bricks = model.get("bricks") or []
+    options = model.get("options") or {}
+    out = {
         "run_id": run_id,
         "building": building,
-        "name": model["name"],
-        "scale": model["options"]["scale"],
-        "pieces": len(model["bricks"]),
-        "colours": len({b["color"] for b in model["bricks"]}),
+        "name": model.get("name") or model.get("title") or building,
+        "scale": options.get("scale"),
+        "pieces": len(bricks) if bricks else val.get("pieces", 0),
+        "colours": len({b.get("color") for b in bricks if isinstance(b, dict)}),
         "dropped_cells": model.get("droppedCells", 0),
-        "target": model["options"].get("targetPieces"),
+        "target": options.get("targetPieces"),
         "version": model.get("version"),
-        "validation": {k: val.get(k) for k in ("valid", "score", "collisions", "floating", "disconnected", "weak", "errors", "warnings")},
+        "validation": {k: val.get(k) for k in VALIDATION_KEYS},
         "files": {kind: f"/api/outputs/{run_id}/{building}/{name}" for kind, name in files_for(building).items()},
     }
+    if "lively" in val:
+        out["lively"] = val["lively"]
+    return out
 
 
 def runs() -> list[dict]:

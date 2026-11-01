@@ -131,3 +131,31 @@ Same three columns:
 2. Run `compiler pipeline --program` on it, in a sandbox, because program files are code.
 3. Show the program in the Program tab.
 4. Move Generate to a job with progress, since the LLM's critique loop takes minutes.
+
+## Milestone 3: what changed in the request path
+
+`POST /api/v1/predict` is the M3 entry point (reference: [docs/API.md](docs/API.md)). The path is the same as
+Generate's, with three inputs instead of one:
+
+1. **`schemas.PredictRequest`** validates the body and infers the mode: `building` -> catalogue, `program` -> program,
+   `name` (+ `spec`) -> generate. Two inputs, unknown fields or a target outside 60..20000 give 422.
+2. **`predict.py`**
+   - catalogue: checks the key against `catalog.programs(engine)` (massing.js for massing, `studio/programs/*.js` for studio).
+   - program: refuses sources over 200 KB (413), writes the source to `$DATA_DIR/programs/api/<sha>/<key>.js`.
+   - generate: 501 unless `ENABLE_GENERATE=1` and the `generator` CLI is installed; otherwise runs
+     `generator generate --name ... --engine ... --out $DATA_DIR/generated/<run-id>/` and takes the `<key>.js` it wrote.
+3. **`runner.pipeline`** runs `compiler pipeline [--engine studio] (--buildings K | --program F) ...`. A massing call is
+   the exact M2 command. Program files (user or LLM) are untrusted: 60 s timeout with a process-group kill, a scrubbed
+   environment (no API keys), CPU/file-size rlimits and a V8 heap cap. That limits damage; it is not a sandbox (the
+   container is). docs/API.md, "Security of submitted programs", says what is still possible and the M4 plan.
+4. **`outputs.summary`** reads either engine's `model.json` + `validation.json` (studio adds `lively` and `pieces`).
+5. **`observability.py`** wraps every request: request id, trace id from `X-Cloud-Trace-Context`, a JSON log line
+   for Cloud Logging, and Prometheus counters/histograms served at `/metrics`.
+
+Decisions:
+- **Why keep the compiler as a subprocess?** It is the isolation boundary for user code (a crash or infinite loop
+  kills a child, not the server), and it keeps the API byte-identical to `make pipeline`.
+- **Why is generate off by default?** It spends API credits per call and the URL is public. Turn it on with the
+  service made IAM-only, or with a budget alert.
+- **Why log-based metrics as well as `/metrics`?** Cloud Run does not scrape Prometheus endpoints without a sidecar;
+  log-based metrics work from the JSON lines with nothing extra running.

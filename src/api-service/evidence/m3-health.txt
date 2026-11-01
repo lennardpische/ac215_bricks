@@ -1,0 +1,29 @@
+# api-service M3 evidence: local run, 2026-11-01T16:41:26Z, branch m3/gf-api (no Docker; Node v24.11.1)
+# server: DATA_DIR=<scratch>/m3data PORT=8810 GOOGLE_CLOUD_PROJECT=ac215-bricks uv run api-service
+
+$ curl -s -i localhost:8810/health
+HTTP/1.1 200 OK
+date: Sun, 01 Nov 2026 16:41:26 GMT
+server: uvicorn
+content-length: 15
+content-type: application/json
+x-request-id: 327cc6a937f44f4f93c1b8670b87fecd
+
+{"status":"ok"}
+
+$ curl -s localhost:8810/api/v1/health | python3 -m json.tool
+{
+    "status": "ok",
+    "node": "v24.11.1",
+    "data_dir": "/private/tmp/claude-501/-Users-gianfrancorandazzo-Library-CloudStorage-OneDrive-Personal-Desktop-Harvard-ConstructAI/cbea107d-0987-474e-8686-2286c8ba990d/scratchpad/m3data",
+    "engines": {
+        "massing": true,
+        "studio": false
+    },
+    "generate": false,
+    "generate_reason": "mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)",
+    "revision": null,
+    "service": null
+}
+
+

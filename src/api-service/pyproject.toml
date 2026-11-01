@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn>=0.30",
     # The compiler's CLI, installed from ../compiler (editable, so cli.py still finds js/run.js next to it).
     "brickedup-compiler",
+    "prometheus-client>=0.20",
 ]
 
 [project.scripts]
