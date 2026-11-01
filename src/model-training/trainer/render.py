@@ -161,6 +161,42 @@ def gallery(results_path: Path, ids: list[str], out: Path, target: int = 600, la
     return summary
 
 
+def compare(runs: list[tuple[str, Path, str]], ids: list[str], out_png: Path, title: str, target: int = 600) -> list[dict]:
+    """Grid: one row per example, one column per run (label, results.jsonl, 'base'|'finetuned') plus the reference."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    colors = ldraw_colors()
+    data = [{json.loads(l)["id"]: json.loads(l) for l in p.read_text().splitlines() if l.strip()} for _, p, _ in runs]
+    ncol = len(runs) + 1
+    fig, axs = plt.subplots(len(ids), ncol, figsize=(4.2 * ncol, 4.3 * len(ids)), dpi=100)
+    summary = []
+    work = Path(tempfile.mkdtemp(prefix="compare-"))
+    try:
+        for i, rid in enumerate(ids):
+            row = axs[i] if len(ids) > 1 else axs
+            rec = {"id": rid}
+            for j, (label, _, model) in enumerate(runs):
+                r = data[j][rid]
+                v, mj, err = compile_keep(r[model]["program"], f"c{i}-{j}-{rid}", work, target)
+                head = f"{rid} ({r['split_reason']})\n{label}" if j == 0 else f"\n{label}"
+                _panel(row[j], r, v, mj, err, colors, head, small=True)
+                rec[label] = {"valid": v.get("valid"), "score": v.get("score"), "pieces": v.get("pieces"), "error": err}
+            r = data[0][rid]
+            v, mj, err = compile_keep(r["reference"], f"c{i}-ref-{rid}", work, target)
+            _panel(row[-1], r, v, mj, err, colors, "\nreference (gold)", small=True)
+            summary.append(rec)
+        fig.suptitle(title, fontsize=14, x=0.01, ha="left")
+        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_png, facecolor="white"); plt.close(fig)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return summary
+
+
 def _panel(ax, r, v, mj, err, colors, label, small=False):
     fs = 8 if small else 9
     if mj is not None and v.get("compiled"):
@@ -186,11 +222,27 @@ def main(argv=None) -> int:
     g.add_argument("--target", type=int, default=600)
     g.add_argument("--label", default="fine-tuned SmolLM2-135M")
     g.add_argument("--title", default="SmolLM2-135M + LoRA (300 steps on train-v1): fine-tuned output vs reference, held-out test prompts")
+    c = sub.add_parser("compare")
+    c.add_argument("--run", action="append", required=True, help="LABEL=PATH:base|finetuned")
+    c.add_argument("--ids", required=True)
+    c.add_argument("--out", required=True, help="PNG path")
+    c.add_argument("--title", default="")
     s = sub.add_parser("model")
     s.add_argument("model_json"); s.add_argument("out_png")
     a = p.parse_args(argv)
     if a.cmd == "model":
         print(render_model(Path(a.model_json), Path(a.out_png)))
+        return 0
+    if a.cmd == "compare":
+        runs = []
+        for item in a.run:
+            label, _, rest = item.rpartition("=")
+            path, _, model = rest.rpartition(":")
+            runs.append((label, Path(path), model))
+        summ = compare(runs, a.ids.split(","), Path(a.out), a.title)
+        Path(a.out).with_suffix(".json").write_text(json.dumps(summ, indent=2))
+        for s_ in summ:
+            print(json.dumps(s_))
         return 0
     summ = gallery(Path(a.results), a.ids.split(","), Path(a.out), a.target, a.label, a.title)
     (Path(a.out) / "summary.json").write_text(json.dumps(summ, indent=2))
