@@ -1,0 +1,216 @@
+"""Benchmark one set of programs: compile each through the compiler CLI, then score validity and geometry."""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import geometry
+from .spec import find_spec, load_specs
+
+FIELDS = [
+    "key", "name", "engine", "compiled", "valid", "score", "collisions", "floating", "disconnected", "weak",
+    "pieces", "target", "piece_error_pct", "colours", "scale", "meters_per_stud",
+    "model_height_m", "spec_height_m", "height_error_pct", "abs_height_error_pct",
+    "footprint_iou", "iou_rotation_deg", "model_ground_area_m2", "spec_footprint_area_m2", "area_error_pct",
+    "has_spec", "compile_seconds", "error",
+]
+
+
+def compiler_command() -> list[str]:
+    """`$COMPILER_CMD` if set (e.g. "compiler"), else the installed path dependency via this interpreter."""
+    env = os.environ.get("COMPILER_CMD")
+    return env.split() if env else [sys.executable, "-m", "compiler.cli"]
+
+
+def run_compiler(*, program: str | None, building: str | None, engine: str, target: int, version: str | None,
+                 run_id: str, data_dir: Path, timeout: int = 900) -> subprocess.CompletedProcess:
+    cmd = compiler_command() + ["--data-dir", str(data_dir), "pipeline"]
+    # PLAN.md: --engine defaults to massing. Only pass it when not massing, so this also runs against the
+    # M2 compiler (which has no --engine flag) for model-0 baselines.
+    if engine != "massing":
+        cmd += ["--engine", engine]
+    cmd += ["--program", program] if program else ["--buildings", building]
+    cmd += ["--target", str(target), "--run-id", run_id]
+    if version is not None:
+        cmd += ["--version", str(version)]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+def pct_error(model: float | None, ref: float | None) -> float | None:
+    if model is None or not ref:
+        return None
+    return (model - ref) / ref * 100.0
+
+
+def _r(v, n=2):
+    return None if v is None else round(float(v), n)
+
+
+def building_metrics(key: str, model: dict | None, validation: dict | None, spec: dict | None, target: int, engine: str) -> dict:
+    row = {f: None for f in FIELDS}
+    row.update(key=key, engine=engine, target=target, has_spec=spec is not None, compiled=model is not None)
+    if spec:
+        row["spec_height_m"] = spec.get("height_m")
+        area = spec.get("footprint_area_m2")
+        polys = geometry.as_polygons(spec.get("footprint_m"))
+        if polys and not area:
+            area = sum(geometry.polygon_area(p) for p in polys)
+        row["spec_footprint_area_m2"] = _r(area, 1)
+    if model is None:
+        row["valid"] = False
+        return row
+    v = validation or {}
+    bricks = model.get("bricks") or []
+    pieces = v.get("pieces", len(bricks))
+    row.update(
+        name=re.sub(r"\s+1:\d+\s*$", "", model.get("name", key)),
+        valid=bool(v.get("valid", False)), score=v.get("score"),
+        collisions=v.get("collisions"), floating=v.get("floating"), disconnected=v.get("disconnected"), weak=v.get("weak"),
+        pieces=pieces, piece_error_pct=_r(pct_error(pieces, target)),
+        colours=len({b.get("color") for b in bricks}),
+        scale=(model.get("options") or {}).get("scale"),
+    )
+    g = geometry.model_geometry(model)
+    row["meters_per_stud"] = _r(g["meters_per_stud"], 4)
+    row["model_height_m"] = _r(g["height_m"], 1)
+    row["model_ground_area_m2"] = _r(g["ground_area_m2"], 1)
+    if spec and g["meters_per_stud"]:
+        he = pct_error(g["height_m"], spec.get("height_m"))
+        row["height_error_pct"] = _r(he)
+        row["abs_height_error_pct"] = _r(abs(he)) if he is not None else None
+        row["area_error_pct"] = _r(pct_error(g["ground_area_m2"], row["spec_footprint_area_m2"]))
+        if spec.get("footprint_m"):
+            fi = geometry.footprint_iou(g["ground_cells"], spec["footprint_m"], g["meters_per_stud"])
+            row["footprint_iou"] = _r(fi["iou"], 3)
+            row["iou_rotation_deg"] = fi["rotation_deg"]
+    return row
+
+
+def _vals(rows, k):
+    return [r[k] for r in rows if r.get(k) is not None]
+
+
+def aggregate(rows: list[dict]) -> dict:
+    n = len(rows)
+    compiled = [r for r in rows if r["compiled"]]
+    mean = lambda xs: round(statistics.fmean(xs), 3) if xs else None  # noqa: E731
+    med = lambda xs: round(statistics.median(xs), 3) if xs else None  # noqa: E731
+    return {
+        "n_programs": n,
+        "n_compiled": len(compiled),
+        "n_with_spec": sum(1 for r in rows if r["has_spec"]),
+        "compile_rate": round(len(compiled) / n, 4) if n else None,
+        "validity_rate": round(sum(1 for r in rows if r["valid"]) / n, 4) if n else None,
+        "mean_score": mean(_vals(compiled, "score")),
+        "mean_pieces": mean(_vals(compiled, "pieces")),
+        "mean_abs_piece_error_pct": mean([abs(x) for x in _vals(compiled, "piece_error_pct")]),
+        "mean_colours": mean(_vals(compiled, "colours")),
+        "total_collisions": sum(_vals(compiled, "collisions")),
+        "total_floating": sum(_vals(compiled, "floating")),
+        "total_weak": sum(_vals(compiled, "weak")),
+        "median_abs_height_error_pct": med(_vals(rows, "abs_height_error_pct")),
+        "mean_abs_height_error_pct": mean(_vals(rows, "abs_height_error_pct")),
+        "mean_footprint_iou": mean(_vals(rows, "footprint_iou")),
+        "median_footprint_iou": med(_vals(rows, "footprint_iou")),
+    }
+
+
+def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_path: str | None, target: int,
+             out: str, version: str | None = None, run_id: str | None = None, data_dir: str | None = None,
+             label: str | None = None, wandb: bool = False, charts: bool = True, notes: str | None = None,
+             spec_keys: dict[str, str] | None = None) -> dict:
+    out_dir = Path(out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    data = Path(data_dir) if data_dir else out_dir / "compiler-data"
+    run_id = run_id or f"eval-{int(time.time())}"
+    specs = load_specs(spec_path)
+
+    jobs: list[tuple[str, str | None, str | None]] = []  # (key, program, building)
+    if programs:
+        files = sorted(p for p in Path(programs).iterdir() if p.suffix == ".js")
+        if not files:
+            raise SystemExit(f"model-evaluation: no .js programs in {programs}")
+        jobs = [(f.stem, str(f.resolve()), None) for f in files]
+    elif buildings:
+        jobs = [(k.strip(), None, k.strip()) for k in buildings.split(",") if k.strip()]
+    else:
+        raise SystemExit("model-evaluation: give --programs DIR or --buildings k1,k2")
+
+    rows = []
+    for key, program, building in jobs:
+        t0 = time.time()
+        err = None
+        model = validation = None
+        try:
+            r = run_compiler(program=program, building=building, engine=engine, target=target, version=version,
+                             run_id=run_id, data_dir=data)
+            if r.returncode != 0:
+                err = (r.stderr or r.stdout).strip().splitlines()[-1:] or [f"exit {r.returncode}"]
+                err = err[0][:300]
+        except subprocess.TimeoutExpired:
+            err = "compiler timed out"
+        bdir = data / "outputs" / run_id / key
+        if (bdir / "model.json").exists():
+            model = json.loads((bdir / "model.json").read_text())
+        if (bdir / "validation.json").exists():
+            validation = json.loads((bdir / "validation.json").read_text())
+        name = re.sub(r"\s+1:\d+\s*$", "", model.get("name", "")) if model else None
+        spec = find_spec(specs, (spec_keys or {}).get(key, key), name)
+        row = building_metrics(key, model, validation, spec, target, engine)
+        row["compile_seconds"] = round(time.time() - t0, 2)
+        row["error"] = err or ("; ".join((validation or {}).get("errors", [])) or None)
+        if spec and not row["name"]:
+            row["name"] = spec.get("name")
+        rows.append(row)
+        status = "ok" if row["compiled"] else "FAILED"
+        print(f"  {key}: {status} valid={row['valid']} score={row['score']} pieces={row['pieces']} "
+              f"height_err={row['height_error_pct']}% iou={row['footprint_iou']}", flush=True)
+
+    agg = aggregate(rows)
+    meta = {
+        "label": label or out_dir.name, "engine": engine, "target": target, "version": version,
+        "programs": programs, "buildings": buildings, "spec": spec_path, "run_id": run_id,
+        "compiler_data_dir": str(data), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    }
+    result = {"meta": meta, "aggregate": agg, "per_building": rows}
+    (out_dir / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
+    with open(out_dir / "per_building.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=FIELDS)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: ("" if r[k] is None else r[k]) for k in FIELDS})
+    chart_files = []
+    if charts:
+        from .charts import report_charts
+        chart_files = report_charts(rows, out_dir, meta["label"])
+    from .report import write_report
+    write_report(result, out_dir / "report.md", chart_files, Path(notes).read_text() if notes else None)
+    if wandb:
+        log_wandb(result)
+    print(f"wrote {out_dir}/metrics.json, per_building.csv, report.md" + (f", {len(chart_files)} chart(s)" if chart_files else ""))
+    return result
+
+
+def log_wandb(result: dict) -> None:
+    """Optional. WANDB_MODE defaults to offline here, so this never needs a key; `wandb sync` uploads later."""
+    try:
+        import wandb  # type: ignore
+    except ImportError:
+        print("model-evaluation: wandb not installed (uv sync --extra wandb); skipping W&B logging", file=sys.stderr)
+        return
+    os.environ.setdefault("WANDB_MODE", "offline")
+    m = result["meta"]
+    run = wandb.init(project=os.environ.get("WANDB_PROJECT", "brickedup"), job_type="evaluate",
+                     name=f"eval-{m['label']}", config=m)
+    run.log({f"eval/{k}": v for k, v in result["aggregate"].items() if isinstance(v, (int, float))})
+    cols = list(result["per_building"][0].keys()) if result["per_building"] else []
+    run.log({"eval/per_building": wandb.Table(columns=cols, data=[[r[c] for c in cols] for r in result["per_building"]])})
+    run.finish()
