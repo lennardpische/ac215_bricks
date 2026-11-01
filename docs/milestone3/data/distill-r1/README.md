@@ -48,8 +48,7 @@ Record format (as train-v1, plus the distillation fields):
 
 ## How the programs are written
 
-- The footprint is the OSM polygon, simplified with Douglas-Peucker to 4-25 points at integer metres (41 for none:
-  Bilbao was skipped), and kept only if the simplified polygon's raster IoU vs the full polygon is at least 0.9
+- The footprint is the OSM polygon, simplified with Douglas-Peucker to 4-25 points at integer metres, and kept only if the simplified polygon's raster IoU vs the full polygon is at least 0.9
   (mean 0.967, min 0.90). It goes in the program as `const fp = [...]`, in the OSM's own local frame and orientation. The
   geometry metric only tries 90-degree rotations, so a building drawn axis-aligned would score poorly against a
   29-degree Manhattan lot.
