@@ -52,7 +52,7 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 ## Reproduce
 
 ```bash
-git switch milestone3 && cp .env.example .env
+git switch m3/gianfranco && cp .env.example .env
 make build                               # M2 services
 make studio                              # model 1 on all studio programs -> data/outputs/studio/
 make evaluate                            # benchmark report (model 0)

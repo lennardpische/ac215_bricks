@@ -1,6 +1,6 @@
 # BrickedUp: Agentic Brick Building (AC215 Milestone 2)
 
-> **Milestone 3 (branch `milestone3`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
+> **Milestone 3 (work in progress, branch `m3/gianfranco`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
 > engine as `compiler --engine studio`, the program-writing agent (`src/generator`), fine-tuning with W&B and Vertex AI
 > (`src/model-training`), the benchmark harness (`src/model-evaluation`), the Vertex AI pipeline (`src/ml-workflow`),
 > API v1 with logging and metrics, and Cloud Run deployment (`src/deployment/cloudrun`). Why the model changed:

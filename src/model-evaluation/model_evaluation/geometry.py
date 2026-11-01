@@ -368,3 +368,45 @@ def shape_iou(model_cells: set[tuple[int, int]], footprint) -> dict:
     if best["iou"] < 0:
         return {"iou": None, "rotation_deg": None, "scale_m_per_stud": None}
     return best
+
+
+# ---------- silhouette ----------
+
+SILHOUETTE_BANDS = 10
+
+
+def silhouette_profile(model: dict, bands: int = SILHOUETTE_BANDS) -> list[float] | None:
+    """Per-height-band footprint area of the building, scale-invariant.
+
+    The building's height (ground to top, plates) is cut into `bands` equal bands; each band's value is the mean
+    number of building cells per plate in it (cells of the hero mass only, see hero_cells), divided by the largest
+    band value. A slab tower is [1, 1, ..., 1]; a pyramid falls towards 0; setbacks are steps. None when empty."""
+    g = model_geometry(model)
+    if not g["building_cells"] or not g["height_plates"]:
+        return None
+    bs = [b for b in boxes(model) if not b["setting"]] or boxes(model)
+    layers = _plate_cells(bs)
+    hero = g["building_cells"]
+    ground, h = g["ground_plate"], g["height_plates"]
+    plates = sorted(p for p in layers if ground <= p < ground + h)
+    if not plates:
+        return None
+    sums, counts = [0.0] * bands, [0] * bands
+    for p in plates:
+        i = min(bands - 1, int((p - ground) / h * bands))
+        sums[i] += len(layers[p] & hero)
+        counts[i] += 1
+    vals = [s / c if c else 0.0 for s, c in zip(sums, counts)]
+    # bands with no plate (very short models) take the value below them
+    for i in range(1, bands):
+        if counts[i] == 0:
+            vals[i] = vals[i - 1]
+    top = max(vals)
+    return [round(v / top, 4) for v in vals] if top > 0 else None
+
+
+def silhouette_error(profile: list[float] | None, reference: list[float] | None) -> float | None:
+    """Mean absolute difference of two normalised silhouette profiles (0 = same massing, 1 = nothing alike)."""
+    if not profile or not reference or len(profile) != len(reference):
+        return None
+    return float(np.mean(np.abs(np.asarray(profile) - np.asarray(reference))))

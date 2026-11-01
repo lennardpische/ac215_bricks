@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Engine = Literal["massing", "studio"]
+Engine = Literal["massing", "studio", "brickspec"]
 Mode = Literal["catalogue", "program", "generate"]
 
 STEPPED_TOWER = """module.exports = (api) => {
@@ -26,6 +26,17 @@ STEPPED_TOWER = """module.exports = (api) => {
 """
 
 
+class AgentOptions(BaseModel):
+    """engine=brickspec only: the student agent's budget (src/generator, `generator generate --engine brickspec`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n: int = Field(4, ge=1, le=16, description="samples per student round (best-of-N)")
+    repair_rounds: int = Field(2, ge=0, le=5, description="student repair rounds after round 0 (prompt + best + its defects)")
+    fallback: Literal["none", "teacher"] = Field("none", description="`teacher`: escalate to the LLM teacher when the student stays below "
+                                                 "the bar; accepted teacher specs go to $DATA_DIR/distill/escalations.jsonl")
+
+
 class PredictRequest(BaseModel):
     """One prediction: a model built from a catalogue key, from program source, or by the LLM generator.
 
@@ -35,7 +46,8 @@ class PredictRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"building": "washington", "engine": "massing", "target": 1500}]})
 
-    engine: Engine = Field("massing", description="`massing` (model 0: solids voxelised and tiled) or `studio` (Brick Studio design language)")
+    engine: Engine = Field("massing", description="`massing` (model 0: solids voxelised and tiled), `studio` (Brick Studio design language) or "
+                           "`brickspec` (mode=generate only: the fine-tuned student agent writes BrickSpec JSON for the real footprint)")
     mode: Mode | None = Field(None, description="catalogue | program | generate; inferred from the inputs when omitted")
     building: str | None = Field(None, description="mode=catalogue: a key from GET /api/v1/models for this engine", examples=["washington"],
                                  max_length=128)
@@ -47,6 +59,7 @@ class PredictRequest(BaseModel):
     target: int = Field(1500, ge=60, le=20000, description="piece budget; 60..20000 is the range the compiler clamps to, 1500 the benchmark budget")
     version: str = Field("0", pattern=r"^[0-9]{1,3}$", description="compiler version flag (0 = Milestone 1 baseline)")
     force: bool = Field(False, description="recompile even when this exact input is cached")
+    agent: AgentOptions | None = Field(None, description="engine=brickspec: student agent options {n, repair_rounds, fallback}")
 
     @model_validator(mode="after")
     def _one_input(self):
@@ -62,6 +75,10 @@ class PredictRequest(BaseModel):
             raise ValueError(f"mode={self.mode} needs `{need}`")
         if self.mode == "generate" and (self.building is not None or self.program is not None):
             raise ValueError("mode=generate takes `name` (and optional `spec`), not `building` or `program`")
+        if self.engine == "brickspec" and self.mode != "generate":
+            raise ValueError("engine=brickspec is for mode=generate (the student agent); catalogue and program use massing or studio")
+        if self.agent is not None and self.engine != "brickspec":
+            raise ValueError("`agent` options are for engine=brickspec")
         return self
 
 
@@ -107,7 +124,10 @@ class PredictResponse(BaseModel):
     compile_seconds: float = Field(0.0, description="compiler subprocess time; 0 when cached")
     request_id: str | None = None
     generator: dict[str, Any] | None = Field(None, description="mode=generate: the generator's summary.json")
-    program_source: str | None = Field(None, description="mode=generate: the program the generator wrote")
+    program_source: str | None = Field(None, description="mode=generate: the program the generator wrote (massing/studio)")
+    brickspec: Any | None = Field(None, description="engine=brickspec: the winning BrickSpec object")
+    agent: dict[str, Any] | None = Field(None, description="engine=brickspec: {candidates_tried, rounds, best_score, shape_iou, silhouette_error, "
+                                         "winner, escalated, escalation_accepted, stop_reason, defects}")
     log: str | None = Field(None, description="compiler log, last 4000 characters")
 
 

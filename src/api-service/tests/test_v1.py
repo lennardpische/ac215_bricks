@@ -44,6 +44,11 @@ def test_mode_is_inferred_from_the_inputs(body, mode):
     {"building": "giza", "target": 50000},
     {"building": "giza", "version": "../x"},
     {"building": "giza", "colour": "red"},                      # unknown field
+    {"building": "giza", "engine": "brickspec"},                # brickspec is generate-only
+    {"name": "x", "agent": {"n": 4}},                           # agent options need engine=brickspec
+    {"name": "x", "engine": "brickspec", "agent": {"n": 40}},   # over the sample cap
+    {"name": "x", "engine": "brickspec", "agent": {"fallback": "gpt"}},
+    {"name": "x", "engine": "brickspec", "agent": {"repair_rounds": 9}},
 ])
 def test_bad_requests_are_422(client, body):
     r = client.post("/api/v1/predict", json=body)
@@ -210,6 +215,70 @@ def test_generator_failure_is_502(client, monkeypatch, tmp_path):
     monkeypatch.setenv("GENERATOR_CMD", str(fake))
     r = client.post("/api/v1/predict", json={"name": "Anything"})
     assert r.status_code == 502 and "exited with 3" in r.json()["detail"]["error"]
+
+
+ESB_SPEC = {"tiers": [{"top_m": 25, "inset_m": 0}, {"top_m": 90, "inset_m": 8}, {"top_m": 320, "scale": 0.45}, {"top_m": 381, "scale": 0.25}],
+            "roof": {"type": "spire", "height_m": 62, "scale": 0.08}}
+
+# Stands in for `generator generate --engine brickspec --client student ...`: writes DIR/<key>.spec.json (compiler
+# --spec-input) and DIR/<key>.summary.json, and echoes the agent flags it got into the summary.
+FAKE_STUDENT_AGENT = '''#!{python}
+import json, os, sys
+args = sys.argv[1:]
+assert args[0] == "generate"
+opt = {{args[i]: args[i + 1] for i in range(1, len(args) - 1, 2)}}
+assert opt["--engine"] == "brickspec" and opt["--client"] == "student"
+out, key = opt["--out"], "esb"
+spec = json.load(open(opt["--spec"]))
+json.dump({{"name": opt["--name"], "height_m": spec["height_m"], "footprint_m": spec["footprint_m"], "spec": {spec!r}}},
+          open(os.path.join(out, key + ".spec.json"), "w"))
+json.dump({{"key": key, "engine": "brickspec", "brickspec": {spec!r}, "candidates_tried": 9, "rounds": 2, "student_samples": 8,
+           "best_score": 0.81, "shape_iou": 0.97, "silhouette_error": 0.05, "winner": "teacher", "escalated": True,
+           "escalation_accepted": True, "stop_reason": "escalated_accepted", "defects": [],
+           "flags": {{k: opt.get(k) for k in ("--n", "--repair-rounds", "--fallback", "--target")}}}},
+          open(os.path.join(out, key + ".summary.json"), "w"))
+'''
+
+
+@needs_node
+def test_generate_brickspec_runs_the_student_agent_then_compiles_the_spec(client, monkeypatch, tmp_path):
+    fake = tmp_path / "fake-student-agent"
+    fake.write_text(FAKE_STUDENT_AGENT.format(python=sys.executable, spec=ESB_SPEC))
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    r = client.post("/api/v1/predict", json={"mode": "generate", "engine": "brickspec", "name": "Empire State Building", "target": 300,
+                                             "spec": {"height_m": 443, "footprint_m": [[0, 0], [129, 0], [129, 57], [0, 57]]},
+                                             "agent": {"n": 8, "repair_rounds": 1, "fallback": "teacher"}})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["engine"] == "brickspec" and b["run_id"].startswith("v1-brickspec-g-empire-state-building-") and b["key"] == "esb"
+    assert b["valid"] is True and b["pieces"] > 0 and b["brickspec"] == ESB_SPEC and b["program_source"] is None
+    assert b["agent"] == {"candidates_tried": 9, "rounds": 2, "student_samples": 8, "best_score": 0.81, "shape_iou": 0.97,
+                          "silhouette_error": 0.05, "winner": "teacher", "escalated": True, "escalation_accepted": True,
+                          "stop_reason": "escalated_accepted", "defects": []}
+    assert b["generator"]["flags"] == {"--n": "8", "--repair-rounds": "1", "--fallback": "teacher", "--target": "300"}
+    assert "--spec-input" in b["log"]
+
+
+@needs_node
+def test_generate_brickspec_defaults_and_missing_spec_is_502(client, monkeypatch, tmp_path):
+    fake = tmp_path / "agent-writes-nothing"
+    fake.write_text(f"#!{sys.executable}\nimport sys, json; a = sys.argv; print(json.dumps(a))\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    r = client.post("/api/v1/predict", json={"engine": "brickspec", "name": "Somewhere"})
+    assert r.status_code == 502 and "spec.json" in r.json()["detail"]["error"]
+    argv = r.json()["detail"]["log"]
+    assert '"--n", "4"' in argv and '"--repair-rounds", "2"' in argv and '"--fallback", "none"' in argv
+
+
+def test_v1_command_brickspec_uses_spec_input(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    cmd = runner.v1_command("r", "brickspec", 600, "0", spec_input=tmp_path / "esb.spec.json")
+    assert "--engine" not in cmd and cmd[cmd.index("--spec-input") + 1] == str((tmp_path / "esb.spec.json").resolve())
+    assert runner.supports_engine("brickspec") is True
 
 
 # ---------------------------------------------------------------- units
