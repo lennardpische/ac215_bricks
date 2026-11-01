@@ -1,4 +1,4 @@
-// BrickSpec v1 expander (docs/milestone3/structured/SPEC.md).
+// BrickSpec v2 expander (v1 specs expand unchanged) (docs/milestone3/structured/SPEC.md).
 //
 // The small model writes a short BrickSpec JSON (tiers, roof, twist, courtyard, towers, colours, bands); the REAL
 // footprint polygon and height come from the buildings dataset. This module validates the spec strictly and turns
@@ -172,15 +172,26 @@ function maxInset(P) {
 }
 
 // ---------------------------------------------------------------- schema
-const SPEC_FIELDS = ["tiers", "roof", "twist_deg", "taper_top", "courtyard_inset_m", "towers", "colours", "bands_every_m"];
+// v1 fields, then the v2 additions (masses, bridges, lean, openings; shell / ogive roofs). Every v1 spec is a v2 spec
+// and expands identically.
+const SPEC_FIELDS = ["tiers", "roof", "twist_deg", "taper_top", "courtyard_inset_m", "towers", "colours", "bands_every_m",
+  "lean_deg", "lean_dir_deg", "openings", "masses", "bridges"];
 const TIER_FIELDS = ["top_m", "inset_m", "scale"];
-const ROOF_FIELDS = ["type", "height_m", "scale"];
-const ROOF_TYPES = ["flat", "pyramid", "hip", "dome", "spire", "cone"];
+const ROOF_FIELDS = ["type", "height_m", "scale", "count", "dir_deg"];
+const ROOF_TYPES = ["flat", "pyramid", "hip", "dome", "spire", "cone", "shell", "ogive"];
 const TOWER_FIELDS = ["u", "v", "r_m", "height_m", "roof", "roof_height_m"];
 const TOWER_ROOFS = ["spire", "dome", "cone", "flat"];
+const MASS_SHAPES = ["part", "rect", "circle", "poly"];
+const MASS_FIELDS = [...MASS_SHAPES, "tiers", "roof", "twist_deg", "taper_top", "courtyard_inset_m", "lean_deg", "lean_dir_deg", "openings"];
+const OPENING_FIELDS = ["face", "count", "width_m", "height_m", "kind"];
+const FACES = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+const OPENING_KINDS = ["arch", "rect"];
+const BRIDGE_FIELDS = ["from", "to", "at_m", "height_m", "width_m", "extend_m"];
 const SUGGEST = { colors: "colours", color: "colours", tier: "tiers", levels: "tiers", twist: "twist_deg", taper: "taper_top",
-  courtyard: "courtyard_inset_m", bands: "bands_every_m", top: "top_m", height: "height_m", inset: "inset_m", radius: "r_m", r: "r_m" };
-const MAX_TIERS = 12, MAX_TOWERS = 8, MAX_POINTS = 256;
+  courtyard: "courtyard_inset_m", bands: "bands_every_m", top: "top_m", height: "height_m", inset: "inset_m", radius: "r_m", r: "r_m",
+  lean: "lean_deg", tilt: "lean_deg", lean_dir: "lean_dir_deg", arches: "openings", mass: "masses", towers_: "masses",
+  bridge: "bridges", skybridge: "bridges", width: "width_m", shape: "type", n: "count", dir: "dir_deg" };
+const MAX_TIERS = 12, MAX_TOWERS = 8, MAX_POINTS = 256, MAX_MASSES = 6, MAX_BRIDGES = 4, MAX_OPENINGS = 4, MAX_OPENING_COUNT = 12;
 
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -188,14 +199,82 @@ function unknownFields(obj, allowed, where, errors) {
   for (const k of Object.keys(obj)) if (!allowed.includes(k))
     errors.push(`${where}: unknown field "${k}"${SUGGEST[k] && allowed.includes(SUGGEST[k]) ? ` (did you mean "${SUGGEST[k]}"?)` : ""}; allowed: ${allowed.join(", ")}`);
 }
-function numField(obj, k, where, errors, { min, max, minExcl, required } = {}) {
+function numField(obj, k, where, errors, { min, max, minExcl, required, integer } = {}) {
   if (!(k in obj)) { if (required) errors.push(`${where}.${k} is required`); return undefined; }
   const v = obj[k];
   if (!isNum(v)) { errors.push(`${where}.${k} must be a number, got ${JSON.stringify(v)}`); return undefined; }
+  if (integer && !Number.isInteger(v)) errors.push(`${where}.${k} must be an integer, got ${v}`);
   if (minExcl !== undefined && !(v > minExcl)) errors.push(`${where}.${k} must be > ${minExcl}, got ${v}`);
   if (min !== undefined && v < min) errors.push(`${where}.${k} must be >= ${min}, got ${v}`);
   if (max !== undefined && v > max) errors.push(`${where}.${k} must be <= ${max}, got ${v}`);
   return v;
+}
+
+// tiers, roof, twist, taper, courtyard, lean, openings: shared by the spec's main body and every mass.
+function validateBody(s, where, errors, out, tiersRequired) {
+  const p = where ? `${where}.` : "spec.";
+  const w0 = where ? `${where}.` : "";
+  if (!("tiers" in s)) { if (tiersRequired) errors.push(`${p}tiers is required (a list of {top_m, inset_m | scale}, from the ground up)`); }
+  else if (!Array.isArray(s.tiers) || s.tiers.length === 0) errors.push(`${p}tiers must be a non-empty list`);
+  else if (s.tiers.length > MAX_TIERS) errors.push(`${p}tiers has ${s.tiers.length} tiers; at most ${MAX_TIERS}`);
+  else {
+    let prev = 0;
+    s.tiers.forEach((t, i) => {
+      const w = `${w0}tiers[${i}]`;
+      if (!isObj(t)) { errors.push(`${w} must be an object {top_m, inset_m | scale}`); return; }
+      unknownFields(t, TIER_FIELDS, w, errors);
+      const top = numField(t, "top_m", w, errors, { minExcl: 0, required: true });
+      const inset = numField(t, "inset_m", w, errors, { min: 0 });
+      const scale = numField(t, "scale", w, errors, { minExcl: 0, max: 1 });
+      if ("inset_m" in t && "scale" in t) errors.push(`${w}: give inset_m or scale, not both`);
+      if (top !== undefined) {
+        if (i > 0 && !(top > prev)) errors.push(`${w}.top_m must be greater than ${w0}tiers[${i - 1}].top_m (${top} <= ${prev}); top_m is strictly increasing`);
+        prev = Math.max(prev, top);
+      }
+      out.tiers.push({ top_m: top, inset_m: inset !== undefined ? inset : undefined, scale: scale !== undefined ? scale : undefined });
+    });
+  }
+  if ("roof" in s) {
+    const r = s.roof, wr = `${w0}roof`;
+    if (!isObj(r)) errors.push(`${p}roof must be an object {type, height_m, scale}`);
+    else {
+      unknownFields(r, ROOF_FIELDS, wr, errors);
+      if (!("type" in r)) errors.push(`${wr}.type is required: one of ${ROOF_TYPES.join(", ")}`);
+      else if (!ROOF_TYPES.includes(r.type)) errors.push(`${wr}.type must be one of ${ROOF_TYPES.join(", ")}, got ${JSON.stringify(r.type)}`);
+      const h = numField(r, "height_m", wr, errors, { min: 0 });
+      const sc = numField(r, "scale", wr, errors, { minExcl: 0, max: 1 });
+      const cnt = numField(r, "count", wr, errors, { min: 1, max: 6, integer: true });
+      const dir = numField(r, "dir_deg", wr, errors, { min: -360, max: 360 });
+      if ((cnt !== undefined || dir !== undefined) && r.type !== "shell") errors.push(`${wr}: count and dir_deg are only for type "shell"`);
+      out.roof = { type: ROOF_TYPES.includes(r.type) ? r.type : "flat", height_m: h, scale: sc };
+      if (r.type === "shell") { out.roof.count = cnt !== undefined ? cnt : 3; out.roof.dir_deg = dir !== undefined ? dir : 0; }
+    }
+  }
+  const tw = numField(s, "twist_deg", p.slice(0, -1), errors, { min: -360, max: 360 }); if (tw !== undefined) out.twist_deg = tw;
+  const tp = numField(s, "taper_top", p.slice(0, -1), errors, { min: 0, max: 0.9 }); if (tp !== undefined) out.taper_top = tp;
+  const ci = numField(s, "courtyard_inset_m", p.slice(0, -1), errors, { min: 0 }); if (ci !== undefined) out.courtyard_inset_m = ci;
+  const ld = numField(s, "lean_deg", p.slice(0, -1), errors, { min: 0, max: 30 }); if (ld !== undefined) out.lean_deg = ld;
+  const lr = numField(s, "lean_dir_deg", p.slice(0, -1), errors, { min: -360, max: 360 }); if (lr !== undefined) out.lean_dir_deg = lr;
+  if ("openings" in s) {
+    if (!Array.isArray(s.openings)) errors.push(`${p}openings must be a list of {face, count, width_m, height_m, kind}`);
+    else if (s.openings.length > MAX_OPENINGS) errors.push(`${p}openings has ${s.openings.length} entries; at most ${MAX_OPENINGS}`);
+    else s.openings.forEach((o, i) => {
+      const w = `${w0}openings[${i}]`;
+      if (!isObj(o)) { errors.push(`${w} must be an object {face, count, width_m, height_m, kind}`); return; }
+      unknownFields(o, OPENING_FIELDS, w, errors);
+      if (!FACES.includes(o.face)) errors.push(`${w}.face must be one of ${FACES.join(", ")}, got ${JSON.stringify(o.face)}`);
+      const n = numField(o, "count", w, errors, { min: 1, max: MAX_OPENING_COUNT, integer: true });
+      const wd = numField(o, "width_m", w, errors, { minExcl: 0, required: true });
+      const ht = numField(o, "height_m", w, errors, { minExcl: 0, required: true });
+      const kind = o.kind === undefined ? "arch" : o.kind;
+      if (!OPENING_KINDS.includes(kind)) errors.push(`${w}.kind must be one of ${OPENING_KINDS.join(", ")}, got ${JSON.stringify(o.kind)}`);
+      out.openings.push({ face: o.face, count: n !== undefined ? n : 1, width_m: wd, height_m: ht, kind });
+    });
+  }
+}
+
+function bodyDefaults() {
+  return { tiers: [], roof: { type: "flat", height_m: 0, scale: 1 }, twist_deg: 0, taper_top: 0, courtyard_inset_m: 0, lean_deg: 0, lean_dir_deg: 0, openings: [] };
 }
 
 // Validates and normalises a BrickSpec (an object, or the JSON text of one). Returns {spec, errors}; the
@@ -209,44 +288,9 @@ function validateSpec(raw) {
   }
   if (!isObj(s)) return { spec: null, errors: ["spec must be a JSON object"] };
   unknownFields(s, SPEC_FIELDS, "spec", errors);
-  const out = { tiers: [], roof: { type: "flat", height_m: 0, scale: 1 }, twist_deg: 0, taper_top: 0, courtyard_inset_m: 0, towers: [], colours: {}, bands_every_m: 0 };
-
-  if (!("tiers" in s)) errors.push("spec.tiers is required (a list of {top_m, inset_m | scale}, from the ground up)");
-  else if (!Array.isArray(s.tiers) || s.tiers.length === 0) errors.push("spec.tiers must be a non-empty list");
-  else if (s.tiers.length > MAX_TIERS) errors.push(`spec.tiers has ${s.tiers.length} tiers; at most ${MAX_TIERS}`);
-  else {
-    let prev = 0;
-    s.tiers.forEach((t, i) => {
-      const w = `tiers[${i}]`;
-      if (!isObj(t)) { errors.push(`${w} must be an object {top_m, inset_m | scale}`); return; }
-      unknownFields(t, TIER_FIELDS, w, errors);
-      const top = numField(t, "top_m", w, errors, { minExcl: 0, required: true });
-      const inset = numField(t, "inset_m", w, errors, { min: 0 });
-      const scale = numField(t, "scale", w, errors, { minExcl: 0, max: 1 });
-      if ("inset_m" in t && "scale" in t) errors.push(`${w}: give inset_m or scale, not both`);
-      if (top !== undefined) {
-        if (i > 0 && !(top > prev)) errors.push(`${w}.top_m must be greater than tiers[${i - 1}].top_m (${top} <= ${prev}); top_m is strictly increasing`);
-        prev = Math.max(prev, top);
-      }
-      out.tiers.push({ top_m: top, inset_m: inset !== undefined ? inset : undefined, scale: scale !== undefined ? scale : undefined });
-    });
-  }
-
-  if ("roof" in s) {
-    const r = s.roof;
-    if (!isObj(r)) errors.push("spec.roof must be an object {type, height_m, scale}");
-    else {
-      unknownFields(r, ROOF_FIELDS, "roof", errors);
-      if (!("type" in r)) errors.push(`roof.type is required: one of ${ROOF_TYPES.join(", ")}`);
-      else if (!ROOF_TYPES.includes(r.type)) errors.push(`roof.type must be one of ${ROOF_TYPES.join(", ")}, got ${JSON.stringify(r.type)}`);
-      const h = numField(r, "height_m", "roof", errors, { min: 0 });
-      const sc = numField(r, "scale", "roof", errors, { minExcl: 0, max: 1 });
-      out.roof = { type: ROOF_TYPES.includes(r.type) ? r.type : "flat", height_m: h, scale: sc };
-    }
-  }
-  const tw = numField(s, "twist_deg", "spec", errors, { min: -360, max: 360 }); if (tw !== undefined) out.twist_deg = tw;
-  const tp = numField(s, "taper_top", "spec", errors, { min: 0, max: 0.9 }); if (tp !== undefined) out.taper_top = tp;
-  const ci = numField(s, "courtyard_inset_m", "spec", errors, { min: 0 }); if (ci !== undefined) out.courtyard_inset_m = ci;
+  const out = Object.assign(bodyDefaults(), { towers: [], colours: {}, bands_every_m: 0, masses: [], bridges: [] });
+  const hasMasses = Array.isArray(s.masses) && s.masses.length > 0;
+  validateBody(s, "", errors, out, !hasMasses);
   const be = numField(s, "bands_every_m", "spec", errors, { min: 0 }); if (be !== undefined) out.bands_every_m = be;
   if (be !== undefined && be > 0 && be < 1) errors.push(`spec.bands_every_m must be 0 (none) or >= 1 m, got ${be}`);
 
@@ -265,6 +309,56 @@ function validateSpec(raw) {
       const roof = t.roof === undefined ? "flat" : t.roof;
       if (!TOWER_ROOFS.includes(roof)) errors.push(`${w}.roof must be one of ${TOWER_ROOFS.join(", ")}, got ${JSON.stringify(t.roof)}`);
       out.towers.push({ u, v, r_m: r, height_m: h, roof, roof_height_m: rh });
+    });
+  }
+  if ("masses" in s) {
+    if (!Array.isArray(s.masses)) errors.push("spec.masses must be a list of {part | rect | circle | poly, tiers, roof, ...}");
+    else if (s.masses.length > MAX_MASSES) errors.push(`spec.masses has ${s.masses.length} masses; at most ${MAX_MASSES}`);
+    else s.masses.forEach((m, i) => {
+      const w = `masses[${i}]`;
+      if (!isObj(m)) { errors.push(`${w} must be an object {part | rect | circle | poly, tiers, roof}`); return; }
+      unknownFields(m, MASS_FIELDS, w, errors);
+      const o = bodyDefaults();
+      const shapes = MASS_SHAPES.filter(k => k in m);
+      if (shapes.length !== 1) errors.push(`${w} needs exactly one of ${MASS_SHAPES.join(", ")} (its sub-footprint), got ${shapes.length ? shapes.join(" + ") : "none"}`);
+      const nums = (v, n) => Array.isArray(v) && v.length === n && v.every(isNum);
+      if ("part" in m) {
+        if (!nums(m.part, 2) || !(m.part[0] >= 0 && m.part[1] <= 1 && m.part[1] > m.part[0])) errors.push(`${w}.part must be [f0, f1] with 0 <= f0 < f1 <= 1 (a strip along the footprint's long axis), got ${JSON.stringify(m.part)}`);
+        else o.part = m.part.slice();
+      }
+      if ("rect" in m) {
+        if (!nums(m.rect, 4) || !(m.rect[0] < m.rect[2] && m.rect[1] < m.rect[3]) || m.rect.some(v => v < -1 || v > 2)) errors.push(`${w}.rect must be [u0, v0, u1, v1] (fractions of the footprint's bounding box, u0 < u1, v0 < v1, each in -1..2), got ${JSON.stringify(m.rect)}`);
+        else o.rect = m.rect.slice();
+      }
+      if ("circle" in m) {
+        if (!nums(m.circle, 3) || !(m.circle[2] > 0) || m.circle[0] < -1 || m.circle[0] > 2 || m.circle[1] < -1 || m.circle[1] > 2) errors.push(`${w}.circle must be [u, v, r_m] (centre as bbox fractions in -1..2, radius in metres > 0), got ${JSON.stringify(m.circle)}`);
+        else o.circle = m.circle.slice();
+      }
+      if ("poly" in m) {
+        if (!Array.isArray(m.poly) || m.poly.length < 3 || m.poly.length > 32 || !m.poly.every(p => nums(p, 2))) errors.push(`${w}.poly must be [[x, z], ...] (3..32 points, metres in the footprint's local frame)`);
+        else { const q = cleanPolygon(m.poly); if (q.length < 3 || area(q) < 1 || selfIntersects(q)) errors.push(`${w}.poly must be a simple polygon with area >= 1 m2`); else o.poly = m.poly.map(p => p.slice()); }
+      }
+      validateBody(m, w, errors, o, true);
+      out.masses.push(o);
+    });
+  }
+  if ("bridges" in s) {
+    const nm = Array.isArray(s.masses) ? s.masses.length : 0;
+    if (!Array.isArray(s.bridges)) errors.push("spec.bridges must be a list of {from, to, at_m, height_m, width_m}");
+    else if (s.bridges.length > MAX_BRIDGES) errors.push(`spec.bridges has ${s.bridges.length} bridges; at most ${MAX_BRIDGES}`);
+    else s.bridges.forEach((b, i) => {
+      const w = `bridges[${i}]`;
+      if (!isObj(b)) { errors.push(`${w} must be an object {from, to, at_m, height_m, width_m}`); return; }
+      unknownFields(b, BRIDGE_FIELDS, w, errors);
+      const f = numField(b, "from", w, errors, { min: 0, integer: true, required: true });
+      const t = numField(b, "to", w, errors, { min: 0, integer: true, required: true });
+      for (const [k, v] of [["from", f], ["to", t]]) if (v !== undefined && v >= nm) errors.push(`${w}.${k} = ${v} but there ${nm === 1 ? "is 1 mass" : `are ${nm} masses`} (0-based index into spec.masses)`);
+      if (f !== undefined && f === t) errors.push(`${w}: from and to must be different masses`);
+      const at = numField(b, "at_m", w, errors, { min: 0, required: true });
+      const h = numField(b, "height_m", w, errors, { minExcl: 0, required: true });
+      const wd = numField(b, "width_m", w, errors, { minExcl: 0, required: true });
+      const ex = numField(b, "extend_m", w, errors, { min: 0 });
+      out.bridges.push({ from: f, to: t, at_m: at, height_m: h, width_m: wd, extend_m: ex !== undefined ? ex : 0 });
     });
   }
   if ("colours" in s) {
@@ -308,6 +402,195 @@ function validateInput(input) {
 }
 
 // ---------------------------------------------------------------- expansion
+// Principal (long) axis of a polygon: unit vector of the largest second moment of area, from a raster.
+function principalAxis(P) {
+  const b = bbox(P), n = 48, pts = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = b.x0 + (i + 0.5) * b.w / n, z = b.z0 + (j + 0.5) * b.d / n;
+    if (inPoly(x, z, P)) pts.push([x, z]);
+  }
+  if (pts.length < 3) return b.w >= b.d ? [1, 0] : [0, 1];
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, mz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  let sxx = 0, szz = 0, sxz = 0;
+  for (const [x, z] of pts) { sxx += (x - mx) ** 2; szz += (z - mz) ** 2; sxz += (x - mx) * (z - mz); }
+  const th = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  let a = [Math.cos(th), Math.sin(th)];
+  if (a[0] < -1e-9 || (Math.abs(a[0]) <= 1e-9 && a[1] < 0)) a = [-a[0], -a[1]];   // west -> east (or north -> south)
+  return a;
+}
+// Sutherland-Hodgman clip of P by the half-plane {p : (p - o) . n >= 0}.
+function clipHalf(P, o, n) {
+  const out = [], f = p => (p[0] - o[0]) * n[0] + (p[1] - o[1]) * n[1];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], fa = f(a), fb = f(b);
+    if (fa >= 0) out.push(a);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+// A mass's sub-footprint in the footprint's local frame.
+function massPolygon(m, F, FB) {
+  if (m.poly) return cleanPolygon(m.poly);
+  if (m.rect) { const [u0, v0, u1, v1] = m.rect, X = u => FB.x0 + u * FB.w, Z = v => FB.z0 + v * FB.d; return [[X(u0), Z(v0)], [X(u1), Z(v0)], [X(u1), Z(v1)], [X(u0), Z(v1)]]; }
+  if (m.circle) { const [u, v, r] = m.circle, cx = FB.x0 + u * FB.w, cz = FB.z0 + v * FB.d; return Array.from({ length: 32 }, (_, k) => [cx + r * Math.cos(2 * Math.PI * k / 32), cz + r * Math.sin(2 * Math.PI * k / 32)]); }
+  // part: the strip f0..f1 of the footprint along its long axis
+  const a = principalAxis(F), proj = F.map(p => p[0] * a[0] + p[1] * a[1]);
+  const lo = Math.min(...proj), hi = Math.max(...proj), L = hi - lo;
+  const o0 = [a[0] * (lo + m.part[0] * L), a[1] * (lo + m.part[0] * L)], o1 = [a[0] * (lo + m.part[1] * L), a[1] * (lo + m.part[1] * L)];
+  return cleanPolygon(clipHalf(clipHalf(F, o0, a), o1, [-a[0], -a[1]]));
+}
+
+// One body: a footprint polygon F (local metres) with tiers, roof, twist, taper, courtyard, lean and openings.
+// Returns the solid (inside, roof region, mast) in F's frame, plus its extents. The v1 spec is one body on the
+// whole footprint; every mass is another body.
+function makeBody(F, s, warnings, label) {
+  const FB = bbox(F), C = centroid(F), fpMin = Math.min(FB.w, FB.d), pre = label ? `${label}.` : "";
+  let bottom = 0;
+  const tiers = s.tiers.map((t, i) => {
+    let poly = F, method = "full";
+    if (t.inset_m !== undefined && t.inset_m > 0) {
+      const Q = insetPolygon(F, t.inset_m);
+      if (Q) { poly = Q; method = "inset"; }
+      else {
+        const sc = Math.max(0.05, 1 - 2 * t.inset_m / fpMin);
+        poly = scaleAbout(F, C, sc); method = `inset collapsed -> scale ${sc.toFixed(3)}`;
+        warnings.push(`${pre}tiers[${i}]: inset ${t.inset_m} m collapses the footprint; used centroid scale ${sc.toFixed(3)} instead`);
+      }
+    } else if (t.scale !== undefined && t.scale < 1) { poly = scaleAbout(F, C, t.scale); method = "scale"; }
+    const tier = { y0: bottom, y1: t.top_m, poly, method, court: null };
+    bottom = t.top_m;
+    return tier;
+  });
+  const T = bottom, last = tiers[tiers.length - 1];
+  if (s.courtyard_inset_m > 0) {
+    for (const [i, t] of tiers.entries()) {
+      const Q = insetPolygon(t.poly, s.courtyard_inset_m);
+      if (Q && area(Q) > 0.01 * area(t.poly)) t.court = Q;
+      else warnings.push(`${pre}tiers[${i}]: courtyard ring ${s.courtyard_inset_m} m is wider than the tier; tier left solid`);
+    }
+  }
+  const taper = s.taper_top;
+  const taperScale = y => (taper > 0 && y >= last.y0) ? 1 - taper * Math.min(1, (y - last.y0) / Math.max(EPS, last.y1 - last.y0)) : 1;
+  const R = s.roof;
+  const rScale = R.scale !== undefined ? R.scale : (R.type === "spire" ? 0.1 : 1);
+  const roofBase = scaleAbout(last.poly, C, (1 - taper) * rScale), rbMin = minDim(roofBase);
+  const defaultRoofH = { flat: 0, pyramid: 0.4 * rbMin, hip: 0.35 * rbMin, dome: 0.5 * rbMin, spire: 0.15 * T, cone: rbMin, shell: 0.6 * rbMin, ogive: 1.5 * rbMin };
+  const RH = R.height_m !== undefined ? R.height_m : defaultRoofH[R.type];
+  let hipLevels = null;
+  if (R.type === "hip" && RH > 0) {
+    const dmax = maxInset(roofBase), N = 24;
+    hipLevels = [];
+    for (let k = 0; k < N; k++) {
+      const d = dmax * (k + 0.5) / N, Q = d > 0 ? insetPolygon(roofBase, d) : roofBase;
+      hipLevels.push(Q || scaleAbout(roofBase, C, Math.max(0.02, 1 - (k + 0.5) / N)));
+    }
+  }
+  // ogive: tangent-ogive profile (radius 1 at the base, 0 at the tip) with a small rounded cap; a squat ogive
+  // (height < base radius) is a dome
+  const ogiveScale = u => {
+    const k = RH / Math.max(EPS, 0.5 * rbMin);
+    let sc;
+    if (k <= 1) sc = Math.sqrt(Math.max(0, 1 - u * u));
+    else { const rho = (1 + k * k) / 2; sc = Math.sqrt(Math.max(0, rho * rho - (u * k) ** 2)) - (rho - 1); }
+    return Math.max(sc, 0.3 * Math.sqrt(Math.max(0, 1 - u * u)) * (u > 0.85 ? 1 : 0));
+  };
+  // shell: `count` sail shells along the bearing dir_deg (the direction their tall mouths face), overlapping,
+  // each a sail whose ridge falls from the tall mouth to the back, with a pointed-arch section; the first (front)
+  // shell is the tallest.
+  let shells = null;
+  if (R.type === "shell" && RH > 0) {
+    const b = R.dir_deg * DEG, ax = [Math.sin(b), -Math.cos(b)], lat = [-ax[1], ax[0]];
+    const pa = roofBase.map(p => p[0] * ax[0] + p[1] * ax[1]), pl = roofBase.map(p => p[0] * lat[0] + p[1] * lat[1]);
+    const a0 = Math.min(...pa), a1 = Math.max(...pa), l0 = Math.min(...pl), l1 = Math.max(...pl);
+    const n = R.count, step = 0.75, L = (a1 - a0) / (1 + step * (n - 1));
+    shells = { ax, lat, list: Array.from({ length: n }, (_, k) => ({ front: a1 - k * step * L, L, h: RH * Math.pow(0.8, k), half: 0.5 * (l1 - l0) * Math.pow(0.9, k), lc: 0.5 * (l0 + l1) })) };
+  }
+  const inShell = (x, z, y) => {
+    const a = x * shells.ax[0] + z * shells.ax[1], l = x * shells.lat[0] + z * shells.lat[1];
+    for (const sh of shells.list) {
+      const t = (sh.front - a) / sh.L;
+      if (t < 0 || t > 1) continue;
+      const Hm = sh.h * (1 - t);   // ridge falls linearly from the mouth to the back
+      if (y >= Hm) continue;
+      const half = sh.half * Math.pow(1 - t * t, 0.3) * Math.pow(1 - y / Hm, 0.7);   // pointed-arch section
+      if (Math.abs(l - sh.lc) < half) return true;
+    }
+    return false;
+  };
+  const roofCourt = (s.courtyard_inset_m > 0 && ["flat", "pyramid", "hip"].includes(R.type)) ? last.court : null;
+  const twist = s.twist_deg;
+  const angleAt = y => twist * Math.min(1, Math.max(0, y) / T) * DEG;
+  // lean: the body is sheared so its top moves toward the compass bearing lean_dir_deg (0 north, 90 east)
+  const lt = Math.tan((s.lean_deg || 0) * DEG), lb = (s.lean_dir_deg || 0) * DEG;
+  const lean = lt > 0 ? [lt * Math.sin(lb), -lt * Math.cos(lb)] : null;
+  // openings: passages cut right through the body (face n/s = north-south passages spread along x; e/w = along z;
+  // ne/sw, nw/se = diagonal passages spread along the other diagonal), `count` evenly spaced with equal piers
+  // between them and at both ends
+  const R2 = Math.SQRT1_2, SPREAD = { n: [1, 0], s: [1, 0], e: [0, 1], w: [0, 1], ne: [R2, R2], sw: [R2, R2], nw: [R2, -R2], se: [R2, -R2] };
+  const cuts = (s.openings || []).map((o, i) => {
+    const q = SPREAD[o.face], pr = F.map(p => p[0] * q[0] + p[1] * q[1]), lo = Math.min(...pr), span = Math.max(...pr) - lo;
+    let w = o.width_m;
+    if (o.count * w > 0.95 * span) { w = 0.95 * span / o.count; warnings.push(`${pre}openings[${i}]: ${o.count} x ${o.width_m} m does not fit the ${+span.toFixed(1)} m face; width ${+w.toFixed(1)} m used`); }
+    const pier = (span - o.count * w) / (o.count + 1);
+    return { q, w, h: o.height_m, arch: o.kind === "arch", centres: Array.from({ length: o.count }, (_, k) => lo + pier * (k + 1) + w * (k + 0.5)) };
+  });
+  const inCut = (x, z, y) => {
+    for (const c of cuts) {
+      const q = x * c.q[0] + z * c.q[1];
+      for (const m of c.centres) {
+        const d = Math.abs(q - m), r = c.w / 2;
+        if (d >= r) continue;
+        if (!c.arch) { if (y < c.h) return true; continue; }
+        const spring = Math.max(0, c.h - r);
+        if (y < spring || (y - spring) ** 2 + d * d < r * r) return true;
+      }
+    }
+    return false;
+  };
+  const top = T + RH;
+
+  function inBody(x0, z0, y) {   // the body's own frame, before lean
+    if (y < 0) return false;
+    if (cuts.length && inCut(x0, z0, y)) return false;
+    let qx = x0, qz = z0;
+    if (twist) { const a = -angleAt(y), dx = x0 - C[0], dz = z0 - C[1]; qx = C[0] + dx * Math.cos(a) - dz * Math.sin(a); qz = C[1] + dx * Math.sin(a) + dz * Math.cos(a); }
+    if (y < T) {
+      for (const t of tiers) {
+        if (y < t.y0 || y >= t.y1) continue;
+        let px = qx, pz = qz;
+        if (t === last && taper > 0) { const sc = taperScale(y); px = C[0] + (qx - C[0]) / sc; pz = C[1] + (qz - C[1]) / sc; }
+        return inPoly(px, pz, t.poly) && !(t.court && inPoly(px, pz, t.court));
+      }
+      return false;
+    }
+    if (RH <= 0 || y >= T + RH) return false;
+    const u = (y - T) / RH;
+    const inScaled = sc => sc > EPS && inPoly(C[0] + (qx - C[0]) / sc, C[1] + (qz - C[1]) / sc, roofBase);
+    const court = roofCourt ? inPoly(qx, qz, scaleAbout(roofCourt, C, (1 - taper))) : false;
+    switch (R.type) {
+      case "flat": return inPoly(qx, qz, roofBase) && !court;
+      case "pyramid": case "spire": return inScaled(1 - u) && !court;
+      case "dome": return inScaled(Math.sqrt(Math.max(0, 1 - u * u)));
+      case "ogive": return inScaled(ogiveScale(u));
+      case "shell": return inShell(qx, qz, y - T);
+      case "cone": { const r0 = 0.5 * rbMin * (1 - u); return (qx - C[0]) ** 2 + (qz - C[1]) ** 2 < r0 * r0; }
+      case "hip": { const Q = hipLevels[Math.min(hipLevels.length - 1, Math.floor(u * hipLevels.length))]; return inPoly(qx, qz, Q) && !court; }
+    }
+    return false;
+  }
+  const unlean = (x, z, y) => lean ? [x - lean[0] * y, z - lean[1] * y] : [x, z];
+  const pointed = ["pyramid", "spire", "cone"].includes(R.type) && RH > 0;
+  // extents in F's frame: the footprint bbox (v1), widened by the lean at the top
+  const ext = { x0: FB.x0, z0: FB.z0, x1: FB.x1, z1: FB.z1 };
+  if (lean) { const dx = lean[0] * top, dz = lean[1] * top; ext.x0 += Math.min(0, dx); ext.x1 += Math.max(0, dx); ext.z0 += Math.min(0, dz); ext.z1 += Math.max(0, dz); }
+  return {
+    F, C, T, RH, top, tiers, rbMin, pointed, ext, roofType: R.type,
+    inside(x, z, y) { const [a, b] = unlean(x, z, y); return inBody(a, b, y); },
+    isRoof(x, z, y) { if (y < T) return false; const [a, b] = unlean(x, z, y); return inBody(a, b, y); },
+    inMast(x, z, y, half, inCell) { if (!pointed || y < T || y >= T + RH) return false; const [a, b] = unlean(x, z, y); return !inCut(a, b, y) && inCell(a - C[0], b - C[1], half); },
+  };
+}
+
 // input: {name, city?, height_m, footprint_m: [[x,z],...], spec: {...} | "json text"}
 // returns {entry, errors, warnings, info}; entry is null when errors is non-empty.
 function expand(input) {
@@ -321,57 +604,37 @@ function expand(input) {
   // footprint to the local origin (min corner at 0,0)
   const b0 = bbox(iv.poly);
   const F = iv.poly.map(([x, z]) => [x - b0.x0, z - b0.z0]);
-  const FB = bbox(F), C = centroid(F), fpMin = Math.min(FB.w, FB.d);
+  const FB = bbox(F), C = centroid(F);
 
-  // tiers: footprint shrunk by inset (polygon offset) or scale (about the footprint centroid)
-  let bottom = 0;
-  const tiers = spec.tiers.map((t, i) => {
-    let poly = F, method = "full";
-    if (t.inset_m !== undefined && t.inset_m > 0) {
-      const Q = insetPolygon(F, t.inset_m);
-      if (Q) { poly = Q; method = "inset"; }
-      else {
-        const s = Math.max(0.05, 1 - 2 * t.inset_m / fpMin);
-        poly = scaleAbout(F, C, s); method = `inset collapsed -> scale ${s.toFixed(3)}`;
-        warnings.push(`tiers[${i}]: inset ${t.inset_m} m collapses the footprint; used centroid scale ${s.toFixed(3)} instead`);
-      }
-    } else if (t.scale !== undefined && t.scale < 1) { poly = scaleAbout(F, C, t.scale); method = "scale"; }
-    const tier = { y0: bottom, y1: t.top_m, poly, method, court: null };
-    bottom = t.top_m;
-    return tier;
+  // bodies: the main one on the whole footprint (when the spec has tiers), then one per mass
+  const bodies = [];
+  const main = spec.tiers.length ? makeBody(F, spec, warnings, "") : null;
+  if (main) bodies.push(main);
+  const masses = spec.masses.map((m, i) => {
+    const P = massPolygon(m, F, FB);
+    if (P.length < 3 || area(P) < 1 || selfIntersects(P)) { warnings.push(`masses[${i}]: empty sub-footprint, skipped`); return null; }
+    const b = makeBody(P, m, warnings, `masses[${i}]`);
+    bodies.push(b);
+    return b;
   });
-  const T = bottom;   // top of the tiers
-  const last = tiers[tiers.length - 1];
-
-  // courtyard: every tier keeps a ring of courtyard_inset_m inside its own outline
-  if (spec.courtyard_inset_m > 0) {
-    for (const [i, t] of tiers.entries()) {
-      const Q = insetPolygon(t.poly, spec.courtyard_inset_m);
-      if (Q && area(Q) > 0.01 * area(t.poly)) t.court = Q;
-      else warnings.push(`tiers[${i}]: courtyard ring ${spec.courtyard_inset_m} m is wider than the tier; tier left solid`);
+  // bridges: boxes between two masses' centroids, from at_m up by height_m, width_m wide, extend_m past both ends
+  const bridges = spec.bridges.map(b => {
+    const A = masses[b.from], B = masses[b.to];
+    if (!A || !B) return null;
+    let d = [B.C[0] - A.C[0], B.C[1] - A.C[1]];
+    const L = Math.hypot(d[0], d[1]) || 1; d = [d[0] / L, d[1] / L];
+    return { o: [A.C[0] - d[0] * b.extend_m, A.C[1] - d[1] * b.extend_m], d, n: [-d[1], d[0]], len: L + 2 * b.extend_m, half: b.width_m / 2, y0: b.at_m, y1: b.at_m + b.height_m };
+  }).filter(Boolean);
+  const inBridge = (x, z, y) => {
+    for (const b of bridges) {
+      if (y < b.y0 || y >= b.y1) continue;
+      const px = x - b.o[0], pz = z - b.o[1], a = px * b.d[0] + pz * b.d[1], l = px * b.n[0] + pz * b.n[1];
+      if (a >= 0 && a <= b.len && Math.abs(l) < b.half) return true;
     }
-  }
-
-  // taper: the top tier shrinks linearly to (1 - taper_top) of its size at its top, about the centroid
-  const taper = spec.taper_top;
-  const taperScale = y => (taper > 0 && y >= last.y0) ? 1 - taper * Math.min(1, (y - last.y0) / Math.max(EPS, last.y1 - last.y0)) : 1;
-
-  // roof on the last tier (after taper), its base scaled by roof.scale about the centroid
-  const R = spec.roof;
-  const rScale = R.scale !== undefined ? R.scale : (R.type === "spire" ? 0.1 : 1);
-  const roofBase = scaleAbout(last.poly, C, (1 - taper) * rScale), rbMin = minDim(roofBase);
-  const defaultRoofH = { flat: 0, pyramid: 0.4 * rbMin, hip: 0.35 * rbMin, dome: 0.5 * rbMin, spire: 0.15 * T, cone: rbMin };
-  const RH = R.height_m !== undefined ? R.height_m : defaultRoofH[R.type];
-  let hipLevels = null;
-  if (R.type === "hip" && RH > 0) {
-    const dmax = maxInset(roofBase), N = 24;
-    hipLevels = [];
-    for (let k = 0; k < N; k++) {
-      const d = dmax * (k + 0.5) / N, Q = d > 0 ? insetPolygon(roofBase, d) : roofBase;
-      hipLevels.push(Q || scaleAbout(roofBase, C, Math.max(0.02, 1 - (k + 0.5) / N)));
-    }
-  }
-  const roofCourt = (spec.courtyard_inset_m > 0 && ["flat", "pyramid", "hip"].includes(R.type)) ? last.court : null;
+    return false;
+  };
+  const T = main ? main.T : Math.max(...bodies.map(b => b.T));
+  const RH = main ? main.RH : 0;
 
   // towers: round shafts at bbox-relative (u, v), with an optional roof
   const towers = spec.towers.map(t => {
@@ -379,17 +642,21 @@ function expand(input) {
     return { cx: FB.x0 + t.u * FB.w, cz: FB.z0 + t.v * FB.d, r: t.r_m, h: t.height_m, roof: t.roof, rh };
   });
 
-  // site: the bounding box of the footprint and the towers, shifted so the minimum corner is (0, 0)
+  // site: the bounding box of the footprint, the bodies (with lean), bridges and towers, min corner at (0, 0)
   let sx0 = 0, sz0 = 0, sx1 = FB.w, sz1 = FB.d;
+  for (const b of bodies) { sx0 = Math.min(sx0, b.ext.x0); sz0 = Math.min(sz0, b.ext.z0); sx1 = Math.max(sx1, b.ext.x1); sz1 = Math.max(sz1, b.ext.z1); }
+  for (const b of bridges) for (const s of [0, b.len]) for (const l of [-b.half, b.half]) {
+    const x = b.o[0] + b.d[0] * s + b.n[0] * l, z = b.o[1] + b.d[1] * s + b.n[1] * l;
+    sx0 = Math.min(sx0, x); sz0 = Math.min(sz0, z); sx1 = Math.max(sx1, x); sz1 = Math.max(sz1, z);
+  }
   for (const t of towers) { sx0 = Math.min(sx0, t.cx - t.r); sz0 = Math.min(sz0, t.cz - t.r); sx1 = Math.max(sx1, t.cx + t.r); sz1 = Math.max(sz1, t.cz + t.r); }
   const shift = [-sx0, -sz0];
-  const topAll = Math.max(T + RH, ...towers.map(t => t.h + t.rh));
+  const topBodies = Math.max(...bodies.map(b => b.top), ...bridges.map(b => b.y1));
+  const topAll = Math.max(topBodies, ...towers.map(t => t.h + t.rh));
   const site = { width: +(sx1 - sx0).toFixed(3), depth: +(sz1 - sz0).toFixed(3), height: +topAll.toFixed(3) };
-  if (Math.abs(T + RH - H) > 0.25 * H) warnings.push(`tiers top (${T} m) + roof (${+RH.toFixed(1)} m) = ${+(T + RH).toFixed(1)} m, far from height_m ${H} m`);
-  const twist = spec.twist_deg;
-  const angleAt = y => twist * Math.min(1, Math.max(0, y) / T) * DEG;
+  if (main && !spec.masses.length) { if (Math.abs(T + RH - H) > 0.25 * H) warnings.push(`tiers top (${T} m) + roof (${+RH.toFixed(1)} m) = ${+(T + RH).toFixed(1)} m, far from height_m ${H} m`); }
+  else if (Math.abs(topBodies - H) > 0.25 * H) warnings.push(`tallest mass / bridge top ${+topBodies.toFixed(1)} m is far from height_m ${H} m`);
 
-  // The solid: (x, z, y) in site metres -> inside?
   function inTowers(x, z, y) {
     for (const t of towers) {
       const dx = x - t.cx, dz = z - t.cz, r2 = dx * dx + dz * dz;
@@ -403,59 +670,34 @@ function expand(input) {
     }
     return false;
   }
-  function inMass(x, z, y) {   // footprint frame (towers excluded)
-    if (y < 0) return false;
-    let qx = x, qz = z;
-    if (twist) { const a = -angleAt(y), dx = x - C[0], dz = z - C[1]; qx = C[0] + dx * Math.cos(a) - dz * Math.sin(a); qz = C[1] + dx * Math.sin(a) + dz * Math.cos(a); }
-    if (y < T) {
-      for (const t of tiers) {
-        if (y < t.y0 || y >= t.y1) continue;
-        let px = qx, pz = qz;
-        if (t === last && taper > 0) { const s = taperScale(y); px = C[0] + (qx - C[0]) / s; pz = C[1] + (qz - C[1]) / s; }
-        return inPoly(px, pz, t.poly) && !(t.court && inPoly(px, pz, t.court));
-      }
-      return false;
-    }
-    if (RH <= 0 || y >= T + RH) return false;
-    const u = (y - T) / RH;
-    const inScaled = s => s > EPS && inPoly(C[0] + (qx - C[0]) / s, C[1] + (qz - C[1]) / s, roofBase);
-    const court = roofCourt ? inPoly(qx, qz, scaleAbout(roofCourt, C, (1 - taper))) : false;
-    switch (R.type) {
-      case "flat": return inPoly(qx, qz, roofBase) && !court;
-      case "pyramid": case "spire": return inScaled(1 - u) && !court;
-      case "dome": return inScaled(Math.sqrt(Math.max(0, 1 - u * u)));
-      case "cone": { const r0 = 0.5 * rbMin * (1 - u); return (qx - C[0]) ** 2 + (qz - C[1]) ** 2 < r0 * r0; }
-      case "hip": { const Q = hipLevels[Math.min(hipLevels.length - 1, Math.floor(u * hipLevels.length))]; return inPoly(qx, qz, Q) && !court; }
-    }
-    return false;
-  }
+  const inBodies = (x, z, y) => { for (const b of bodies) if (b.inside(x, z, y)) return true; return false; };
   // Pointed roofs (pyramid, spire, cone) and tower spires/cones end in a one-stud mast up to their tip, so a thin
   // spire still reaches its height at coarse scales instead of vanishing between stud centres.
-  const pointed = ["pyramid", "spire", "cone"].includes(R.type) && RH > 0;
   // half-open with a small tolerance: when the centre falls exactly between two stud centres, exactly one is taken
   const inCell = (dx, dz, half) => dx >= -half - 1e-7 && dx < half - 1e-7 && dz >= -half - 1e-7 && dz < half - 1e-7;
   const solidFor = mps => (x, z, y) => {
     const fx = x - shift[0], fz = z - shift[1];
-    if (inMass(fx, fz, y) || inTowers(fx, fz, y)) return true;
+    if (inBodies(fx, fz, y) || inTowers(fx, fz, y) || (bridges.length && inBridge(fx, fz, y))) return true;
     if (!(mps > 0)) return false;
-    if (pointed && y >= T && y < T + RH && inCell(fx - C[0], fz - C[1], mps / 2)) return true;
+    for (const b of bodies) if (b.inMast(fx, fz, y, mps / 2, inCell)) return true;
     for (const t of towers) if ((t.roof === "spire" || t.roof === "cone") && y >= t.h && y < t.h + t.rh && inCell(fx - t.cx, fz - t.cz, mps / 2)) return true;
     return false;
   };
-  // roof colour region: the roof above the tiers, and tower roofs
+  // roof colour region: each body's roof above its tiers, and tower roofs
   const isRoof = (x, z, y) => {
     const fx = x - shift[0], fz = z - shift[1];
-    if (y >= T && inMass(fx, fz, y)) return true;
+    for (const b of bodies) if (b.isRoof(fx, fz, y)) return true;
     for (const t of towers) if (y >= t.h && (fx - t.cx) ** 2 + (fz - t.cz) ** 2 < t.r * t.r) return true;
     return false;
   };
 
   // colours
   const col = Object.assign({}, DEFAULT_COLOURS, spec.colours);
-  const tierTops = tiers.map(t => t.y1);
+  const tierTops = [];
+  for (const b of bodies) for (const t of b.tiers) if (t.y1 < b.T + 1e-9 && t.y1 !== b.T) tierTops.push(t.y1);
   const bandEvery = spec.bands_every_m;
   const onBand = (h, step) => bandEvery > 0 && h > step && Math.floor(h / bandEvery) !== Math.floor((h + step) / bandEvery);
-  const nearTierTop = (h, step) => tierTops.some(top => top < T + 1e-9 && h < top && h >= top - step && top !== T);
+  const nearTierTop = (h, step) => tierTops.some(top => h < top && h >= top - step);
   const scheme = {
     wall: col.wall, trim: col.trim, roof: col.roof, base: col.base, glass: col.glass, storeyM: 3.6, glassRatio: 0.5,
     // compiler versions >= 0.1: roof region in the roof colour, horizontal bands in the trim colour
@@ -477,24 +719,27 @@ function expand(input) {
     return col.wall;
   }
 
+  const roundRoofs = ["dome", "cone", "ogive", "shell"];
   const entry = {
     name: input.name, city: input.city || "", site, scheme, facade,
-    rounded: spec.roof.type === "dome" || spec.roof.type === "cone" || towers.length > 0,
+    rounded: bodies.some(b => roundRoofs.includes(b.roofType)) || towers.length > 0 || spec.masses.some(m => m.circle),
     build(gridInfo) { return solidFor(gridInfo && gridInfo.metersPerStud); },
     brickspec: spec,
   };
+  const bodyInfo = b => ({ tiers: b.tiers.map(t => ({ y0: t.y0, y1: t.y1, method: t.method, area_m2: +area(t.poly).toFixed(1), court_area_m2: t.court ? +area(t.court).toFixed(1) : 0 })) });
   const info = {
     site, shift, centroid: C.map(v => +v.toFixed(3)), tiers_top_m: T, roof_height_m: +RH.toFixed(3), height_m: H,
     footprint_local: F.map(p => [+p[0].toFixed(3), +p[1].toFixed(3)]),
-    tiers: tiers.map(t => ({ y0: t.y0, y1: t.y1, method: t.method, area_m2: +area(t.poly).toFixed(1), court_area_m2: t.court ? +area(t.court).toFixed(1) : 0 })),
+    tiers: main ? bodyInfo(main).tiers : [],
     towers: towers.map(t => ({ cx: +t.cx.toFixed(2), cz: +t.cz.toFixed(2), r: t.r, h: t.h, roof: t.roof, roof_h: t.rh })),
     spec,
   };
+  if (spec.masses.length) info.masses = masses.map(b => b && { ...bodyInfo(b), top_m: +b.top.toFixed(2), footprint_local: b.F.map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]) });
   return { entry, errors: [], warnings, info };
 }
 
 module.exports = { expand, validateSpec, validateInput, insetPolygon, maxInset, cleanPolygon, signedArea, area, centroid, bbox,
-  inPoly, colourCode, COLOURS, ROOF_TYPES, SPEC_FIELDS, stripFences };
+  inPoly, colourCode, COLOURS, ROOF_TYPES, SPEC_FIELDS, stripFences, principalAxis };
 
 if (require.main === module) {
   const fs = require("node:fs");

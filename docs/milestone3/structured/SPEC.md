@@ -1,4 +1,4 @@
-# BrickSpec v1: the structured output of the small model
+# BrickSpec (v1 + v2): the structured output of the small model
 
 Why: free-form JS made the 0.5B student invent geometry (and copy numbers into the wrong slots), so it produced
 valid-but-wrong boxes. In BrickSpec the **real footprint is an input**, never generated; the student only decides the
@@ -96,6 +96,56 @@ Example: `src/compiler/js/examples/esb.spec.json`. Tests: `src/compiler/tests/te
 - **bands_every_m**: 0 (none) or >= 1.
 - The footprint must be a simple polygon (3..256 points, area >= 1 m2); a self-intersecting footprint is an error.
 - A warning (not an error) when tiers top + roof height differs from `height_m` by more than 25%.
+
+## BrickSpec v2 (additions; every v1 spec is a v2 spec and expands identically)
+
+Added only for landmarks that v1 could not draw recognisably (visual review: Petronas, Marina Bay Sands,
+Brandenburg Gate, Eiffel, Pisa, Gherkin, CCTV, Arc de Triomphe). Example (Petronas):
+
+```json
+{"tiers": [{"top_m": 12, "scale": 1}],
+ "masses": [{"part": [0, 0.42], "tiers": [{"top_m": 175, "scale": 0.9}, {"top_m": 400, "scale": 0.4}], "roof": {"type": "spire", "height_m": 52, "scale": 0.3}},
+            {"part": [0.58, 1], "tiers": [{"top_m": 175, "scale": 0.9}, {"top_m": 400, "scale": 0.4}], "roof": {"type": "spire", "height_m": 52, "scale": 0.3}}],
+ "bridges": [{"from": 0, "to": 1, "at_m": 170, "height_m": 9, "width_m": 6}],
+ "colours": {"wall": "lightgray", "roof": "lightgray"}}
+```
+
+- `masses` (<= 6): independent tier-stacks on the site, each a full body with its own sub-footprint and its own
+  `tiers` (required), `roof`, `twist_deg`, `taper_top`, `courtyard_inset_m`, `lean_deg`, `lean_dir_deg`, `openings`.
+  The sub-footprint is exactly one of:
+  `part: [f0, f1]` the strip of the real footprint between fractions f0 < f1 of its long (principal) axis, clipped to
+  the footprint (twin / triple towers on one plot); `rect: [u0, v0, u1, v1]` and `circle: [u, v, r_m]` in fractions
+  of the footprint's bounding box (-1..2, so a mass may stand beside the plot); `poly: [[x, z], ...]` (3..32 points,
+  metres in the footprint's local frame, min corner 0,0). Tiers scale/inset relative to the mass's own sub-footprint.
+  With `masses`, the top-level `tiers` become optional (a podium on the whole footprint when given). The site grows
+  to contain every mass.
+- `bridges` (<= 4): `{from, to, at_m, height_m, width_m, extend_m?}`: a box between the ground centroids of masses
+  `from` and `to` (0-based indexes into `masses`), from `at_m` up by `height_m`, `width_m` wide, extended
+  `extend_m` (default 0) past both ends (skybridge; Marina Bay's SkyPark deck with `extend_m` cantilevers; CCTV's
+  base and top links).
+- `lean_deg` (0..30) + `lean_dir_deg` (compass bearing the top moves toward: 0 north, 90 east, 180 south,
+  270 west): the body is sheared, the top shifted by `height x tan(lean)` (Pisa: 4-5.5 deg, 180). Pointed-roof masts
+  follow the lean; the site grows to contain it.
+- `openings` (<= 4): `{face, count, width_m, height_m, kind}`, passages cut right through the body from the ground:
+  `face` n/s = north-south passages spread east-west, e/w = east-west passages spread north-south, ne/sw and nw/se =
+  diagonal passages (for footprints rotated 45 deg, e.g. Eiffel's legs). `count` 1..12 (default 1), evenly spaced
+  with equal piers between them and at both ends (if they do not fit, the width is reduced with a warning);
+  `kind` arch (default: straight jambs, semicircular head of radius width/2, apex at `height_m`) or rect.
+  Brandenburg: `{"face": "e", "count": 5, "width_m": 4.5, "height_m": 13, "kind": "rect"}`; Eiffel: one ne and one
+  nw arch on the tapered body leave four legs.
+- roof types `ogive` and `shell`:
+  `ogive` = tangent-ogive profile (bullet / Gherkin): radius 1 at the base to 0 at `height_m`, a small rounded cap;
+  a squat ogive (height < base half-width) is a dome. Default height 1.5 x the base's short side.
+  `shell` = `count` (1..6, default 3) sail shells along the bearing `dir_deg` (default 0 = mouths face north), each
+  ridge falling linearly from its tall mouth to the back with a pointed-arch section, overlapping (step 0.75 shell
+  length), each next one 0.8 x as tall. `count` and `dir_deg` are only allowed on shells. Default height 0.6 x the
+  short side.
+- Validation stays strict: unknown fields (with suggestions such as `lean` -> `lean_deg`), exactly one sub-footprint
+  per mass, bridge indexes in range, counts and ranges are errors, all listed at once.
+- `brickspec.json` gains `masses` (tiers, top, sub-footprint per mass). A height warning compares the tallest
+  mass / bridge with `height_m` when masses are used.
+- Known limit (visual review): `shell` still reads as a white heap at 600 pieces (Sydney Opera House stays out of
+  the teacher set); `lean` shows as a few one-stud steps on small towers at 600 pieces.
 
 ## Scoring (shape first)
 

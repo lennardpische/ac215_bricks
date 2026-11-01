@@ -278,3 +278,77 @@ def test_bad_footprint_and_engine_combination(tmp_path):
     assert r.returncode != 0 and "--spec-input" in r.stderr
     r = run(tmp_path, "pipeline", "--spec-input", str(tmp_path / "nope.json"))
     assert r.returncode != 0 and "not found" in r.stderr
+
+
+# ---------------------------------------------------------------- BrickSpec v2 (masses, bridges, lean, openings, shell, ogive)
+# Each case compiles valid and non-empty; the renders were checked by eye (docs/milestone3/structured/teacher-v2-gallery.png).
+def heights_at(model):
+    return columns(model)
+
+
+def compile_v2(tmp_path, name, spec, fp, h):
+    res = compile_spec(tmp_path, name, spec, fp, h)
+    assert res["validation"]["valid"], res["validation"]
+    assert len(res["model"]["bricks"]) > 0
+    return res
+
+
+def test_v2_twin_masses_and_skybridge(tmp_path):
+    fp = [[0, 0], [100, 0], [100, 30], [0, 30]]
+    tower = {"tiers": [{"top_m": 150, "scale": 0.9}, {"top_m": 180, "scale": 0.6}], "roof": {"type": "spire", "height_m": 30}}
+    spec = {"tiers": [{"top_m": 10}], "masses": [dict(part=[0, 0.4], **tower), dict(part=[0.6, 1], **tower)],
+            "bridges": [{"from": 0, "to": 1, "at_m": 80, "height_m": 6, "width_m": 6}]}
+    res = compile_v2(tmp_path, "twins", spec, fp, 210)
+    top = columns(res["model"])
+    xs = sorted({x for (x, z), t in top.items() if t > 0.8 * max(top.values())})
+    # two separate tall towers: a gap in x between the tall columns
+    assert max(b - a for a, b in zip(xs, xs[1:])) > 3
+    assert len(res["info"]["masses"]) == 2
+
+
+def test_v2_masses_without_main_tiers_rect_and_circle(tmp_path):
+    spec = {"masses": [{"rect": [0, 0, 0.3, 1], "tiers": [{"top_m": 60}]}, {"circle": [0.8, 0.5, 8], "tiers": [{"top_m": 40}], "roof": {"type": "dome"}}]}
+    compile_v2(tmp_path, "mr", spec, RECT, 60)
+
+
+def test_v2_lean_moves_the_top(tmp_path):
+    fp = [[0, 0], [16, 0], [16, 16], [0, 16]]
+    res = compile_v2(tmp_path, "lean", {"tiers": [{"top_m": 56}], "lean_deg": 8, "lean_dir_deg": 180}, fp, 56)
+    m = res["model"]
+    ymax = max(b["y"] + b["h"] for b in m["bricks"])
+    def zc(sel):
+        cells = [(b["z"] + b["d"] / 2) for b in m["bricks"] if sel(b)]
+        return sum(cells) / len(cells)
+    assert zc(lambda b: b["y"] >= 0.8 * ymax) > zc(lambda b: b["y"] < 0.2 * ymax) + 1   # leans south (+z)
+
+
+def test_v2_openings_cut_passages(tmp_path):
+    fp = [[0, 0], [60, 0], [60, 12], [0, 12]]
+    res = compile_v2(tmp_path, "gate", {"tiers": [{"top_m": 20}], "openings": [{"face": "n", "count": 5, "width_m": 6, "height_m": 12, "kind": "arch"}]}, fp, 20)
+    m = res["model"]
+    low = {(x, z) for b in m["bricks"] if 1 <= b["y"] <= 3 for x in range(b["x"], b["x"] + b["w"]) for z in range(b["z"], b["z"] + b["d"])}
+    top = columns(m)
+    assert len(low) < 0.75 * len(top)   # ground level has passages, the attic above is full
+
+
+def test_v2_shell_and_ogive_roofs(tmp_path):
+    compile_v2(tmp_path, "shell", {"tiers": [{"top_m": 8}], "roof": {"type": "shell", "height_m": 30, "count": 3, "dir_deg": 180}}, RECT, 38)
+    res = compile_v2(tmp_path, "ogive", {"tiers": [{"top_m": 40}], "roof": {"type": "ogive", "height_m": 100}},
+                     [[28 + 28 * math.cos(a * math.pi / 8), 28 + 28 * math.sin(a * math.pi / 8)] for a in range(16)], 140)
+    assert max(b["y"] + b["h"] for b in res["model"]["bricks"]) > 0
+
+
+@pytest.mark.parametrize("spec,needle", [
+    ({"masses": [{"tiers": [{"top_m": 10}]}]}, "needs exactly one of part, rect, circle, poly"),
+    ({"masses": [{"part": [0.5, 0.2], "tiers": [{"top_m": 10}]}]}, "masses[0].part must be"),
+    ({"masses": [{"rect": [0, 0, 1, 1]}]}, "masses[0].tiers is required"),
+    ({"tiers": [{"top_m": 10}], "bridges": [{"from": 0, "to": 1, "at_m": 5, "height_m": 2, "width_m": 3}]}, "bridges[0].from = 0 but there are 0 masses"),
+    ({"tiers": [{"top_m": 10}], "lean_deg": 45}, "spec.lean_deg must be <= 30"),
+    ({"tiers": [{"top_m": 10}], "openings": [{"face": "up", "width_m": 2, "height_m": 3}]}, "openings[0].face must be one of"),
+    ({"tiers": [{"top_m": 10}], "roof": {"type": "dome", "count": 3}}, 'count and dir_deg are only for type "shell"'),
+    ({"tiers": [{"top_m": 10}], "lean": 4}, 'unknown field "lean" (did you mean "lean_deg"?)'),
+])
+def test_v2_schema_errors(tmp_path, spec, needle):
+    r = compile_spec(tmp_path, "bad", spec, RECT, 60, expect_ok=False)
+    assert r.returncode != 0
+    assert needle in r.stderr, r.stderr
