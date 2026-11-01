@@ -1,0 +1,12 @@
+{
+  "key": "obelisk",
+  "name": "Washington Monument",
+  "city": "Washington, D.C.",
+  "country": "United States",
+  "type": "monument obelisk",
+  "height_m": 169.3,
+  "footprint_m": [[0, 0], [16.8, 0], [16.8, 16.8], [0, 16.8]],
+  "footprint_area_m2": 282.2,
+  "summary": "Marble obelisk on the National Mall, 16.8 m square at the base tapering to 10.5 m at 152 m, capped by a pyramidion. The stone changes shade about 46 m up.",
+  "target_pieces": 400
+}
