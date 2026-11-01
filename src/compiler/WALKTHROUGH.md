@@ -40,6 +40,30 @@ Format details are in `js/ENCODING.md`; commands are in `README.md`.
 `--version` picks the compiler generation: `0` is the Milestone 1 baseline (default); `0.1` to `0.3` add
 detail passes (storey courses with glass, trim bands, ledges, symmetry, landscape). Same program, more detail.
 
+## Engine 2: Brick Studio (Milestone 3)
+
+`compiler pipeline --engine studio --buildings memorial-hall`
+
+Same container, same three steps, same files; `js/run.js` hands the steps to `js/run_studio.js`.
+
+1. **The program** is a Brick Studio design script (`studio/programs/memorial-hall.js`): JavaScript calls on a builder
+   `B` in studs and plates: volumes (`B.box`, `B.walls`, `B.cylinder`), roofs (`B.gable`, `B.hip`), real parts
+   (`B.window`, `B.door`, `B.part`), facade helpers (`B.bands`, `B.ribs`, `B.recessWindows`) and the setting (`B.path`,
+   `B.featureTree`, `B.scatter`, figures, lamps). Reference: `studio/LANGUAGE.md`.
+2. **compile** (`studio/engine/compile.js`, vendored unchanged from Brick Studio): runs the script, turns voxels into
+   real bricks, plates, tiles and slopes in a running bond, checks connectivity and repairs floating parts, and
+   plans sub-builds and steps. No scale search: the design sets its own size.
+3. **validate** re-runs the engine's validator on `model.json` (collisions, parts not connected to the baseplate,
+   weak joints), computes the liveliness metrics (`studio/lively.js`: footprint, facade colour and depth rhythm,
+   props, plants, studs, figures) and the 0-100 score (`studio/score.js`, formula in README).
+4. **export**: LDraw with build steps and a BrickLink parts list, from the engine's own exporters.
+
+**Why a second engine?** Model 0 (massing) is valid but bare: 2-6 colours, no facade, no setting, overhangs dropped.
+The studio language describes what makes a model read as the building (windows, bands, roofs, trees, people) and
+its 371 gallery models show an agent loop can write it. Keeping it behind the same CLI and output contract means the
+generator, evaluation, pipeline and API do not care which engine produced a model, and the old benchmark still runs.
+**Why vendor instead of import?** Brick Studio is not in this repo; a dated copy makes the container reproducible.
+
 ## Why it is built this way (likely TF questions)
 
 - **Why not have the LLM place bricks directly?** A 3,000-piece model is 3,000 coordinates; LLMs drift, collide
@@ -59,4 +83,5 @@ detail passes (storey courses with glass, trim bands, ledges, symmetry, landscap
 
 - Model 0 is massing only: few colours, no facade detail, and overhangs (CCTV, Taipei 101) drop cells.
 - Hidden interior bricks inflate the piece count.
-- No building instructions or real-part renderer in this container yet.
+- No building instructions or real-part renderer in this container yet (the studio engine plans the steps; the
+  manual and the 3D renderer stay in Brick Studio).

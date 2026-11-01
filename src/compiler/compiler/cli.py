@@ -5,6 +5,7 @@
     compiler validate --buildings ...
     compiler export   --buildings ...
     compiler pipeline --buildings ...          # compile + validate + export + metrics.csv
+    compiler pipeline --engine studio --buildings memorial-hall   # engine 2: Brick Studio (studio/programs/<key>.js)
 
 Files land under $DATA_DIR/outputs/<run-id>/<building>/ (model.json, validation.json, <b>.ldr, <b>-parts.csv)
 and $DATA_DIR/outputs/<run-id>/metrics.csv.
@@ -12,6 +13,10 @@ and $DATA_DIR/outputs/<run-id>/metrics.csv.
 The Python does no compiling. The course requires a uv-managed Python project per container; the compiler is
 JavaScript (js/core.js, js/massing.js). This file parses arguments, resolves $DATA_DIR, runs `node js/run.js`
 and passes its exit code through, so `make run` stops on the first failing stage.
+
+--engine massing (default) is the Milestone 1/2 compiler, unchanged. --engine studio runs the vendored Brick Studio
+engine (studio/engine/) on a studio program (studio/LANGUAGE.md); --target and --version are accepted but ignored
+for studio, because a studio design sets its own scale and base size.
 """
 
 import argparse
@@ -35,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
         if allow_program:
             g.add_argument("--program", help="path to a massing program file (see js/ENCODING.md); registered under its file name")
         p.add_argument("--run-id", default=os.environ.get("RUN_ID", "latest"), help="subfolder of outputs/ (default: $RUN_ID or 'latest')")
+        p.add_argument("--engine", choices=["massing", "studio"], default="massing",
+                       help="massing (default; M1/M2 massing compiler) or studio (Brick Studio design language; --target/--version ignored)")
 
     p = sub.add_parser("compile", help="massing program -> model.json")
     common(p, allow_program=True)
@@ -68,6 +75,8 @@ def main(argv=None) -> int:
         cmd += ["--buildings", args.buildings]
     if hasattr(args, "target"):
         cmd += ["--target", str(args.target), "--version", str(args.version)]
+    if args.engine != "massing":
+        cmd += ["--engine", args.engine]
     return subprocess.run(cmd).returncode
 
 
