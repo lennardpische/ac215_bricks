@@ -4,8 +4,8 @@
     "model 1 (studio)"
   ],
   "reports": [
-    "../../docs/milestone3/eval/model0",
-    "../../docs/milestone3/eval/studio"
+    "docs/milestone3/eval/model0",
+    "docs/milestone3/eval/studio"
   ],
   "aggregate": {
     "model 0 (massing)": {
@@ -17,14 +17,20 @@
       "mean_score": 92.692,
       "mean_pieces": 1485.538,
       "mean_abs_piece_error_pct": 1.847,
+      "mean_weak_per_1000": 1.755,
       "mean_colours": 2.923,
       "total_collisions": 0,
       "total_floating": 0,
       "total_weak": 34,
       "median_abs_height_error_pct": 0.155,
       "mean_abs_height_error_pct": 3.033,
-      "mean_footprint_iou": 0.688,
-      "median_footprint_iou": 0.738
+      "mean_shape_iou": 0.877,
+      "median_shape_iou": 0.982,
+      "median_abs_aspect_error_pct": 4.365,
+      "mean_abs_aspect_error_pct": 10.487,
+      "n_with_scale": 13,
+      "mean_footprint_iou": 0.706,
+      "median_footprint_iou": 0.742
     },
     "model 1 (studio)": {
       "n_programs": 12,
@@ -34,13 +40,19 @@
       "validity_rate": 1.0,
       "mean_score": 83.583,
       "mean_pieces": 5889.75,
-      "mean_abs_piece_error_pct": 292.65,
-      "mean_colours": 0.0,
+      "mean_abs_piece_error_pct": null,
+      "mean_weak_per_1000": 7.927,
+      "mean_colours": 20.75,
       "total_collisions": 0,
       "total_floating": 0,
       "total_weak": 534,
-      "median_abs_height_error_pct": null,
-      "mean_abs_height_error_pct": null,
+      "median_abs_height_error_pct": 13.47,
+      "mean_abs_height_error_pct": 13.47,
+      "mean_shape_iou": 0.775,
+      "median_shape_iou": 0.851,
+      "median_abs_aspect_error_pct": 7.37,
+      "mean_abs_aspect_error_pct": 13.036,
+      "n_with_scale": 1,
       "mean_footprint_iou": null,
       "median_footprint_iou": null
     }

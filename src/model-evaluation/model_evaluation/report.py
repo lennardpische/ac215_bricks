@@ -8,39 +8,56 @@ AGG_LABELS = [
     ("n_programs", "programs"),
     ("compile_rate", "compile rate"),
     ("validity_rate", "validity rate"),
-    ("mean_score", "mean validator score"),
-    ("mean_abs_piece_error_pct", "mean abs(pieces - target) (%)"),
+    ("mean_score", "mean validator score (engine-specific)"),
+    ("mean_pieces", "mean pieces"),
+    ("mean_abs_piece_error_pct", "mean abs(pieces - target) (%), massing only"),
+    ("mean_weak_per_1000", "weak joints per 1000 pieces (mean)"),
     ("mean_colours", "mean colours"),
     ("total_collisions", "collisions (total)"),
     ("total_floating", "floating (total)"),
     ("total_weak", "weak joints (total)"),
     ("n_with_spec", "programs with a spec"),
-    ("median_abs_height_error_pct", "median abs height error (%)"),
-    ("mean_abs_height_error_pct", "mean abs height error (%)"),
-    ("mean_footprint_iou", "mean footprint IoU"),
-    ("median_footprint_iou", "median footprint IoU"),
+    ("mean_shape_iou", "mean shape IoU (scale-invariant)"),
+    ("median_shape_iou", "median shape IoU (scale-invariant)"),
+    ("median_abs_aspect_error_pct", "median abs aspect-ratio error (%)"),
+    ("mean_abs_aspect_error_pct", "mean abs aspect-ratio error (%)"),
+    ("n_with_scale", "programs with a known scale"),
+    ("median_abs_height_error_pct", "median abs height error (%), scale needed"),
+    ("mean_abs_height_error_pct", "mean abs height error (%), scale needed"),
+    ("mean_footprint_iou", "mean ground-plate IoU at true scale, massing only"),
+    ("median_footprint_iou", "median ground-plate IoU at true scale, massing only"),
 ]
 
 COLS = [("key", "building"), ("valid", "valid"), ("score", "score"), ("pieces", "pieces"), ("piece_error_pct", "pieces err %"),
-        ("colours", "colours"), ("collisions", "coll."), ("floating", "float."), ("weak", "weak"), ("scale", "scale"),
-        ("model_height_m", "model h (m)"), ("spec_height_m", "spec h (m)"), ("height_error_pct", "h err %"),
-        ("footprint_iou", "IoU"), ("area_error_pct", "area err %")]
+        ("weak_per_1000", "weak/1k"), ("colours", "colours"), ("collisions", "coll."), ("floating", "float."),
+        ("shape_iou", "shape IoU"), ("model_aspect", "aspect"), ("spec_aspect", "spec aspect"), ("aspect_error_pct", "aspect err %"),
+        ("scale", "scale"), ("model_height_m", "model h (m)"), ("spec_height_m", "spec h (m)"), ("height_error_pct", "h err %"),
+        ("footprint_iou", "ground IoU")]
 
 ASSUMPTIONS = """\
 ## How the numbers are computed
 
 - **Compile**: each program goes through `compiler pipeline` (subprocess, the compiler container's CLI). A program
   that fails to compile counts as invalid; its geometry is n/a.
-- **valid / score / collisions / floating / weak**: copied from the compiler's `validation.json`.
-- **pieces err %**: (pieces - target) / target.
-- **Model height**: (top plate - ground slab plates) x 0.4 x metersPerStud. metersPerStud comes from model.json
-  (`options.metersPerStud`), else from the scale "1:N" assuming an 8 mm stud (N x 0.008 m). No scale -> n/a.
-  A full-site ground slab (compiler versions >= 0.1, or a bottom plate covering >= 98% of the bounds) is excluded.
-- **Footprint IoU**: the model's lowest building plate (above any slab), as stud cells, against the spec footprint
-  polygon rasterised on the same stud grid (a cell is in if its centre is inside). The spec is centred on the
-  model's centroid and the best of 4 rotations (0/90/180/270 degrees) is kept. The ground plate is used, not
-  the roof projection, so cantilevers (CCTV) and tapering (pyramids) are judged at the ground.
-- **area err %**: model ground-plate area vs the spec footprint area.
+- **valid / score / collisions / floating / weak**: copied from the compiler's `validation.json`. The score is
+  **engine-specific** (studio's adds liveliness credits and different penalties): compare it within an engine only.
+- **pieces err %**: (pieces - target) / target, massing only (the target drives massing's scale search; studio
+  designs are not built to a budget, so only their piece count is reported). **weak/1k**: weak joints per 1000 pieces.
+- **Building cells**: stud columns whose top rises at least max(4 plates, 5% of the building height) above the
+  ground, kept only in 4-connected masses that reach 50% of the height (drops neighbours and low setting;
+  twin towers joined by a bridge or podium stay); studio setting parts (figures, trees, plants, lamps, fences,
+  flags) are ignored. Ground = the slab top for
+  massing, the lowest column top of the baseplate for studio.
+- **shape IoU (scale-invariant, both engines)**: the building cells against the spec footprint, after a uniform
+  scale that maps the spec's bounding box onto the model's (geometric mean of the two axis ratios), centroids
+  aligned, best of 4 rotations. Measures plan *shape*, not size.
+- **aspect err % (scale-invariant)**: model (height / long side of the building cells' bounding box) vs spec
+  (height_m / long side of the footprint's bounding box). Catches squat or stretched models at any scale.
+- **Absolute height** (only with a scale): (top - ground) plates x 0.4 x metres per stud. Massing: model.json
+  `options.metersPerStud`. Studio: no scale is stored; if the author wrote "1 stud = X m" in the description or
+  code it is used as a *stated* scale (marked in the scale column), otherwise n/a.
+- **ground IoU (massing only)**: the lowest building plate at true scale against the spec polygon rasterised on
+  the same stud grid, centroids aligned, best of 4 rotations.
 """
 
 
@@ -66,7 +83,7 @@ def write_report(result: dict, path: Path, charts: list[Path], notes: str | None
     lines = [
         f"# Evaluation: {m['label']}",
         "",
-        f"Engine `{m['engine']}`, target {m['target']} pieces, programs `{src}`, spec `{m.get('spec') or 'none'}`, "
+        f"Engine `{m['engine']}`, " + ("no piece target (studio)" if m['engine'] == "studio" else f"target {m['target']} pieces") + f", programs `{src}`, spec `{m.get('spec') or 'none'}`, "
         f"compiler run `{m['run_id']}`, generated {m['created']} by `model-evaluation evaluate`.",
         "",
         "## Aggregate",

@@ -54,12 +54,15 @@ def grouped_bars(path: Path, categories: list[str], series: dict[str, list], tit
 
 def report_charts(rows: list[dict], out_dir: Path, label: str) -> list[Path]:
     keys = [r["key"] for r in rows]
-    files = [
-        grouped_bars(out_dir / "score.png", keys, {label: [r["score"] for r in rows]}, "Validator score per building", "score (0-100)", (0, 105)),
-        grouped_bars(out_dir / "height_error.png", keys, {label: [r["abs_height_error_pct"] for r in rows]},
-                     "Height error vs spec per building", "|height error| (%)", fmt="{:.1f}"),
+    files = [grouped_bars(out_dir / "score.png", keys, {label: [r["score"] for r in rows]},
+                          "Validator score per building (engine-specific)", "score (0-100)", (0, 105))]
+    specs = [
+        ("shape_iou", "shape_iou.png", "Shape IoU vs spec (scale-invariant)", "IoU (0-1)", (0, 1.05), "{:.2f}"),
+        ("abs_aspect_error_pct", "aspect_error.png", "Aspect-ratio error vs spec", "abs error (%)", None, "{:.0f}"),
+        ("abs_height_error_pct", "height_error.png", "Height error vs spec (needs a scale)", "abs error (%)", None, "{:.1f}"),
+        ("footprint_iou", "footprint_iou.png", "Ground-plate IoU at true scale (massing)", "IoU (0-1)", (0, 1.05), "{:.2f}"),
     ]
-    if any(r["footprint_iou"] is not None for r in rows):
-        files.append(grouped_bars(out_dir / "footprint_iou.png", keys, {label: [r["footprint_iou"] for r in rows]},
-                                  "Footprint IoU vs spec per building", "IoU (0-1)", (0, 1.05), fmt="{:.2f}"))
+    for field, name, title, ylabel, ylim, fmt in specs:
+        if any(r.get(field) is not None for r in rows):
+            files.append(grouped_bars(out_dir / name, keys, {label: [r.get(field) for r in rows]}, title, ylabel, ylim, fmt=fmt))
     return files
