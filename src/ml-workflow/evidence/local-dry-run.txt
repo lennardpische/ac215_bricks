@@ -1,0 +1,14 @@
+[16:27:39] ml-workflow local  mode=compose  dry_run=True  repo=workflow/
+[16:27:39] params: data_dir=/data  dataset_version=v1  max_steps=300  run_name=lora-v1  scrape_limit=50  snapshot_id=m3-buildings  validity_threshold=0.8
+[16:27:39] DAG: collect -> preprocess -> train -> evaluate -> deploy-gate -> [passed] mark-candidate
+[16:27:39] step 1/4 collect (after: -)
+[16:27:39]   $ docker compose run --rm --entrypoint data-collector data-collector --data-dir /data scrape --sources buildings --snapshot-id m3-buildings --limit 50
+[16:27:39] step 2/4 preprocess (after: collect)
+[16:27:39]   $ docker compose run --rm --entrypoint data-builder model-training --data-dir /data build --snapshot-id m3-buildings --version v1
+[16:27:39] step 3/4 train (after: preprocess)
+[16:27:39]   $ docker compose run --rm --entrypoint trainer model-training --data-dir /data train --dataset v1 --run-name lora-v1 --max-steps 300
+[16:27:39] step 4/4 evaluate (after: train)
+[16:27:39]   $ docker compose run --rm --entrypoint model-evaluation model-evaluation --data-dir /data evaluate --dataset v1 --run-name lora-v1 --split test
+[16:27:39] deploy-gate: read <repo>/data/models/lora-v1/eval.json, pass if validity_rate >= 0.8
+[16:27:39]   dry run: gate not evaluated (no eval.json produced); mark-candidate runs only if it passes
+[16:27:39] done (dry run, nothing executed)

@@ -89,3 +89,15 @@ test:                  # every container's tests, inside its own image (offline:
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler
+
+# ---- ml-workflow (src/ml-workflow): the Vertex AI pipeline collect -> preprocess -> train -> evaluate -> gate ----
+# pipeline-compile rewrites src/ml-workflow/pipeline.yaml (commit it). pipeline-local runs the same steps through
+# docker compose in DAG order; PIPELINE_ARGS=--dry-run prints the commands only, e.g.
+#   make pipeline-local PIPELINE_ARGS="--dry-run --param run_name=lora-v2"
+# Submitting to Vertex: see src/ml-workflow/README.md (`ml-workflow run`, needs GCP credentials).
+.PHONY: pipeline-compile pipeline-local
+pipeline-compile:
+	cd src/ml-workflow && uv run ml-workflow compile
+pipeline-local:
+	uv run --directory src/ml-workflow ml-workflow local --repo $(CURDIR) $(PIPELINE_ARGS)
+# ---- end ml-workflow ----

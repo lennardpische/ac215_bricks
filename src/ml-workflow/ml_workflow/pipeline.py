@@ -1,0 +1,122 @@
+"""The BrickedUp training pipeline, Kubeflow Pipelines v2 DSL, for Vertex AI Pipelines.
+
+    collect -> preprocess -> train -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
+
+Steps 1-4 are *container components*: each runs one of our service images from Artifact Registry with the
+command in steps.py. They exchange data through the team bucket, which Vertex mounts at /gcs/<bucket>
+(Cloud Storage FUSE), so every container sees the same /data layout it sees under docker compose; the
+`data_dir` parameter is that mount. Ordering is explicit (`.after`), because the hand-off is files, not KFP
+artifacts, exactly like `make run`. KFP's own metadata (task outputs, the gate's metrics) goes to
+pipeline_root, gs://<bucket>/pipelines.
+
+Steps 5-6 are lightweight Python components on the ml-workflow image; they call gate.py, so the gate the
+tests check is the gate that runs.
+"""
+
+
+from typing import NamedTuple
+
+from kfp import compiler, dsl
+
+from .steps import DEFAULT_PARAMS, STEP_BY_NAME, image_uri
+
+PIPELINE_NAME = "brickedup-train"
+DEFAULT_REGISTRY = "us-docker.pkg.dev/ac215-bricks/brickedup"   # <region>-docker.pkg.dev/<project>/<repo>
+DEFAULT_TAG = "m3"
+DEFAULT_ACCELERATOR = "NVIDIA_TESLA_T4"
+
+
+def deploy_gate(data_dir: str, run_name: str, validity_threshold: float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple("GateOutputs", [("passed", bool), ("validity_rate", float), ("reason", str)]):
+    """Read models/<run>/eval.json and decide. Logs the rate as a KFP metric (visible in the Vertex UI)."""
+    from collections import namedtuple
+
+    from ml_workflow.gate import read_and_decide
+
+    passed, rate, reason = read_and_decide(data_dir, run_name, validity_threshold)
+    print(reason)
+    metrics.log_metric("validity_rate", rate)
+    metrics.log_metric("validity_threshold", validity_threshold)
+    metrics.log_metric("passed", 1.0 if passed else 0.0)
+    return namedtuple("GateOutputs", ["passed", "validity_rate", "reason"])(passed, rate, reason)
+
+
+def mark_candidate(data_dir: str, run_name: str, validity_rate: float, validity_threshold: float) -> str:
+    """Write models/<run>/candidate.json and the models/CANDIDATE pointer (only reached when the gate passed)."""
+    from ml_workflow.gate import mark_candidate as mark
+
+    path = mark(data_dir, run_name, validity_rate, validity_threshold)
+    print(f"marked {run_name} as candidate: {path}")
+    return str(path)
+
+
+def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, accelerator: "str | None" = DEFAULT_ACCELERATOR):
+    """Return the @dsl.pipeline function. Images are fixed at compile time (KFP v2 needs a literal image)."""
+    img = lambda service: image_uri(service, registry, tag)  # noqa: E731
+
+    def spec(step_name: str, values: dict) -> dsl.ContainerSpec:
+        s = STEP_BY_NAME[step_name]
+        return dsl.ContainerSpec(image=img(s.service), command=list(s.command), args=s.render(values))
+
+    @dsl.container_component
+    def collect(data_dir: str, snapshot_id: str, scrape_limit: int):
+        return spec("collect", dict(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit))
+
+    @dsl.container_component
+    def preprocess(data_dir: str, snapshot_id: str, dataset_version: str):
+        return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version))
+
+    @dsl.container_component
+    def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int):
+        return spec("train", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps))
+
+    @dsl.container_component
+    def evaluate(data_dir: str, dataset_version: str, run_name: str):
+        return spec("evaluate", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name))
+
+    gate_op = dsl.component(base_image=img("ml-workflow"), install_kfp_package=False)(deploy_gate)
+    mark_op = dsl.component(base_image=img("ml-workflow"), install_kfp_package=False)(mark_candidate)
+
+    d = DEFAULT_PARAMS
+
+    @dsl.pipeline(name=PIPELINE_NAME, description="BrickedUp: buildings data -> training set -> LoRA fine-tune -> compiler-validated eval -> deploy gate")
+    def brickedup_pipeline(
+        data_dir: str = d["data_dir"],
+        snapshot_id: str = d["snapshot_id"],
+        scrape_limit: int = d["scrape_limit"],
+        dataset_version: str = d["dataset_version"],
+        run_name: str = d["run_name"],
+        max_steps: int = d["max_steps"],
+        validity_threshold: float = d["validity_threshold"],
+    ):
+        c = collect(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit)
+        c.set_display_name("collect (data-collector)")
+        c.set_caching_options(STEP_BY_NAME["collect"].cache)
+
+        p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version).after(c)
+        p.set_display_name("preprocess (data-builder)")
+
+        t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps).after(p)
+        t.set_display_name("train (LoRA)")
+        t.set_cpu_limit("8").set_memory_limit("32G")
+        if accelerator:
+            t.set_accelerator_type(accelerator).set_accelerator_limit(1)
+
+        e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(t)
+        e.set_display_name("evaluate (compiler-validated)")
+
+        g = gate_op(data_dir=data_dir, run_name=run_name, validity_threshold=validity_threshold).after(e)
+        g.set_display_name("deploy gate")
+        g.set_caching_options(False)
+
+        with dsl.If(g.outputs["passed"] == True, name="validity-gate"):  # noqa: E712 (KFP needs ==)
+            m = mark_op(data_dir=data_dir, run_name=run_name,
+                        validity_rate=g.outputs["validity_rate"], validity_threshold=validity_threshold)
+            m.set_display_name("mark candidate")
+            m.set_caching_options(False)
+
+    return brickedup_pipeline
+
+
+def compile_pipeline(package_path: str, **kwargs) -> str:
+    compiler.Compiler().compile(build_pipeline(**kwargs), package_path=package_path)
+    return package_path

@@ -1,5 +1,164 @@
-# ML Workflow
+# ml-workflow: the automated training pipeline (Vertex AI Pipelines)
 
-Orchestrates end-to-end pipelines (collect → process → train → deploy) with Vertex AI Pipelines.
+One pipeline, **collect -> preprocess -> train -> evaluate -> deploy gate**, written once in the Kubeflow
+Pipelines v2 DSL and runnable two ways: on Vertex AI Pipelines (serverless, from the compiled
+[`pipeline.yaml`](pipeline.yaml)), or locally with `ml-workflow local`, which runs the same steps in the same
+order with `docker compose run` (or `uv run`), no GCP needed.
 
-Follow the standard service layout described in the [root README](../../README.md#project-structure).
+**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI (no GCP credentials on the build
+machine) and *not run* end to end locally (the step CLIs from workstreams E, F, G and I were still being
+built; see [Assumptions](#assumptions-the-step-clis)). What was run: `ml-workflow compile` (the committed
+spec), `ml-workflow local --dry-run` ([evidence/local-dry-run.txt](evidence/local-dry-run.txt)), and the
+offline tests (`uv run pytest -q`), which also run the local runner end to end with a fake step runner.
+
+## The DAG
+
+```mermaid
+flowchart LR
+  C["collect<br/>data-collector<br/>scrape --sources buildings"] --> P["preprocess<br/>model-training<br/>data-builder build"]
+  P --> T["train<br/>model-training<br/>trainer train (GPU)"]
+  T --> E["evaluate<br/>model-evaluation<br/>evaluate --split test"]
+  E --> G{"deploy-gate<br/>validity_rate >= threshold?"}
+  G -- passed --> M["mark-candidate<br/>models/CANDIDATE"]
+  G -- failed --> X["stop: not a candidate"]
+```
+
+| Task | Image (Artifact Registry) | Reads | Writes |
+|---|---|---|---|
+| `collect` | `data-collector` | OSM + Wikipedia | `raw/<snapshot_id>/buildings/buildings.jsonl` |
+| `preprocess` | `model-training` (`data-builder`) | the buildings snapshot | `processed/train/<dataset_version>/{train,val,test}.jsonl` (every example compiler-validated) |
+| `train` | `model-training` (`trainer`), 1x T4 | the train/val split | `models/<run_name>/` (LoRA adapter, metrics; W&B project `brickedup`) |
+| `evaluate` | `model-evaluation` | the adapter + the test split | `models/<run_name>/eval.json` |
+| `deploy-gate` | `ml-workflow` | `eval.json` | KFP outputs `passed`, `validity_rate`; a `Metrics` artifact (shown in the Vertex UI) |
+| `mark-candidate` (only if `passed`) | `ml-workflow` | | `models/<run_name>/candidate.json`, `models/CANDIDATE` |
+
+All paths are under `data_dir`. **How data moves.** Like `make run`, the steps hand off files, not KFP
+artifacts: on Vertex AI each container sees the team bucket at `/gcs/<bucket>` (Cloud Storage FUSE, which
+Vertex mounts into every pipeline step), so `data_dir=/gcs/ac215-bricks-data` gives every step the same
+`raw/`, `processed/`, `models/` layout it sees at `/data` under docker compose. Order is therefore declared
+explicitly (`.after(...)`), and the tests check it in the compiled spec. KFP's own records (task outputs, the
+gate's metrics, caches) go to `pipeline_root = gs://<bucket>/pipelines`.
+
+**The gate.** Validity rate = the fraction of held-out test prompts whose generated program the compiler
+accepts (`validation.json` `valid`). A model that writes plausible but uncompilable programs is useless, so this,
+not loss, decides. `deploy-gate` reads `eval.json` (either `{"validity_rate": r}` or `{"n": N, "valid": k}`),
+passes if `rate >= validity_threshold` (default 0.8), and a `dsl.If` runs `mark-candidate` only on a pass.
+Marking writes a pointer, not a deployment: promoting the candidate into the Cloud Run API stays a deliberate
+step (workstream J reads `models/CANDIDATE`). The logic is [`ml_workflow/gate.py`](ml_workflow/gate.py);
+the pipeline component imports it, so the tested code is the code that runs.
+
+**Caching.** Vertex caches a step when its inputs are unchanged. `collect` (network) and the gate (reads a file
+KFP cannot see change) are never cached; re-running with the same `dataset_version` and `run_name` reuses the
+preprocess/train/evaluate results, so bump `run_name` to retrain, or pass `--no-cache`.
+
+## Files
+
+```
+src/ml-workflow/
+├── ml_workflow/
+│   ├── steps.py       # the four container steps (image, command, args) -- the single source both runners use
+│   ├── pipeline.py    # KFP v2 pipeline: container components + gate components + dsl.If
+│   ├── gate.py        # validity-rate gate and mark-candidate
+│   ├── local.py       # local runner (docker compose / uv), DAG order, gate in-process
+│   └── cli.py         # ml-workflow compile | run | local
+├── pipeline.yaml      # the compiled spec (committed; a test fails if it is stale)
+├── evidence/local-dry-run.txt
+├── tests/             # compile, DAG tasks + dependencies, gate, local runner, Vertex submit (faked)
+├── Dockerfile         # pipeline submitter + base image of the gate steps
+└── pyproject.toml, uv.lock
+```
+
+## Compile
+
+```bash
+make pipeline-compile                       # = cd src/ml-workflow && uv run ml-workflow compile
+# or with your registry and tag (images are baked in at compile time; KFP v2 needs literal images):
+uv run ml-workflow compile --registry us-docker.pkg.dev/<project>/<repo> --tag <tag> [--no-gpu] [--out pipeline.yaml]
+```
+
+The committed spec uses `us-docker.pkg.dev/ac215-bricks/brickedup/<service>:m3`. Recompile with your
+registry before submitting if it differs. (Vertex accepts the YAML IR directly; no JSON copy is needed.)
+
+## Run on Vertex AI (not run: needs GCP credentials)
+
+One-time setup, by a teammate with the project:
+
+```bash
+export GCP_PROJECT_ID=<project> GCP_REGION=us-central1 REG=us-docker.pkg.dev/$GCP_PROJECT_ID/brickedup
+gcloud artifacts repositories create brickedup --repository-format=docker --location=us
+gcloud auth configure-docker us-docker.pkg.dev
+# build + push every image the pipeline names (from the repo root)
+for s in data-collector model-training model-evaluation ml-workflow; do
+  docker build -t $REG/$s:m3 src/$s && docker push $REG/$s:m3
+done
+# a service account for the pipeline: roles/aiplatform.user, roles/storage.objectAdmin on the bucket
+```
+
+Submit (from `src/ml-workflow`, or inside the ml-workflow image with credentials mounted):
+
+```bash
+uv run ml-workflow compile --registry $REG --tag m3
+uv run ml-workflow run --project $GCP_PROJECT_ID --region $GCP_REGION \
+    --pipeline-root gs://ac215-bricks-data/pipelines \
+    --service-account brickedup-pipeline@$GCP_PROJECT_ID.iam.gserviceaccount.com \
+    --param run_name=lora-v1 --param dataset_version=v1 --param validity_threshold=0.8 [--wait]
+```
+
+`run` is `aiplatform.PipelineJob(template_path=pipeline.yaml, pipeline_root=..., parameter_values=...).submit()`,
+as in Lecture 15. Watch it at console.cloud.google.com/vertex-ai/pipelines/runs. Parameters: `data_dir`,
+`snapshot_id`, `scrape_limit`, `dataset_version`, `run_name`, `max_steps`, `validity_threshold`
+(defaults in [`steps.py`](ml_workflow/steps.py)).
+
+## Run locally (no GCP)
+
+```bash
+make pipeline-local PIPELINE_ARGS=--dry-run          # print the four commands + the gate, run nothing
+make pipeline-local                                  # run them via docker compose, stop at the first failure
+uv run ml-workflow local --mode uv --dry-run         # same, with `uv run` in each src/<service> (no Docker)
+uv run ml-workflow local --steps train,evaluate --param run_name=lora-v2   # a subset, e.g. retrain on existing data
+```
+
+Each step becomes `docker compose run --rm --entrypoint <cmd> <service> <args>` with `data_dir=/data` (the
+repo's `./data`), then the gate runs in-process on `data/models/<run_name>/eval.json` and, on a pass, writes
+`data/models/CANDIDATE`. For the compose mode, `model-training` and `model-evaluation` need entries in
+`docker-compose.yml` (the workstreams that own those containers add them); `--mode uv` needs only their
+`pyproject.toml`.
+
+## Scheduling and triggers (designed, not set up)
+
+- **Schedule.** `ml-workflow run ... --schedule "0 6 * * 1"` creates a Vertex AI pipeline schedule
+  (`PipelineJob.create_schedule`, one run at a time) that retrains every Monday on the latest data.
+- **On new data.** A Cloud Storage "object finalized" trigger on the bucket (Eventarc -> a small Cloud Function
+  running the ml-workflow package) that ignores everything except `raw/<id>/buildings/buildings.jsonl` and calls
+  `ml-workflow run --param snapshot_id=<id> --param run_name=<id>-lora`, so each new snapshot gets its own run.
+- **On code.** A CI job (GitHub Actions) on merges to `main` that touch `src/model-training/` or
+  `src/model-evaluation/`: build + push the images, `ml-workflow compile`, `ml-workflow run`.
+- The gate makes all three safe to automate: a bad run never replaces the candidate.
+
+## Assumptions (the step CLIs)
+
+The step CLIs are owned by other workstreams (see `docs/milestone3/PLAN.md`) and did not exist yet when this was
+written. The pipeline assumes these; if one differs, edit that step in [`steps.py`](ml_workflow/steps.py) and
+recompile (one place for both runners):
+
+| Step | Assumed command | Contract it relies on |
+|---|---|---|
+| collect | `data-collector --data-dir D scrape --sources buildings --snapshot-id S --limit N` | existing CLI (`--data-dir` is a top-level flag) plus the new `buildings` source (E) |
+| preprocess | `data-builder --data-dir D build --snapshot-id S --version V` | console script in the model-training image (F) writing `processed/train/V/` |
+| train | `trainer --data-dir D train --dataset V --run-name R --max-steps K` | console script in the model-training image (G) writing `models/R/` |
+| evaluate | `model-evaluation --data-dir D evaluate --dataset V --run-name R --split test` | (I) writes `models/R/eval.json` with `validity_rate` or `n`/`valid` |
+
+Every image needs its console script on `PATH` (our Dockerfiles put `/app/.venv/bin` first), because Vertex runs
+the `command` from the spec, not the image's `ENTRYPOINT`.
+
+## Tests
+
+```bash
+uv run pytest -q     # offline, no GCP, no Docker
+```
+
+They compile the pipeline and check the compiled IR: the six tasks, each dependency edge, the `validity-gate`
+condition wrapping `mark-candidate`, images, commands, the GPU request, caching, that the committed
+`pipeline.yaml` is current; the gate's boundaries and bad inputs; the local runner's order, failure stop, and
+gate pass/fail (with a fake subprocess runner); and that `run` builds the right `PipelineJob` and schedule
+(with a fake `aiplatform`).
