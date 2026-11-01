@@ -62,6 +62,95 @@ A compose service would look like the api-service one: `additional_contexts: {co
 volume, and `env_file: .env`. It is not added to `docker-compose.yml` here, because that file belongs to another
 workstream. Docker was not run.
 
+## Student agent (`--engine brickspec`)
+
+The fine-tuned student (Qwen2.5-Coder-0.5B + LoRA) used single-shot writes poor BrickSpec. `generator/brickspec_agent.py`
+wraps it in a loop where the compiler and shape metrics decide (docs/milestone3/structured/SPEC.md):
+
+```
+spec (name, height_m, footprint_m) -> student prompt (SPEC.md "Student input")
+  -> round 0: N samples -> expand + compile each (--spec-input) -> shape-first score (trainer.best_of_n) -> best
+  -> while best below the bar and rounds left: prompt + best attempt + its defects -> N samples -> best over all
+  -> --fallback teacher and still below: teacher (Claude) gets prompt + student's best + defects, fixes up to
+     --teacher-rounds times; if it wins: escalated, appended to $DATA_DIR/distill/escalations.jsonl
+  -> write <key>.spec.json (winner, compiler input), <key>.trace.jsonl, <key>.summary.json
+```
+
+**The bar** (below it = repair, then escalate): the candidate does not build (schema error, compile failure,
+invalid, empty), or best-of-N score < `--min-score` 0.6, or aspect error > `--max-aspect` 0.3, or silhouette error
+> `--max-silhouette` 0.4. The silhouette needs a reference: `--reference-spec FILE` (a gold BrickSpec, compiled once),
+or `reference_spec` / `reference_profile` in the spec. **Without one, a plain extrusion of the footprint to the right
+height passes the bar** (score ~0.98: shape IoU and aspect are both fine), so give a reference whenever there is one.
+
+**Defects** the student / teacher get back are concrete: `schema error: not valid JSON (Expecting ',' delimiter at
+line 1 column 40)`, `schema error: spec: unknown field "spire_m"; allowed: ...` (the expander's own messages),
+`empty model (0 pieces)`, `height 68% too short (model 140 m vs 443 m): the last tier's top_m plus the roof height_m
+should be about 443`, `plan: footprint shape IoU 0.55 ...`, `silhouette: top 30% far too wide (0.73 of the widest band
+vs 0.05 in the reference): use a smaller scale or a larger inset_m there`.
+
+**Budgets**: `--n` (1..16) per round, `--repair-rounds` (0..5), `--max-samples` total (default n x (rounds + 1)),
+`--teacher-rounds` (default 2). The answer is the best over every round and both models, never the last.
+
+**Why in-process, not `brickedup-best-of-n` as a subprocess:** the student is loaded once and kept across repair
+rounds (a subprocess would reload the 0.5B model per round), and the repair prompt is built per round, which the
+best-of-N CLI (a split file in, results out) cannot take. Sampling, compiling and scoring are the trainer's own
+functions (`trainer.infer.load_model`, `trainer.best_of_n.sample_completions / compile_candidate / score_candidate /
+best_of_n_for_row`), imported from an installed `brickedup-model-training` or the sibling `src/model-training`
+(`$BRICKEDUP_MODEL_TRAINING` overrides). It is not a path-dependency extra: model-training pins Python < 3.13 and pulls
+torch into the lockfile and every image. Scoring needs only numpy + matplotlib (the `brickspec` extra, also in dev);
+the real student needs `uv pip install -e ../model-training` (torch, transformers, peft).
+
+```
+# offline: scripted student rounds (bad JSON, unknown field, squat; then a good spec), real compiler and scoring
+uv run generator generate --name "Empire State Building" --spec tests/fixtures/esb/spec.json --engine brickspec \
+    --client fake --fake-script tests/fixtures/esb/rounds.json --reference-spec tests/fixtures/esb/reference.json \
+    --n 3 --repair-rounds 2 --out /tmp/sa
+
+# the real student (needs torch: uv pip install -e ../model-training), with the teacher cascade (needs ANTHROPIC_API_KEY)
+STUDENT_ADAPTER=$DATA_DIR/models/<run>/adapter uv run generator generate --name "Empire State Building" \
+    --engine brickspec --client student --n 8 --repair-rounds 2 --fallback teacher --out out/
+```
+
+The fake run prints (7 s; round 0: broken JSON, unknown field, a squat 140 m block scoring 0.35; round 1 after the
+repair prompt: the setback spec, 0.96):
+
+```json
+{
+  "key": "esb",
+  "spec_input": "/tmp/sa/esb.spec.json",
+  "winner": "student",
+  "best_score": 0.9601911788188461,
+  "shape_iou": 0.9655172413793104,
+  "silhouette_error": 0.007039999999999993,
+  "rounds": 2,
+  "student_samples": 6,
+  "candidates_tried": 5,
+  "usable": 3,
+  "escalated": false,
+  "escalation_accepted": false,
+  "valid": true,
+  "pieces": 632,
+  "stop_reason": "repaired",
+  "defects": [],
+  "human_review": false
+}
+```
+
+**Real smoke check (2026-11-01, no BrickSpec-trained adapter existed yet):** the JS-trained `qwen05-v2-r1` adapter
+(Qwen2.5-Coder-0.5B, MPS) through `HFStudent`, `--n 2 --repair-rounds 1 --max-new-tokens 384`, 4 min: loading and
+sampling work, and the student writes **massing JS, not BrickSpec**, even when the repair prompt asks for JSON (it
+was never trained on BrickSpec). That run exposed a bug, now fixed: `trainer.best_of_n.compile_candidate`
+auto-detects the kind and compiled the JS with `--program`, so a JS program "won" (score 0.78). The agent now
+treats any JS completion as `schema error: the reply is a JavaScript massing program, not BrickSpec ...`; replaying
+the same 4 real completions gives 0 usable, `stop_reason: repair_budget_exhausted`. The real test of the loop's value
+waits for a BrickSpec-trained adapter.
+
+`--student-fake FILE` / `$STUDENT_FAKE` (FakeStudent rounds) and `--teacher-fake FILE` / `$TEACHER_FAKE` (FakeClient
+script; `{"program": "<BrickSpec JSON>"}` items) run the whole agent without weights or keys; the api-service uses
+them in its demo. Escalation rows are training-contract rows (`{id, prompt, completion, meta}`, `meta.source:
+"escalation"`, `meta.kind: "brickspec"`, `meta.engine: "massing"`, footprint/height in meta) with the plain student
+prompt, so they can be mixed into the next student training set.
+
 ## CLI
 
 | flag | default | meaning |
@@ -69,13 +158,13 @@ workstream. Docker was not run.
 | `--name` | (required) | building name; the output key is the spec's `key`, or the name slugged (`Lowell House` -> `lowell-house`) |
 | `--spec FILE` | | spec JSON in the buildings-dataset row shape (PLAN.md); `target_pieces` in it overrides `--target` |
 | `--lookup dataset\|online\|none` | `dataset` | without `--spec`: a row of `$DATA_DIR/raw/<LATEST>/buildings/buildings.jsonl` (workstream E); `online` adds Wikipedia + OSM (untested); otherwise the name alone |
-| `--engine massing\|studio` | `massing` | which language and compiler engine |
-| `--client anthropic\|fake\|openai-compat` | `anthropic` | the LLM |
+| `--engine massing\|studio\|brickspec` | `massing` | which language and compiler engine; `brickspec` = the student agent above |
+| `--client anthropic\|fake\|openai-compat\|student` | `anthropic` (`student` for brickspec) | the LLM |
 | `--model` | `claude-opus-5-5` | model id |
 | `--effort`, `--no-fallbacks` | `high`, on | Anthropic only: effort level; turn off server-side refusal fallback (it exists only on the Claude API) |
 | `--max-fix N` | 5 | inner loop: fix attempts per draft and per revision |
 | `--max-critique 0..6` | 0 | outer loop: critique/revise rounds |
-| `--target N` | 1500 | piece budget passed to the compiler |
+| `--target N` | 1500 (brickspec 600) | piece budget passed to the compiler |
 | `--compile-dir` | `OUT/<key>.compile` | the compiler's `--data-dir` for the candidate builds |
 | `--language-ref FILE` | engine default | override the language reference |
 | `--no-techniques` | | skip ChromaDB technique retrieval |
@@ -113,7 +202,10 @@ Environment: `ANTHROPIC_API_KEY`; `DATA_DIR` (default `./data`); `GENERATOR_STUD
 cd src/generator && uv run pytest -q        # offline: Node 18+ for the real compiler; no API key, no network
 ```
 
-38 tests:
+55 tests (17 for the student agent, `tests/test_brickspec_agent.py`: best-of-N picks the right candidate; a JS program is a schema error, not a winner; the repair
+loop triggers on a defect, sends the best + defects and improves; height and schema-error feedback reach the student;
+the cascade escalates only below the bar, feeds the teacher its defects and writes escalations.jsonl; fallback none
+never escalates; sample/round/teacher budgets; the CLI; HFStudent against a stubbed trainer). The 38 before:
 - the whole loop end to end with the real massing compiler and a scripted FakeClient: broken then fixed, the
   critique loop, keep-best-not-last, fix budget exhausted, a text reply with no tool call, no program at all, and the CLI;
 - every few-shot example compiles;

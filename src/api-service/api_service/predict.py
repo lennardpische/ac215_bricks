@@ -3,6 +3,8 @@
     catalogue  a key the compiler already knows        run id v1-<engine>-<key>-t<target>-v<version>   (cached)
     program    program source text posted by a user    run id v1-<engine>-p<sha12>-t<target>-v<version> (cached by content)
     generate   the LLM generator writes a program      run id v1-<engine>-g-<slug>-<rand8>              (never cached)
+               engine=brickspec: the student agent writes BrickSpec JSON (best-of-N, repair, optional teacher), compiled
+               with `--spec-input`; the response adds `brickspec` and a short `agent` block
 
 Program source is code. It is size-checked here, written to $DATA_DIR/programs/api/<sha>/<key>.js and run only
 through the compiler subprocess with the untrusted-run limits in runner.py (timeout, scrubbed env, heap and CPU
@@ -20,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import catalog, observability as obs, outputs, runner, settings
-from .schemas import PredictRequest
+from .schemas import AgentOptions, PredictRequest
 
 log = logging.getLogger("brickedup.predict")
 
@@ -62,9 +64,11 @@ def _engine_or_501(engine: str) -> None:
         raise PredictError(501, f"engine {engine!r} is not available in this build: the installed compiler has no `--engine {engine}`", "unavailable")
 
 
-def _run(req: PredictRequest, run_id: str, *, building: str | None = None, program: Path | None = None, bad_input_status: int = 422) -> runner.Result:
+def _run(req: PredictRequest, run_id: str, *, building: str | None = None, program: Path | None = None, spec_input: Path | None = None,
+         bad_input_status: int = 422) -> runner.Result:
     try:
-        result = runner.pipeline(run_id, req.engine, req.target, req.version, building=building, program=program, force=req.force)
+        result = runner.pipeline(run_id, req.engine, req.target, req.version, building=building, program=program, spec_input=spec_input,
+                                 force=req.force)
     except runner.EngineUnavailable as e:
         raise PredictError(501, str(e), "unavailable") from e
     except runner.CompileError as e:
@@ -105,7 +109,15 @@ def program(req: PredictRequest) -> runner.Result:
     return _run(req, run_id, program=path)
 
 
-def generate(req: PredictRequest) -> tuple[runner.Result, dict, str]:
+AGENT_KEYS = ("candidates_tried", "rounds", "student_samples", "best_score", "shape_iou", "silhouette_error", "winner", "escalated",
+              "escalation_accepted", "stop_reason", "defects")
+
+
+def agent_block(summary: dict) -> dict:
+    return {k: summary.get(k) for k in AGENT_KEYS}
+
+
+def generate(req: PredictRequest) -> tuple[runner.Result, dict, str | None]:
     ok, reason = generator_status()
     if not ok:
         raise PredictError(501, reason, "unavailable")
@@ -121,6 +133,10 @@ def generate(req: PredictRequest) -> tuple[runner.Result, dict, str]:
         cmd += ["--spec", str(spec)]
     if settings.generator_model():
         cmd += ["--model", settings.generator_model()]
+    if req.engine == "brickspec":
+        a = req.agent or AgentOptions()
+        cmd += ["--client", "student", "--n", str(a.n), "--repair-rounds", str(a.repair_rounds), "--fallback", a.fallback,
+                "--target", str(req.target), "--data-dir", str(settings.data_dir().resolve())]
     log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine})
     try:
         # The generator is our own code and needs ANTHROPIC_API_KEY, so it gets the full environment. The program
@@ -130,6 +146,8 @@ def generate(req: PredictRequest) -> tuple[runner.Result, dict, str]:
         raise PredictError(504, f"generator timed out after {e.timeout:.0f} s") from e
     if p.returncode != 0:
         raise PredictError(502, {"error": f"generator exited with {p.returncode}", "log": (p.stdout + p.stderr)[-4000:]})
+    if req.engine == "brickspec":
+        return _generated_spec(req, run_id, out, p)
     programs = sorted(f for f in out.glob("*.js"))
     if not programs:
         raise PredictError(502, {"error": "generator wrote no <key>.js program", "log": (p.stdout + p.stderr)[-4000:]})
@@ -140,6 +158,17 @@ def generate(req: PredictRequest) -> tuple[runner.Result, dict, str]:
     summary = json.loads(summaries[0].read_text()) if summaries else {}
     # A program the generator wrote that does not compile is an upstream failure: 502.
     return _run(req, run_id, program=prog, bad_input_status=502), summary, source
+
+
+def _generated_spec(req: PredictRequest, run_id: str, out: Path, p) -> tuple[runner.Result, dict, None]:
+    """The student agent wrote OUT/<key>.spec.json ({name, height_m, footprint_m, spec}); compile it like a program."""
+    specs = sorted(out.glob("*.spec.json"))
+    if not specs:
+        raise PredictError(502, {"error": "the student agent wrote no <key>.spec.json", "log": (p.stdout + p.stderr)[-4000:]})
+    check_program(specs[0].read_text())        # same size / text limits as a posted program
+    summaries = sorted(out.glob("*.summary.json"))
+    summary = json.loads(summaries[0].read_text()) if summaries else {}
+    return _run(req, run_id, spec_input=specs[0], bad_input_status=502), summary, None
 
 
 def predict(req: PredictRequest) -> dict:
@@ -167,4 +196,6 @@ def predict(req: PredictRequest) -> dict:
         "dropped_cells": s["dropped_cells"], "target": s["target"], "lively": s.get("lively"), "validation": val, "files": s["files"],
         "compile_seconds": round(result.seconds, 3), "request_id": obs.request_id_var.get(), "generator": generator_summary,
         "program_source": source, "log": runner.redact(result.log)[-4000:] if result.log else None,
+        "brickspec": (generator_summary or {}).get("brickspec") if req.engine == "brickspec" else None,
+        "agent": agent_block(generator_summary or {}) if req.engine == "brickspec" else None,
     }

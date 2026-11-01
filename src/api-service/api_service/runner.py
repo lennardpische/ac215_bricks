@@ -68,12 +68,14 @@ def command(building: str, target: int, version: str, run_id: str) -> list[str]:
 
 @functools.cache
 def supports_engine(engine: str) -> bool:
-    """massing always; studio only if the installed compiler CLI accepts `--engine studio` (the M3 contract)."""
+    """massing always; studio only if the installed compiler CLI accepts `--engine studio` (the M3 contract);
+    brickspec (generate only: the student agent's BrickSpec, built as massing) if it accepts `--spec-input`."""
     if engine == "massing":
         return True
+    probe = ["pipeline", "--spec-input", "probe.json"] if engine == "brickspec" else ["pipeline", "--engine", engine]
     try:
         with contextlib.redirect_stderr(io.StringIO()):    # argparse prints its usage on failure
-            cli.build_parser().parse_args(["pipeline", "--engine", engine, "--run-id", "probe"])
+            cli.build_parser().parse_args(probe + ["--run-id", "probe"])
         return True
     except SystemExit:
         return False
@@ -84,13 +86,18 @@ def redact(text: str) -> str:
     return text.replace(str(settings.data_dir().resolve()), "$DATA_DIR").replace(str(cli.JS_ENTRY.parent.parent), "<compiler>")
 
 
-def v1_command(run_id: str, engine: str, target: int, version: str, *, building: str | None = None, program: Path | None = None) -> list[str]:
+def v1_command(run_id: str, engine: str, target: int, version: str, *, building: str | None = None, program: Path | None = None,
+               spec_input: Path | None = None) -> list[str]:
     # Absolute paths: untrusted runs start in the temp dir, where a relative DATA_DIR would point elsewhere.
     cmd = [sys.executable, "-m", "compiler.cli", "--data-dir", str(settings.data_dir().resolve()), "pipeline"]
     # --engine only for studio: with massing the command stays exactly the M2 one, so it also runs on the M2 CLI.
-    if engine != "massing":
+    # brickspec compiles as massing (js/spec.js expands the BrickSpec into a massing program).
+    if engine not in ("massing", "brickspec"):
         cmd += ["--engine", engine]
-    cmd += ["--program", str(program.resolve())] if program is not None else ["--buildings", building]
+    if spec_input is not None:
+        cmd += ["--spec-input", str(spec_input.resolve())]
+    else:
+        cmd += ["--program", str(program.resolve())] if program is not None else ["--buildings", building]
     return cmd + ["--target", str(target), "--version", version, "--run-id", run_id]
 
 
@@ -170,16 +177,17 @@ def generate(building: str, target: int, version: str = "0", force: bool = False
 
 
 def pipeline(run_id: str, engine: str, target: int, version: str, *, building: str | None = None, program: Path | None = None,
-             force: bool = False) -> Result:
+             spec_input: Path | None = None, force: bool = False) -> Result:
     """/api/v1/predict: a catalogue key (trusted) or a program file (untrusted) through either engine.
 
     The output key is whatever folder the compiler wrote under outputs/<run_id>/ (for a program file the
     compiler picks it: massing uses the file name, studio may use the module's `key`), so we look it up after.
     """
     if not supports_engine(engine):
-        raise EngineUnavailable(f"the installed compiler has no --engine {engine} (workstream A's studio engine is not in this build)")
-    untrusted = program is not None
-    cmd = v1_command(run_id, engine, target, version, building=building, program=program)
+        flag = "--spec-input (BrickSpec)" if engine == "brickspec" else f"--engine {engine} (workstream A's studio engine is not in this build)"
+        raise EngineUnavailable(f"the installed compiler has no {flag}")
+    untrusted = program is not None or spec_input is not None
+    cmd = v1_command(run_id, engine, target, version, building=building, program=program, spec_input=spec_input)
     timeout = settings.program_timeout() if untrusted else settings.compiler_timeout()
     cached, log, seconds = _locked_run(run_id, lambda: outputs.complete_key(run_id) is not None, cmd, timeout, untrusted, force)
     key = outputs.complete_key(run_id)

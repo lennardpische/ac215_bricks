@@ -1,0 +1,12 @@
+[
+  [
+    "{\"tiers\": [{\"top_m\": 120, \"inset_m\": 0}, {\"top_m\": 90",
+    {"tiers": [{"top_m": 200, "inset_m": 0}], "spire_m": 40},
+    {"tiers": [{"top_m": 60, "inset_m": 0}, {"top_m": 140, "scale": 0.9}]}
+  ],
+  [
+    {"tiers": [{"top_m": 25, "inset_m": 0}, {"top_m": 90, "inset_m": 8}, {"top_m": 320, "scale": 0.45}, {"top_m": 381, "scale": 0.25}],
+     "roof": {"type": "spire", "height_m": 62, "scale": 0.08}, "colours": {"wall": "tan", "trim": "white"}},
+    {"tiers": [{"top_m": 400, "inset_m": 0}]}
+  ]
+]
