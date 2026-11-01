@@ -150,7 +150,7 @@ secret at all; only upload/download do.
 - **Only two dependencies**: `httpx` (HTTP with streaming and timeouts) and `google-cloud-storage` (imported only
   when uploading/downloading, so scraping works with no GCP setup).
 - **`upload`/`download` skip unchanged files** (md5 compare with what GCS reports), so re-running is cheap.
-- **Tests run offline** (`tests/fakes.py` serves fixtures shaped like the real pages): 20 tests covering the
+- **Tests run offline** (`tests/fakes.py` serves fixtures shaped like the real pages): 20 tests (38 with the M3 buildings tests) covering the
   parsers, theme filtering, a full scrape, failure handling, argument errors and an upload->download round trip
   through an in-memory bucket. Offline means `make test` is fast, deterministic, and never hits lego.com.
 
@@ -194,8 +194,47 @@ files byte-identical), `evidence/manifest-sample.txt`. The snapshots themselves:
   ~50-building benchmark for M2. Nobody's M2 task covers those yet; the collector is built so a `buildings`
   source can be added the same way (one module, one manifest entry per file).
 
+## Milestone 3: the `buildings` source
+
+**What and why.** The generator and the fine-tuning data need *real* numbers for a named building: how tall, what
+footprint shape, which way it faces, what it is. `--sources buildings` reads `seeds/buildings.csv` (454 buildings,
+a fixed 50-building benchmark, the 12 M1 landmarks, 70 university buildings) and writes
+`raw/<id>/buildings/buildings.jsonl`, one record per building (contract in `docs/milestone3/PLAN.md`; layout and
+fields in `README.md`). A committed copy of the benchmark run lives in `docs/milestone3/data/`.
+
+**What we got (run live on 2026-11-01, `docs/milestone3/data/COVERAGE.md`)**: all 50 benchmark buildings, 0
+failed; **50/50 with a footprint** (49 matched by Wikidata id, 1 by name), **44/50 with a height** (21 OSM
+`height`, 18 tallest `building:part`, 4 levels x 3.5 m, 1 Wikipedia infobox). The 6 without a height (Robie House,
+Colosseum, Harvard Stadium, Widener, Nassau Hall, Pat Neff Hall) have none in OSM or the infobox. Two first-run
+problems were fixed and re-fetched with `--only`: Pat Neff Hall (no article; our hand-entered point was 800 m
+off) and Christ the Redeemer (no outline in OSM, so it fell back to a 23 m2 shed 17 m away; now a bare "nearest"
+match must be within 10 m, and Elizabeth Tower took its benchmark slot).
+
+**Decisions (likely TF questions)**
+- **Why Wikipedia + OSM?** Wikipedia gives a stable identity (title, Wikidata id), coordinates and a short
+  description; OSM is the only open, global source of building outlines with `height` / `building:levels` /
+  `roof:shape`. Both are free, no key, and licensed for reuse (CC BY-SA, ODbL), recorded on every record.
+- **Why match by Wikidata id first?** Coordinates alone pick the wrong thing in dense cities and on campuses. Many
+  OSM buildings carry `wikidata=Q...`, the same id the Wikipedia summary returns, so the match is exact. But the id
+  is sometimes on the site, not the building (CCTV: a 17 ha landuse polygon *and* the building relation both carry
+  it), so an id on a non-building only wins for campuses. Then `wikipedia=` tag, name, contains-the-point, nearest.
+- **Heights**: towers often store height on `building:part`s (Willis Tower's outline has none; its tallest part
+  says 527 m), so we take the tallest part inside the outline. Only if OSM has no height do we spend one more
+  request on the infobox wikitext; levels x 3.5 m is the last resort. `height_source` says which, so consumers can
+  filter estimates out.
+- **Local metres, x east / z south, origin at the min corner**: directly usable by the compiler (y up,
+  right-handed), no GIS library needed. Equirectangular projection around the centroid is accurate to well under
+  a centimetre over a building's extent.
+- **Raw responses kept** (`wikipedia/*.json`, `osm/*.json`, hashed in the manifest): the JSONL can be re-derived
+  offline if the selection rules change, without hitting the APIs again.
+- **Politeness**: sequential only; Overpass 1 request / 2 s and 5 retries with backoff. In practice the public
+  Overpass server took ~30-40 s per query (server load), so the full 454 take ~4-5 hours; we ran the benchmark
+  and documented `--subset rest` for the remainder. Wikimedia returns 403 to agents without a contact, so the
+  User-Agent carries the repo URL.
+- **Failure policy**: same as manuals: one bad building is logged, listed in the manifest and skipped.
+
 ## Next (Milestone 3)
 
 Raise `--limit` to all Architecture sets (and Modular Buildings); add the `buildings` source (OSM footprint and
-height, Wikimedia photos) for the benchmark; enable `ldraw-parts` for the validator; mine OMR models for
+height, Wikimedia photos) for the benchmark (done for footprint/height, see above; photos not yet); enable `ldraw-parts` for the validator; mine OMR models for
 recurring techniques the agent can retrieve.

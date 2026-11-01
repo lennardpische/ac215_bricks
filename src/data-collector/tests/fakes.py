@@ -79,3 +79,102 @@ class FakeFetcher:
 
     def close(self):
         pass
+
+
+# ---------------------------------------------------------------- buildings (Wikipedia + Overpass)
+
+import json as _json  # noqa: E402
+import math as _math  # noqa: E402
+from urllib.parse import unquote_plus as _unquote  # noqa: E402
+
+M_LAT = 1 / 111194.93  # degrees per metre north (EARTH_R = 6371008.8)
+
+
+def m_lon(lat):
+    return M_LAT / _math.cos(_math.radians(lat))
+
+
+def rect(lat, lon, w, d, dx=0.0, dz=0.0):
+    """Closed (lat, lon) ring of a w (east) x d (north) metre rectangle centred dx east / dz north of the point."""
+    pts = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2), (-w / 2, -d / 2)]
+    return [{"lat": lat + (z + dz) * M_LAT, "lon": lon + (x + dx) * m_lon(lat)} for x, z in pts]
+
+
+TOWER = (42.0, -71.0)
+HALL = (42.1, -71.1)
+COURT = (42.2, -71.2)
+
+BUILDINGS_CSV = (
+    "key,name,city,country,continent,type,wiki_title,benchmark,university,lat,lon\n"
+    "test-tower,Test Tower,Boston,United States,North America,tower,Test Tower,1,,,\n"
+    "test-hall,Test Hall,Cambridge MA,United States,North America,campus,Test Hall,0,Harvard,,\n"
+    "courtyard,Courtyard Block,Paris,France,Europe,civic,,0,,42.2,-71.2\n"
+    "missing,Missing Place,Nowhere,Nowhere,Europe,monument,Missing Place,1,,,\n"
+)
+
+WIKI = {
+    "Test_Tower": {"type": "standard", "title": "Test Tower", "wikibase_item": "Q1",
+                   "coordinates": {"lat": TOWER[0], "lon": TOWER[1]},
+                   "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Test_Tower"}},
+                   "extract": "Test Tower is a skyscraper. " + "word " * 120},
+    "Test_Hall": {"type": "standard", "title": "Test Hall", "wikibase_item": "Q2",
+                  "coordinates": {"lat": HALL[0], "lon": HALL[1]}, "extract": "Test Hall is a university building."},
+}
+WIKITEXT = {
+    "Test Hall": "{{Infobox building\n| name = Test Hall\n| height = {{convert|30|m|ft}}<ref>x</ref>\n| floor_count = 4\n}}\nText.",
+}
+
+OVERPASS = {
+    # the article's id is on both the 1 ha site and the 40 x 20 m tower; the tower must win, with its part's height
+    f"{TOWER[0]:.6f}": {"elements": [
+        {"type": "way", "id": 10, "tags": {"landuse": "commercial", "wikidata": "Q1", "name": "Test Tower site"},
+         "geometry": rect(*TOWER, 100, 100)},
+        {"type": "way", "id": 11, "tags": {"building": "office", "wikidata": "Q1", "name": "Test Tower", "height": "150",
+                                           "building:levels": "40", "roof:shape": "flat"},
+         "geometry": rect(*TOWER, 40, 20)},
+        {"type": "way", "id": 12, "tags": {"building:part": "yes", "height": "200 m"}, "geometry": rect(*TOWER, 10, 10)},
+        {"type": "way", "id": 13, "tags": {"building": "yes", "height": "900"}, "geometry": rect(*TOWER, 10, 10, dx=60)},
+    ]},
+    # no wikidata tag: matched by name, no OSM height -> Wikipedia infobox
+    f"{HALL[0]:.6f}": {"elements": [
+        {"type": "way", "id": 20, "tags": {"building": "university", "name": "Test Hall", "building:levels": "4"},
+         "geometry": rect(*HALL, 30, 60)},
+        {"type": "way", "id": 21, "tags": {"building": "yes"}, "geometry": rect(*HALL, 10, 10, dx=40)},
+    ]},
+    # multipolygon whose outer ring is split over two ways, with a courtyard; only levels -> levels * 3.5
+    f"{COURT[0]:.6f}": {"elements": [
+        {"type": "relation", "id": 30, "tags": {"type": "multipolygon", "building": "yes", "building:levels": "2"},
+         "members": [
+             {"type": "way", "ref": 1, "role": "outer", "geometry": rect(*COURT, 50, 50)[:3]},
+             {"type": "way", "ref": 2, "role": "outer", "geometry": rect(*COURT, 50, 50)[2:]},
+             {"type": "way", "ref": 3, "role": "inner", "geometry": rect(*COURT, 20, 20)},
+         ]},
+    ]},
+}
+
+
+class BuildingsFetcher:
+    """Serves Wikipedia summary / wikitext and Overpass JSON by URL, like the real APIs (404 -> None)."""
+
+    def __init__(self, fail=()):
+        self.fail = set(fail)
+        self.calls: list[str] = []
+
+    def get_text(self, url):
+        self.calls.append(url)
+        if any(f in url for f in self.fail):
+            raise FetchError(f"HTTP 504 after 5 attempts: {url}")
+        if "/page/summary/" in url:
+            body = WIKI.get(_unquote(url.rsplit("/", 1)[1]))
+        elif "w/api.php" in url:
+            page = _unquote(url.split("page=", 1)[1].split("&", 1)[0])
+            body = {"parse": {"title": page, "wikitext": WIKITEXT[page]}} if page in WIKITEXT else None
+        elif "overpass-api.de" in url:
+            q = _unquote(url)
+            body = next((v for k, v in OVERPASS.items() if k in q), {"elements": []})
+        else:
+            body = None
+        return None if body is None else _json.dumps(body)
+
+    def close(self):
+        pass
