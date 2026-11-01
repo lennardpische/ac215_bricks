@@ -1,0 +1,36 @@
+{
+  "displayName": "BrickedUp API: 5xx responses",
+  "documentation": {
+    "content": "More than 0.05 5xx responses/s (3 per minute) for 5 minutes. Check Logs Explorer: `severity>=ERROR` on brickedup-api; roll back with `deploy.sh rollback` if it started with a new revision.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "5xx rate > 0.05/s for 5 min",
+      "conditionThreshold": {
+        "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"brickedup-api\" metric.label.\"response_code_class\"=\"5xx\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_RATE",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.05,
+        "duration": "300s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/ac215-bricks/notificationChannels/REPLACE_WITH_CHANNEL_ID"
+  ],
+  "alertStrategy": {
+    "autoClose": "1800s"
+  }
+}

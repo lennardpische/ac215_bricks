@@ -1,0 +1,36 @@
+{
+  "displayName": "BrickedUp API: p95 latency over 30 s",
+  "documentation": {
+    "content": "p95 request latency above 30 s for 10 minutes: compiles queueing (raise max-instances or lower concurrency) or a slow engine. Cached catalogue hits should be < 100 ms.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "p95 latency > 30000 ms for 10 min",
+      "conditionThreshold": {
+        "filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"brickedup-api\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_DELTA",
+            "crossSeriesReducer": "REDUCE_PERCENTILE_95"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 30000,
+        "duration": "600s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/ac215-bricks/notificationChannels/REPLACE_WITH_CHANNEL_ID"
+  ],
+  "alertStrategy": {
+    "autoClose": "1800s"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "displayName": "BrickedUp API: /health uptime check failing",
+  "documentation": {
+    "content": "The uptime check `brickedup-api-health` (created by `deploy.sh monitoring`) fails from 2+ regions. Check the latest revision's startup logs.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "uptime check failing",
+      "conditionThreshold": {
+        "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" resource.type=\"uptime_url\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_NEXT_OLDER",
+            "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+            "groupByFields": [
+              "resource.label.host"
+            ]
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 1,
+        "duration": "300s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/ac215-bricks/notificationChannels/REPLACE_WITH_CHANNEL_ID"
+  ],
+  "alertStrategy": {
+    "autoClose": "1800s"
+  }
+}

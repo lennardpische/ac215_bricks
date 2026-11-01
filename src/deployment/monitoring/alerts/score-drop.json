@@ -1,0 +1,36 @@
+{
+  "displayName": "BrickedUp API: median validator score below 70",
+  "documentation": {
+    "content": "Model-quality alert (L17 layer 2): the median validator score of freshly compiled models fell below 70 over an hour. Likely a compiler or generator regression; compare revisions and the generator's model id.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "p50 score < 70 over 1 h",
+      "conditionThreshold": {
+        "filter": "metric.type=\"logging.googleapis.com/user/brickedup_prediction_score\" resource.type=\"cloud_run_revision\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "3600s",
+            "perSeriesAligner": "ALIGN_DELTA",
+            "crossSeriesReducer": "REDUCE_PERCENTILE_50"
+          }
+        ],
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 70,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/ac215-bricks/notificationChannels/REPLACE_WITH_CHANNEL_ID"
+  ],
+  "alertStrategy": {
+    "autoClose": "1800s"
+  }
+}
