@@ -1,0 +1,325 @@
+{
+  "source": "studio/src/claude.js const DSL",
+  "extracted": "2026-11-01",
+  "count": 53,
+  "functions": [
+    {
+      "name": "B.title",
+      "signature": "B.title('Stone Castle')",
+      "section": "Metadata and grouping",
+      "summary": ""
+    },
+    {
+      "name": "B.description",
+      "signature": "B.description('One or two sentences for the manual cover.')",
+      "section": "Metadata and grouping",
+      "summary": ""
+    },
+    {
+      "name": "B.view",
+      "signature": "B.view('3/4'|'front'|'top'|[azimuth, elevation, zoom?, aimY?])",
+      "section": "Metadata and grouping",
+      "summary": "default camera (e.g. 'top' for maps and mosaics seen from above). zoom > 1 moves the camera in (1.3 = 30% closer); aimY 0..1 picks the height it looks at (0.4 for a tall tower so the base stays in ..."
+    },
+    {
+      "name": "B.base",
+      "signature": "B.base(w, d, colour)",
+      "section": "Metadata and grouping",
+      "summary": "baseplate (rounded up to a multiple of 16, with a warning when it is). Build inside 0..w, 0..d."
+    },
+    {
+      "name": "B.hero",
+      "signature": "B.hero(x, z, w, d)",
+      "section": "Metadata and grouping",
+      "summary": "metric hint only (builds nothing): the hero building's footprint, so tools/test.js --lively scores"
+    },
+    {
+      "name": "B.backdrop",
+      "signature": "B.backdrop(x, z, w, d)",
+      "section": "Metadata and grouping",
+      "summary": "metric hint only (builds nothing), repeatable: a mountain, cliff or skyline relief behind the"
+    },
+    {
+      "name": "B.sub",
+      "signature": "B.sub(name, () => { ... }, { separate: true })",
+      "section": "Metadata and grouping",
+      "summary": "a named sub-build. `separate: true` means it is built on"
+    },
+    {
+      "name": "B.at",
+      "signature": "B.at(dx, dy, dz, fn)",
+      "section": "Metadata and grouping",
+      "summary": "translate everything made in fn."
+    },
+    {
+      "name": "B.mirrorX",
+      "signature": "B.mirrorX(cx, fn)",
+      "section": "Metadata and grouping",
+      "summary": "mirror (cells"
+    },
+    {
+      "name": "B.mirrorZ",
+      "signature": "B.mirrorZ(cz, fn)",
+      "section": "Metadata and grouping",
+      "summary": "mirror (cells"
+    },
+    {
+      "name": "B.box",
+      "signature": "B.box(x, z, w, d, y, h, colour, {hollow, top: 'tile'|'studs', style: 'masonry'|'log'})",
+      "section": "Volumes",
+      "summary": ""
+    },
+    {
+      "name": "B.walls",
+      "signature": "B.walls(x, z, w, d, y, h, colour, opts)",
+      "section": "Volumes",
+      "summary": "hollow box, walls one stud thick."
+    },
+    {
+      "name": "B.wall",
+      "signature": "B.wall(x0, z0, x1, z1, y, h, colour, {style})",
+      "section": "Volumes",
+      "summary": "a one-stud line of wall (straight or diagonal)."
+    },
+    {
+      "name": "B.brickWalls",
+      "signature": "B.brickWalls('masonry'|'log'|false)",
+      "section": "Volumes",
+      "summary": "from here on B.walls and B.wall use textured bricks (masonry-profile 1x2/1x4, or"
+    },
+    {
+      "name": "B.cylinder",
+      "signature": "B.cylinder(cx, cz, r, y, h, colour, {hollow, wall})",
+      "section": "Volumes",
+      "summary": ""
+    },
+    {
+      "name": "B.cone",
+      "signature": "B.cone(cx, cz, r, y, h, colour)",
+      "section": "Volumes",
+      "summary": ""
+    },
+    {
+      "name": "B.dome",
+      "signature": "B.dome(cx, cz, r, y, colour)",
+      "section": "Volumes",
+      "summary": ""
+    },
+    {
+      "name": "B.clear",
+      "signature": "B.clear(x, z, w, d, y, h)",
+      "section": "Volumes",
+      "summary": "carve an opening (doors, windows, arches)."
+    },
+    {
+      "name": "B.paint",
+      "signature": "B.paint(x, z, w, d, y, h, colour)",
+      "section": "Volumes",
+      "summary": ""
+    },
+    {
+      "name": "B.path",
+      "signature": "B.path(x, z, w, d, y, colour)",
+      "section": "Volumes",
+      "summary": "a one-plate path with a smooth tile top."
+    },
+    {
+      "name": "B.gable",
+      "signature": "const topY = B.gable(x, z, w, d, y, colour, {axis: 'x'|'z', wall: gableEndColour, overhang: 0|1})",
+      "section": "Roofs",
+      "summary": ""
+    },
+    {
+      "name": "B.hip",
+      "signature": "B.hip(x, z, w, d, y, colour)",
+      "section": "Roofs",
+      "summary": "slopes on all four sides with corner slopes. Even w and d."
+    },
+    {
+      "name": "B.part",
+      "signature": "B.part(name, x, z, y, colour, r)",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.ledge",
+      "signature": "B.ledge(x, z, w, d, y, colour)",
+      "section": "Parts",
+      "summary": "a cornice/eave course one plate thick projecting one stud past the rectangle's walls"
+    },
+    {
+      "name": "B.window",
+      "signature": "B.window(x, z, y, facing 'z'|'x', {size: 2|3, wide, color, glass})",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.door",
+      "signature": "B.door(x, z, y, facing, {color, leaf, small})",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.tree",
+      "signature": "B.tree(x, z, y, {kind: 'pine'|'round'|'bricks', color, size, sturdy})",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.flower",
+      "signature": "B.flower(x, z, y, colour)",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.lamp",
+      "signature": "B.lamp(x, z, y)",
+      "section": "Parts",
+      "summary": ""
+    },
+    {
+      "name": "B.animal",
+      "signature": "B.animal(kind, x, z, y, {colour, legs, head, turn: 0..3})",
+      "section": "Parts",
+      "summary": "a small 6-10 piece animal, 0 weak joints: kind 'deer'"
+    },
+    {
+      "name": "B.bike",
+      "signature": "B.bike(x, z, y, {colour: 'red', turn: 0..3, saddle, wheels, bars})",
+      "section": "Parts",
+      "summary": "a parked bicycle, 5 pieces, 0 weak joints: two black"
+    },
+    {
+      "name": "B.options",
+      "signature": "B.options({coveredTiles: 'plate'})",
+      "section": "Style helpers",
+      "summary": "model-wide, off by default. A tile-topped ground cell (paths, paving, B.box"
+    },
+    {
+      "name": "B.studs",
+      "signature": "B.studs(true)",
+      "section": "Style helpers",
+      "summary": "from here on, top:'tile' is ignored except in paths, paving and water, so roofs, terraces and grass show studs."
+    },
+    {
+      "name": "B.bands",
+      "signature": "B.bands(x, z, w, d, y0, y1, {every: 9, colours: ['reddishbrown','white','reddishbrown'], project})",
+      "section": "Style helpers",
+      "summary": "contrast string"
+    },
+    {
+      "name": "B.ribs",
+      "signature": "B.ribs(x0, z0, x1, z1, y, h, colour, {face: 'n'|'s'|'e'|'w', every: 2, cap})",
+      "section": "Style helpers",
+      "summary": "1-stud proud pilasters"
+    },
+    {
+      "name": "B.mullions",
+      "signature": "B.mullions(x, z, w, h, y, face, {every: 3, colour: 'darkgray', offset, cap})",
+      "section": "Style helpers",
+      "summary": "proud vertical fins on a curtain wall that"
+    },
+    {
+      "name": "B.recessWindows",
+      "signature": "B.recessWindows(x0, z0, x1, z1, y, {face, w: 1..4, h: 9, every, offset, back: 'black'|'transyellow' (lit), sill, head})",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.weather",
+      "signature": "B.weather(x, z, w, d, y, h, {colours: ['darktan'], density: 0.06})",
+      "section": "Style helpers",
+      "summary": "ghost bricks, 1x2/1x3 brick-course runs repainted"
+    },
+    {
+      "name": "B.scatter",
+      "signature": "B.scatter(x, z, w, d, y, {items: ['flower', {part:'figure', colours:[...], head:'nougat'}, ...], density: 1/40 | count, minDist})",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.meadow",
+      "signature": "B.meadow(x, z, w, d, y, {base: 'green'|null, density: 0.45, colours: {white: .6, yellow: .2, ...}, grass, leaves})",
+      "section": "Style helpers",
+      "summary": "flower carpet."
+    },
+    {
+      "name": "B.featureTree",
+      "signature": "B.featureTree(x, z, y, {palette: 'autumn'|'blossom'|'summer'|'fruit', size: 4, trunk: 9})",
+      "section": "Style helpers",
+      "summary": "big multi-colour canopy on a"
+    },
+    {
+      "name": "B.palm",
+      "signature": "B.palm(x, z, y, {height: 4, trunk: ['tan', 'darktan'], fronds: ['green', 'brightgreen'], tuft, coconuts: true|colour, turn: 0|1})",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.water",
+      "signature": "const top = B.water(x, z, w, d, y, {base, studs: 0.3, ripples: 0.1, lily: 0.05, rippleColours: ['white', 'translightblue']})",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.crowd",
+      "signature": "B.crowd(x, z, w, d, y, {face: 'n'|'s'|'e'|'w', rise: 0, step: 1, block: 2, aisles: 0, aisleWidth: 1, density: 0.75, ...",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.crowdBand",
+      "signature": "B.crowdBand(cells, {block: 2, aisles, aisleWidth, sections, colours, mix, density, centre, y})",
+      "section": "Style helpers",
+      "summary": "the same fans over ANY"
+    },
+    {
+      "name": "B.kerb",
+      "signature": "B.kerb(x, z, w, d, y, {colour, sides: 'nsew', top})",
+      "section": "Style helpers",
+      "summary": "paving."
+    },
+    {
+      "name": "B.checker",
+      "signature": "B.checker(x, z, w, d, y, c1, c2, {size: 1|2})",
+      "section": "Style helpers",
+      "summary": "paving."
+    },
+    {
+      "name": "B.terrain",
+      "signature": "const top = B.terrain(x, z, w, d, y, {peaks: [[cx, cz, r, hPlates]], rock: ['lightgray','darkgray'], grass, rockAbove, snow})",
+      "section": "Style helpers",
+      "summary": ""
+    },
+    {
+      "name": "B.lanterns",
+      "signature": "B.lanterns(x0, z0, x1, z1, y, {every: 4, colour: 'red', trim: 'pearlgold'})",
+      "section": "Style helpers",
+      "summary": "hang lanterns under cells whose underside is"
+    },
+    {
+      "name": "B.eaveBrackets",
+      "signature": "const y2 = B.eaveBrackets(x, z, w, d, y, {colour: 'darkturquoise', accent: 'darkgreen'})",
+      "section": "Style helpers",
+      "summary": "dougong row on a wall top ring"
+    },
+    {
+      "name": "B.chineseRoof",
+      "signature": "B.chineseRoof(x, z, w, d, y, colour, {ridge: 'pearlgold', finial, upturn})",
+      "section": "Style helpers",
+      "summary": "barrel-tile hip roof with upturned corners"
+    },
+    {
+      "name": "B.skirt",
+      "signature": "const g = B.skirt(0, 0, W, D, {colour, ground, h: 3, fill})",
+      "section": "Style helpers",
+      "summary": "coloured bevelled base edge (+ ground platform); returns ground y."
+    },
+    {
+      "name": "B.chainFence",
+      "signature": "B.chainFence(x0, z0, x1, z1, y, {every: 3, post, chain})",
+      "section": "Style helpers",
+      "summary": "posts with draped chains."
+    }
+  ]
+}
