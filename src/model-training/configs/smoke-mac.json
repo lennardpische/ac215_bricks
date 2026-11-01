@@ -1,0 +1,11 @@
+{
+  "data_version": "smoke-g",
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "max_length": 1024,
+  "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05,
+  "max_steps": 48, "batch_size": 1, "grad_accum": 1,
+  "learning_rate": 5e-4, "warmup_ratio": 0.05,
+  "logging_steps": 2, "eval_steps": 8,
+  "n_samples": 3, "sample_max_new_tokens": 400, "compile_samples": true,
+  "run_name": "smoke-smollm2-135m-lora"
+}

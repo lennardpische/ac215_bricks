@@ -1,0 +1,43 @@
+[project]
+name = "brickedup-model-training"
+version = "0.1.0"
+description = "BrickedUp model-training container: LoRA / QLoRA fine-tuning (trainer/, workstream G) and training-data building (data_builder/, workstream F)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.4",
+    "transformers>=4.46,<5",
+    "peft>=0.13",
+    "datasets>=3.0",
+    "accelerate>=1.0",
+    "wandb>=0.18",
+    "matplotlib>=3.9",
+    "safetensors>=0.4",
+]
+
+[project.optional-dependencies]
+# QLoRA (4-bit) needs bitsandbytes, which only works on CUDA (Linux). Installed in the Vertex image.
+cuda = ["bitsandbytes>=0.44; sys_platform == 'linux'"]
+# Upload the adapter to gs://... after training (env GCS_BUCKET).
+gcs = ["google-cloud-storage>=2.18"]
+# Submit the Vertex AI custom job (vertex/submit_job.py).
+vertex = ["google-cloud-aiplatform>=1.70"]
+
+[project.scripts]
+# the pipeline / container entry point: trainer --data-dir D train --dataset V --run-name R [--max-steps K]
+trainer = "trainer.cli:main"
+brickedup-train = "trainer.train:main"
+brickedup-infer = "trainer.infer:main"
+brickedup-smoke-data = "trainer.smoke_data:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["trainer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

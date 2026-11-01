@@ -1,0 +1,15 @@
+# Cloud Build: build the trainer image for linux/amd64 and push it to Artifact Registry. Not run (no GCP here).
+#   gcloud builds submit src --config src/model-training/vertex/cloudbuild.yaml \
+#       --substitutions=_REGION=us-central1,_REPO=brickedup,_TAG=v1
+substitutions:
+  _REGION: us-central1
+  _REPO: brickedup
+  _TAG: latest
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "model-training/Dockerfile",
+           "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/trainer:${_TAG}", "."]
+images: ["${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/trainer:${_TAG}"]
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 3600s
