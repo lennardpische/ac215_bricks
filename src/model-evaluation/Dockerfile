@@ -11,6 +11,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy MPLBACKEND=Agg
 COPY --from=compiler pyproject.toml /compiler/pyproject.toml
 COPY --from=compiler compiler/ /compiler/compiler/
 COPY --from=compiler js/ /compiler/js/
+COPY --from=compiler studio/ /compiler/studio/
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --extra wandb

@@ -101,3 +101,20 @@ pipeline-compile:
 pipeline-local:
 	uv run --directory src/ml-workflow ml-workflow local --repo $(CURDIR) $(PIPELINE_ARGS)
 # ---- end ml-workflow ----
+
+# ---- Milestone 3 jobs (profile "jobs" in docker-compose.yml) ----
+# make studio                          compile the Brick Studio programs (engine 2) into data/outputs/studio/
+# make generate NAME="Lowell House"    the program-writing agent (needs ANTHROPIC_API_KEY in .env)
+# make evaluate                        benchmark report for the 12 landmarks (model 0) into data/reports/model0/
+ENGINE ?= studio
+NAME ?= Lowell House
+.PHONY: studio generate evaluate jobs-build
+jobs-build:
+	$(COMPOSE) --profile jobs build generator model-evaluation
+studio:
+	$(COMPOSE) run --rm compiler pipeline --engine studio --buildings all --run-id studio
+generate:
+	$(COMPOSE) --profile jobs run --rm generator generate --name "$(NAME)" --engine $(ENGINE) --out /data/programs/$(RUN_ID)
+evaluate:
+	$(COMPOSE) --profile jobs run --rm model-evaluation evaluate --buildings all --engine massing --spec specs/landmarks.jsonl --target $(TARGET) --out /data/reports/model0
+# ---- end Milestone 3 jobs ----

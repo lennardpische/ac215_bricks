@@ -144,6 +144,50 @@ services:
       retries: 3
       start_period: 40s
 
+  # ---- Milestone 3 batch jobs (profile "jobs": built and run on demand, never started by `up`) ----
+  # generator: the program-writing agent (spec -> retrieve -> draft -> compile/fix -> critique -> keep-best).
+  generator:
+    profiles: [jobs]
+    build:
+      context: ./src/generator
+      additional_contexts:
+        compiler: ./src/compiler
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+    volumes:
+      - ./data:/data
+    networks:
+      - mlops-network
+
+  # model-training: dataset builder + LoRA fine-tuning (CUDA image; on Vertex AI it runs as a custom job).
+  model-training:
+    profiles: [jobs]
+    build:
+      context: ./src
+      dockerfile: model-training/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data
+
+  # model-evaluation: benchmark harness (compiles programs, scores validity and geometry, writes reports).
+  model-evaluation:
+    profiles: [jobs]
+    build:
+      context: ./src/model-evaluation
+      additional_contexts:
+        compiler: ./src/compiler
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data
+
 volumes:
   chroma_data:
     driver: local
