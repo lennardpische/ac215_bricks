@@ -27,6 +27,22 @@ SYSTEM_PROMPT = (
     "rect, chamferedSquare, roundedTriangle, polygonOf, starPlan, profile. No require, no I/O."
 )
 
+# BrickSpec v1 (docs/milestone3/structured/SPEC.md): the prompt carries the real footprint + height; the model writes
+# only the short JSON. Selected automatically for prompts that end with "Write the BrickSpec JSON."
+SYSTEM_PROMPT_BRICKSPEC = (
+    "You design LEGO-scale building massings as BrickSpec JSON. The footprint polygon and height are given; never "
+    "repeat them. Reply with ONE JSON object and nothing else: {\"tiers\": [{\"top_m\", \"inset_m\" or \"scale\"}, ...] "
+    "(from the ground, top_m increasing), optional \"roof\" {type: flat|pyramid|hip|dome|spire|cone, height_m, scale}, "
+    "\"twist_deg\", \"taper_top\", \"courtyard_inset_m\", \"towers\" [{u, v, r_m, height_m, roof}], \"colours\" "
+    "{wall, trim, roof, base, glass}, \"bands_every_m\"}. Last tier top + roof height = the building height."
+)
+BRICKSPEC_MARKER = "Write the BrickSpec JSON"
+
+
+def system_prompt_for(prompt: str) -> str:
+    return SYSTEM_PROMPT_BRICKSPEC if BRICKSPEC_MARKER in (prompt or "") else SYSTEM_PROMPT
+
+
 # Used when a tokenizer has no chat template (e.g. tiny test models).
 FALLBACK_TEMPLATE = "### System:\n{system}\n\n### Spec:\n{prompt}\n\n### Program:\n"
 
@@ -54,7 +70,7 @@ def load_jsonl(path: str | Path, limit: int | None = None) -> list[dict]:
 
 
 def messages_for(prompt: str, completion: str | None = None) -> list[dict]:
-    msgs = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
+    msgs = [{"role": "system", "content": system_prompt_for(prompt)}, {"role": "user", "content": prompt}]
     if completion is not None:
         msgs.append({"role": "assistant", "content": completion})
     return msgs
@@ -64,7 +80,7 @@ def prompt_text(tokenizer, prompt: str) -> str:
     """The text the model sees before it starts writing the program (generation prompt included)."""
     if getattr(tokenizer, "chat_template", None):
         return tokenizer.apply_chat_template(messages_for(prompt), tokenize=False, add_generation_prompt=True)
-    return FALLBACK_TEMPLATE.format(system=SYSTEM_PROMPT, prompt=prompt)
+    return FALLBACK_TEMPLATE.format(system=system_prompt_for(prompt), prompt=prompt)
 
 
 def encode_example(tokenizer, row: dict, max_length: int) -> dict | None:
