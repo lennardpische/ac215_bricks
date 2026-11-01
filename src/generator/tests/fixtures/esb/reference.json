@@ -1,0 +1,2 @@
+{"tiers": [{"top_m": 25, "inset_m": 0}, {"top_m": 85, "inset_m": 8}, {"top_m": 320, "scale": 0.45}, {"top_m": 381, "scale": 0.25}],
+ "roof": {"type": "spire", "height_m": 62, "scale": 0.08}}

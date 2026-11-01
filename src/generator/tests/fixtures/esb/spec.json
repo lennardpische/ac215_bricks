@@ -1,0 +1,5 @@
+{
+  "key": "esb", "name": "Empire State Building", "city": "New York", "type": "tower", "height_m": 443,
+  "footprint_m": [[0,0],[129,0],[129,57],[0,57]],
+  "summary": "A 102-storey Art Deco skyscraper in Midtown Manhattan with setbacks above a five-storey base, a slender shaft and a spire."
+}
