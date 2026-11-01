@@ -1,0 +1,11 @@
+{
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "max_length": 2048,
+  "lora_r": 32, "lora_alpha": 64, "lora_dropout": 0.05,
+  "qlora": true,
+  "epochs": 2, "batch_size": 4, "grad_accum": 4,
+  "learning_rate": 1e-4, "warmup_ratio": 0.03,
+  "gradient_checkpointing": true,
+  "logging_steps": 5, "eval_steps": 50,
+  "n_samples": 8, "sample_max_new_tokens": 1024, "compile_samples": true
+}
