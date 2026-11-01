@@ -1,0 +1,5 @@
+[
+  {"program_file": "v1_broken.js", "notes": "first draft"},
+  {"program_file": "v2_short.js", "notes": "fix the prsm typo"},
+  {"program_file": "v3_fixed.js", "notes": "shaft to 152.4 m per the spec; add the 46 m colour band"}
+]

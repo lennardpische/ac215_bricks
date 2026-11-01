@@ -1,0 +1,2 @@
+# The repo ignores *.json (data outputs); the test fixtures are inputs and must be committed.
+!tests/fixtures/**/*.json
