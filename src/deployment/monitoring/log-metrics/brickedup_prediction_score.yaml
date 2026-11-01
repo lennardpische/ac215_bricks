@@ -1,0 +1,14 @@
+# Distribution of validator scores (0-100) of freshly compiled models: the model-quality signal (L17 layer 2).
+description: Validator score of compiled predictions (cached hits excluded)
+filter: 'resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api" AND jsonPayload.event="prediction" AND jsonPayload.cached=false'
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: "1"
+  labels:
+    - {key: engine, valueType: STRING}
+labelExtractors:
+  engine: EXTRACT(jsonPayload.engine)
+valueExtractor: EXTRACT(jsonPayload.score)
+bucketOptions:
+  linearBuckets: {numFiniteBuckets: 10, width: 10, offset: 0}

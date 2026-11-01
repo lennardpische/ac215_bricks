@@ -1,11 +1,13 @@
-# api-service container: FastAPI + the static page, with Node and the compiler inside so Generate can run
-# `compiler pipeline` itself. Same shape as src/compiler/Dockerfile.
+# syntax=docker/dockerfile:1.7
+# api-service container: FastAPI + the static page, with Node and the compiler inside so predictions can run
+# `compiler pipeline` itself. Same shape as src/compiler/Dockerfile. Runs the same under compose and Cloud Run.
 # Build with compose (it supplies the `compiler` build context), or by hand from the repo root:
 #   docker build --build-context compiler=src/compiler -t api-service src/api-service
+# For Cloud Run (x86_64): add --platform linux/amd64. src/deployment/cloudrun/ has the scripted build + deploy.
 FROM python:3.12-slim-bookworm
 # uv binary, copied from its official image. Pinned so builds are reproducible.
 COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /bin/
-# Node for the compiler (js/core.js, js/massing.js need Node 18+, no npm packages).
+# Node for the compiler (js/core.js, js/massing.js need Node 18+, no npm packages). Bookworm ships Node 18.
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
@@ -15,15 +17,31 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY --from=compiler pyproject.toml /compiler/pyproject.toml
 COPY --from=compiler compiler/ /compiler/compiler/
 COPY --from=compiler js/ /compiler/js/
+# The studio engine (workstream A: src/compiler/studio/, the `--engine studio` programs and runtime), when the
+# compiler context has it. A bind mount + test rather than COPY, because COPY fails on a missing folder and this
+# image must still build from a compiler without studio (the API then answers 501 for engine=studio).
+RUN --mount=type=bind,from=compiler,source=.,target=/ctx \
+    if [ -d /ctx/studio ]; then cp -r /ctx/studio /compiler/studio; echo "studio engine: included"; \
+    else echo "studio engine: not in the compiler context (engine=studio will answer 501)"; fi
 WORKDIR /app
 # Dependencies first (this installs the compiler too), so this slow layer is cached when only app code changes.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
-# Then the code. tests/ is included so `make test` runs inside the same image.
+# Then the code. tests/ and the dev group (pytest) are included so `make test` runs inside the same image.
 COPY api_service/ api_service/
 COPY tests/ tests/
 RUN uv sync --frozen
-# The venv on PATH makes `api-service`, `compiler` and `pytest` plain commands. /data is bind-mounted by compose.
-ENV PATH="/app/.venv/bin:$PATH" DATA_DIR=/data PYTHONUNBUFFERED=1
+# Unprivileged user: the compiler runs user-submitted programs as code, so the process must not be root.
+# /data is bind-mounted by compose; on Cloud Run it is the container's (in-memory) filesystem or a GCS volume.
+RUN useradd --system --uid 10001 --home-dir /home/app --create-home app \
+    && mkdir -p /data /tmp/brickedup-locks && chown -R app:app /data /tmp/brickedup-locks /app
+USER app
+# The venv on PATH makes `api-service`, `compiler` and `pytest` plain commands.
+# PORT: Cloud Run injects 8080; under compose it stays 8000 (the port mapping in docker-compose.yml).
+ENV PATH="/app/.venv/bin:$PATH" DATA_DIR=/data PYTHONUNBUFFERED=1 PORT=8000 LOG_FORMAT=json
 EXPOSE 8000
+# Docker's own healthcheck (compose defines the same). Cloud Run ignores HEALTHCHECK and uses the probes set in
+# src/deployment/cloudrun/deploy.sh, on the same /health path.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"PORT\", \"8000\")}/health', timeout=3)"
 ENTRYPOINT ["api-service"]

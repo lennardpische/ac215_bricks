@@ -1,0 +1,139 @@
+"""Pydantic request and response models for /api/v1. Their examples are what /docs (OpenAPI) shows."""
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Engine = Literal["massing", "studio"]
+Mode = Literal["catalogue", "program", "generate"]
+
+STEPPED_TOWER = """module.exports = (api) => {
+  const { prism, union, rect } = api.primitives;
+  return {
+    name: "Stepped tower", city: "Example",
+    scheme: { wall: 71, trim: 72, roof: 72, base: 72, glass: 41 },
+    site: { width: 40, depth: 40, height: 90 },
+    facade(b, ctx) { return b.layer < 2 ? 72 : 71; },
+    build() {
+      return union(
+        prism({ footprint: rect(0, 0, 40, 40), y0: 0, height: 20 }),
+        prism({ footprint: rect(6, 6, 28, 28), y0: 20, height: 50 }),
+        prism({ footprint: rect(12, 12, 16, 16), y0: 70, height: 20 })
+      );
+    }
+  };
+};
+"""
+
+
+class PredictRequest(BaseModel):
+    """One prediction: a model built from a catalogue key, from program source, or by the LLM generator.
+
+    `mode` may be omitted: it is `catalogue` when `building` is set, `program` when `program` is set, and
+    `generate` when only `name` (and optionally `spec`) is set. Exactly one input is allowed.
+    """
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"building": "washington", "engine": "massing", "target": 1500}]})
+
+    engine: Engine = Field("massing", description="`massing` (model 0: solids voxelised and tiled) or `studio` (Brick Studio design language)")
+    mode: Mode | None = Field(None, description="catalogue | program | generate; inferred from the inputs when omitted")
+    building: str | None = Field(None, description="mode=catalogue: a key from GET /api/v1/models for this engine", examples=["washington"],
+                                 max_length=128)
+    program: str | None = Field(None, description="mode=program: program source text (massing: see compiler js/ENCODING.md; studio: a CommonJS "
+                                "module exporting {key, title, design(B, Math)}). At most PROGRAM_MAX_BYTES (200 KB); it is run as code, see docs/API.md")
+    name: str | None = Field(None, description="mode=generate: the building to design (e.g. 'Lowell House'); mode=program: optional key for the program",
+                             max_length=200, examples=["Lowell House"])
+    spec: dict[str, Any] | None = Field(None, description="mode=generate: optional building spec (the buildings-dataset record: height_m, footprint_m, ...)")
+    target: int = Field(1500, ge=60, le=20000, description="piece budget; 60..20000 is the range the compiler clamps to, 1500 the benchmark budget")
+    version: str = Field("0", pattern=r"^[0-9]{1,3}$", description="compiler version flag (0 = Milestone 1 baseline)")
+    force: bool = Field(False, description="recompile even when this exact input is cached")
+
+    @model_validator(mode="after")
+    def _one_input(self):
+        given = [k for k in ("building", "program") if getattr(self, k) is not None]
+        if len(given) > 1:
+            raise ValueError("give only one of `building` or `program`")
+        if self.mode is None:
+            self.mode = "catalogue" if self.building is not None else "program" if self.program is not None else "generate" if self.name else None
+        if self.mode is None:
+            raise ValueError("give `building` (mode=catalogue), `program` (mode=program) or `name` (mode=generate)")
+        need = {"catalogue": "building", "program": "program", "generate": "name"}[self.mode]
+        if not getattr(self, need):
+            raise ValueError(f"mode={self.mode} needs `{need}`")
+        if self.mode == "generate" and (self.building is not None or self.program is not None):
+            raise ValueError("mode=generate takes `name` (and optional `spec`), not `building` or `program`")
+        return self
+
+
+class Validation(BaseModel):
+    valid: bool | None = Field(None, description="the validator's verdict")
+    score: float | None = Field(None, description="0-100")
+    collisions: int | None = None
+    floating: int | None = None
+    disconnected: int | None = None
+    weak: int | None = None
+    errors: list[Any] | None = None
+    warnings: list[Any] | None = None
+
+
+class PredictResponse(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "run_id": "v1-massing-washington-t1500-v0", "key": "washington", "name": "Washington Monument 1:144", "engine": "massing",
+        "mode": "catalogue", "cached": False, "pieces": 1455, "score": 95, "valid": True, "scale": "1:144", "colours": 2, "dropped_cells": 0,
+        "target": 1500, "lively": None,
+        "validation": {"valid": True, "score": 95, "collisions": 0, "floating": 0, "disconnected": 0, "weak": 0, "errors": [], "warnings": []},
+        "files": {"model": "/api/outputs/v1-massing-washington-t1500-v0/washington/model.json",
+                  "validation": "/api/outputs/v1-massing-washington-t1500-v0/washington/validation.json",
+                  "ldr": "/api/outputs/v1-massing-washington-t1500-v0/washington/washington.ldr",
+                  "parts": "/api/outputs/v1-massing-washington-t1500-v0/washington/washington-parts.csv"},
+        "compile_seconds": 2.4, "request_id": "4f1c2b0e9a7d4c55b1e3f0a2d6c8e9b1"}]})
+
+    run_id: str = Field(description="output folder under $DATA_DIR/outputs/; also the cache key")
+    key: str = Field(description="the building key the compiler wrote outputs under")
+    name: str
+    engine: Engine
+    mode: Mode
+    cached: bool = Field(description="true when the files were already on disk and nothing was compiled")
+    pieces: int
+    score: float | None
+    valid: bool | None
+    scale: str | float | None = Field(None, description="model scale, e.g. \"1:2634\" for massing")
+    colours: int | None = None
+    dropped_cells: int | None = None
+    target: int | None = None
+    lively: dict[str, Any] | None = Field(None, description="studio only: the liveliness metrics from validation.json")
+    validation: Validation
+    files: dict[str, str] = Field(description="URLs (relative to the service) of model.json, validation.json, the .ldr and the parts CSV")
+    compile_seconds: float = Field(0.0, description="compiler subprocess time; 0 when cached")
+    request_id: str | None = None
+    generator: dict[str, Any] | None = Field(None, description="mode=generate: the generator's summary.json")
+    program_source: str | None = Field(None, description="mode=generate: the program the generator wrote")
+    log: str | None = Field(None, description="compiler log, last 4000 characters")
+
+
+class ProgramInfo(BaseModel):
+    key: str
+    name: str
+    city: str = ""
+
+
+class EngineInfo(BaseModel):
+    available: bool = Field(description="whether this build's compiler supports the engine")
+    reason: str | None = Field(None, description="why not, when unavailable")
+    programs: list[ProgramInfo]
+
+
+class ModelsResponse(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "engines": {"massing": {"available": True, "reason": None, "programs": [{"key": "cctv", "name": "CCTV Headquarters", "city": "Beijing"}]},
+                    "studio": {"available": False, "reason": "the installed compiler has no --engine studio", "programs": []}},
+        "modes": {"catalogue": True, "program": True, "generate": False},
+        "limits": {"program_max_bytes": 200000, "program_timeout_s": 60, "target_min": 60, "target_max": 20000}}]})
+
+    engines: dict[str, EngineInfo]
+    modes: dict[str, bool] = Field(description="which modes this deployment serves (generate needs ENABLE_GENERATE and the generator CLI)")
+    limits: dict[str, float]
+
+
+class ErrorResponse(BaseModel):
+    detail: Any = Field(description="a message, or {error, log} for compiler failures")

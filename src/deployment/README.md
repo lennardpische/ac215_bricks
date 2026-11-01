@@ -1,5 +1,10 @@
 # Deployment: environments that run the containers
 
+**Milestone 3:** the api-service is deployed serverless on Cloud Run: [cloudrun/README.md](cloudrun/README.md)
+(`cloudrun/deploy.sh`, `cloudrun/cloudbuild.yaml`; deploy, redeploy, canary, rollback, cost, staff access), and
+monitored with Cloud Logging and Cloud Monitoring: [monitoring/README.md](monitoring/README.md) (queries,
+log-based metrics, dashboard JSON, alert policies). Both are written but **not run** (no GCP access when written).
+
 Milestone 2 runs everything with `docker compose` on one host: a laptop today, a GCP VM next. Everything below
 is a one-time setup. After it, the whole pipeline is `make build && make run`, and the app is `make app`.
 Infrastructure as code (Pulumi) and Kubernetes come in Milestone 5.
@@ -101,5 +106,7 @@ make build && make run && make app
   http://localhost:8000. No firewall rule or public port is needed for Milestone 2.
 - **Evidence:** a screenshot of the VM in the console, plus `docker compose ps` on it.
 - **Known limit:** gcsfuse does not support the file locks api-service uses to serialise two Generates
-  of the same building. With one user that cannot collide. For Milestone 3, move the lock to local disk or a
-  job queue.
+  of the same building. Since Milestone 3, set `LOCK_DIR=/tmp/brickedup-locks` in `.env` to keep the locks on local disk.
+- **Since Milestone 3 the api-service image runs as uid 10001, not root.** On a Linux host, the bind-mounted
+  `./data` must be writable by it: `sudo chown -R 10001 data/outputs` on a plain folder, or mount gcsfuse with
+  `-o allow_other --uid 10001 --gid 10001` (or `--file-mode 666 --dir-mode 777`). Docker Desktop on a Mac needs nothing.

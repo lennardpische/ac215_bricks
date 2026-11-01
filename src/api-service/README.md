@@ -33,12 +33,29 @@ curl -X POST localhost:8000/api/generate -H 'Content-Type: application/json' -d 
 curl -O localhost:8000/api/outputs/app-washington-t1500-v0/washington/washington.ldr
 ```
 
+## Milestone 3: API v1, monitoring, Cloud Run
+
+- **`POST /api/v1/predict`**: `{building | program | name+spec, engine: massing|studio, mode: catalogue|program|generate, target}`
+  returns pieces, score, validity, studio's liveliness metrics and file URLs. **`GET /api/v1/models`** lists the
+  programs per engine. Full reference with curl examples and the security notes on submitted programs:
+  [docs/API.md](docs/API.md). OpenAPI at `/docs`.
+- **Monitoring**: JSON logs in Cloud Logging's format (severity, message, httpRequest, latency, trace), an
+  `X-Request-ID` on every request and log line, Prometheus counters and latency histograms at **`GET /metrics`**.
+  Queries, log-based metrics, dashboard and alerts: [../deployment/monitoring/README.md](../deployment/monitoring/README.md).
+- **Cloud Run**: listens on `$PORT`, non-root, `/health` probes; `src/deployment/cloudrun/deploy.sh` and
+  `cloudbuild.yaml` ([README](../deployment/cloudrun/README.md)). Not run yet (no GCP access when written).
+- `engine=studio` needs workstream A's compiler (`--engine studio`); before it is merged the API answers 501.
+  `mode=generate` needs workstream D's `generator` CLI and `ENABLE_GENERATE=1`; otherwise 501.
+- Evidence of a local run: `evidence/m3-*.txt` and `evidence/m3-server-log.jsonl`.
+
 ## Endpoints
 
 | Method and path | What it does |
 |---|---|
 | `GET /` | The page (`api_service/static/`) |
-| `GET /health` | `{"status": "ok"}`, polled by the compose healthcheck |
+| `GET /health` | `{"status": "ok"}`, polled by the compose healthcheck and Cloud Run's probes |
+| `GET /metrics` | Prometheus metrics |
+| `POST /api/v1/predict`, `GET /api/v1/models`, `GET /api/v1/health` | API v1, see [docs/API.md](docs/API.md) |
 | `GET /api/buildings` | Every building the compiler knows (`key`, `name`, `city`), read from `massing.js` |
 | `POST /api/generate` | `{building, target=1500, force=false}`: compile, validate and export one building, then return its summary (scale, pieces, colours, dropped cells, validator result, file URLs) plus the compiler log. Unknown building gives 404; a target outside 60..20000 gives 422 |
 | `GET /api/runs` | Every compiled building on disk, from each run's `metrics.csv`, including `make pipeline`'s `latest` |
@@ -71,9 +88,12 @@ the `snapshot_id` of the raw data it came from.
 |---|---|---|
 | `DATA_DIR` | `/data` in the image, `./data` otherwise | Root of the shared data folder |
 | `COMPILER_TIMEOUT` | `120` | Seconds before a compile is killed and a 500 is returned |
+| `PORT` | `8000` | Container listen port (Cloud Run sets 8080) |
 | `API_PORT` | `8000` | Host port only (compose maps it to 8000 in the container) |
 
-No secrets: M2's app calls no paid API. The Milestone 3 LLM key will come from `.env` like Josh's.
+The v1 settings (`PROGRAM_TIMEOUT`, `PROGRAM_MAX_BYTES`, `ENABLE_GENERATE`, `LOG_FORMAT`, ...) are listed in
+[docs/API.md](docs/API.md#configuration). The only secret is `ANTHROPIC_API_KEY`, read by the generator in
+mode=generate: from `.env` locally, from Secret Manager on Cloud Run.
 
 ## Test
 
@@ -85,3 +105,11 @@ cd src/api-service && uv run pytest -q        # on a laptop with Node 18+
 `tests/test_api.py` runs the real compiler into a temporary data folder. It checks the catalogue, Generate and
 the cache hit, the downloads, the gallery, the 404 and 422 responses, and that only the four output files can
 be fetched (no `../`).
+
+`tests/test_v1.py` covers `/api/v1`: mode inference and schema validation (422s), the OpenAPI document, the
+catalogue and program modes against the real compiler with the cache, the size limits (413), the timeout kill
+(504), that a program cannot read `ANTHROPIC_API_KEY`, the 501s (studio missing, generate off or not
+installed), generate mode end to end with a fake generator CLI, and the studio summary shape.
+`tests/test_observability.py` covers the JSON log format (severity, httpRequest, trace from
+`X-Cloud-Trace-Context` and `traceparent`), request ids, `/metrics` counters and histograms, and that unhandled
+exceptions are counted and logged with a stack trace.

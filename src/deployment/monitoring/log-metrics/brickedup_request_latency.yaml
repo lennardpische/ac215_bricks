@@ -1,0 +1,17 @@
+# Distribution of app-measured request latency (ms) per route template. Complements Cloud Run's built-in
+# request_latencies, which has no per-route label.
+description: App-side request latency in ms, by route
+filter: 'resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api" AND jsonPayload.event="request"'
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: ms
+  labels:
+    - {key: route, valueType: STRING}
+    - {key: status, valueType: STRING}
+labelExtractors:
+  route: EXTRACT(jsonPayload.route)
+  status: EXTRACT(httpRequest.status)   # Cloud Logging lifts httpRequest out of jsonPayload into the LogEntry
+valueExtractor: EXTRACT(jsonPayload.latency_ms)
+bucketOptions:
+  exponentialBuckets: {numFiniteBuckets: 20, growthFactor: 2, scale: 1}

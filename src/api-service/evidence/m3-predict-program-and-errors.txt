@@ -1,0 +1,118 @@
+$ curl -s localhost:8810/api/v1/models | python3 -m json.tool | head -40
+{
+    "engines": {
+        "massing": {
+            "available": true,
+            "reason": null,
+            "programs": [
+                {
+                    "key": "cctv",
+                    "name": "CCTV Headquarters",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "citic",
+                    "name": "CITIC Tower (China Zun)",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "willis",
+                    "name": "Willis Tower",
+                    "city": "Chicago"
+                },
+                {
+                    "key": "esb",
+                    "name": "Empire State Building",
+                    "city": "New York"
+                },
+                {
+                    "key": "burj",
+                    "name": "Burj Khalifa",
+                    "city": "Dubai"
+                },
+                {
+                    "key": "petronas",
+                    "name": "Petronas Towers",
+                    "city": "Kuala Lumpur"
+                },
+                {
+                    "key": "shanghai",
+                    "name": "Shanghai Tower",
+                    "city": "Shanghai"
+
+
+$ python3 -c 'import json; print(json.dumps({"mode": "program", "engine": "massing", "name": "stepped-tower", "target": 600, "program": open("../../compiler/js/examples/stepped-tower.js").read()}))' > /var/folders/78/yfx9pz657v39nglh4gb6fsdm0000gn/T/tmp.VCoxHz10oN/prog.json; curl -s -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d @/var/folders/78/yfx9pz657v39nglh4gb6fsdm0000gn/T/tmp.VCoxHz10oN/prog.json | python3 -c 'import json,sys; d=json.load(sys.stdin); d.pop("log"); print(json.dumps(d, indent=1))'
+{
+ "run_id": "v1-massing-pc4765d7aefbc-t600-v0",
+ "key": "stepped-tower",
+ "name": "Stepped tower (example program) 1:261",
+ "engine": "massing",
+ "mode": "program",
+ "cached": false,
+ "pieces": 601,
+ "score": 97.0,
+ "valid": true,
+ "scale": "1:261",
+ "colours": 2,
+ "dropped_cells": 0,
+ "target": 600,
+ "lively": null,
+ "validation": {
+  "valid": true,
+  "score": 97.0,
+  "collisions": 0,
+  "floating": 0,
+  "disconnected": 0,
+  "weak": 0,
+  "errors": [],
+  "warnings": [
+   "All elevated parts meet the minimum support threshold."
+  ]
+ },
+ "files": {
+  "model": "/api/outputs/v1-massing-pc4765d7aefbc-t600-v0/stepped-tower/model.json",
+  "validation": "/api/outputs/v1-massing-pc4765d7aefbc-t600-v0/stepped-tower/validation.json",
+  "ldr": "/api/outputs/v1-massing-pc4765d7aefbc-t600-v0/stepped-tower/stepped-tower.ldr",
+  "parts": "/api/outputs/v1-massing-pc4765d7aefbc-t600-v0/stepped-tower/stepped-tower-parts.csv"
+ },
+ "compile_seconds": 1.535,
+ "request_id": "bda74abdf1a74d0eb8267a9bd5de407f",
+ "generator": null,
+ "program_source": null
+}
+
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"building": "atlantis"}'
+{"detail":"unknown massing building 'atlantis'; see GET /api/v1/models"}
+HTTP 404
+
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"building": "giza", "target": 5}'
+{"detail":[{"type":"greater_than_equal","loc":["body","target"],"msg":"Input should be greater than or equal to 60","input":5,"ctx":{"ge":60}}]}
+HTTP 422
+
+
+$ python3 -c 'import json; print(json.dumps({"program": "//" + "x" * 250000}))' > /var/folders/78/yfx9pz657v39nglh4gb6fsdm0000gn/T/tmp.VCoxHz10oN/big.json; curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d @/var/folders/78/yfx9pz657v39nglh4gb6fsdm0000gn/T/tmp.VCoxHz10oN/big.json
+{"detail":"program is 250002 bytes; the limit is 200000 (PROGRAM_MAX_BYTES)"}
+HTTP 413
+
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"program": "module.exports = { build() { throw new Error(\"boom\") } }"}' | tail -c 700
+n\nTypeError: Cannot read properties of undefined (reading 'width')\n    at sampleEnvelope (<compiler>/js/massing.js:621:32)\n    at compile (<compiler>/js/massing.js:668:15)\n    at Object.generateBuilding (<compiler>/js/massing.js:956:21)\n    at compile (<compiler>/js/run.js:67:19)\n    at Object.<anonymous> (<compiler>/js/run.js:105:65)\n    at Module._compile (node:internal/modules/cjs/loader:1761:14)\n    at Object..js (node:internal/modules/cjs/loader:1893:10)\n    at Module.load (node:internal/modules/cjs/loader:1481:32)\n    at Module._load (node:internal/modules/cjs/loader:1300:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n\nNode.js v24.11.1\n"}}
+HTTP 422
+
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"building": "lowell", "engine": "studio"}'
+{"detail":"engine 'studio' is not available in this build: the installed compiler has no `--engine studio`"}
+HTTP 501
+
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8810/api/v1/predict -H 'Content-Type: application/json' -d '{"mode": "generate", "name": "Lowell House", "engine": "studio"}'
+{"detail":"mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)"}
+HTTP 501
+
+
+$ curl -s -X POST localhost:8810/api/generate -H 'Content-Type: application/json' -d '{"building": "giza", "target": 300}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("M2 /api/generate still works:", d["run_id"], d["pieces"], d["validation"]["score"])'
+M2 /api/generate still works: app-giza-t300-v0 308 95
+
+
