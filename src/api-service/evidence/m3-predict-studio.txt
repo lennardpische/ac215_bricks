@@ -1,0 +1,85 @@
+$ curl -s localhost:8811/api/v1/models | head
+{
+    "engines": {
+        "massing": {
+            "available": true,
+            "reason": null,
+            "programs": [
+                {
+                    "key": "cctv",
+                    "name": "CCTV Headquarters",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "citic",
+                    "name": "CITIC Tower (China Zun)",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "willis",
+                    "name": "Willis Tower",
+                    "city": "Chicago"
+                },
+                {
+                    "key": "esb",
+                    "name": "Empire State Building",
+                    "city": "New York"
+                },
+                {
+                    "key": "burj",
+                    "name": "Burj Khalifa",
+                    "city": "Dubai"
+                },
+                {
+                    "key": "petronas",
+                    "name": "Petronas Towers",
+                    "city": "Kuala Lumpur"
+                },
+                {
+                    "key": "shanghai",
+                    "name": "Shanghai Tower",
+                    "city": "Shanghai"
+
+$ curl -s -X POST localhost:8811/api/v1/predict -H "Content-Type: application/json" -d '{"engine":"studio","building":"esb"}'
+{
+ "run_id": "v1-studio-esb-t1500-v0",
+ "key": "esb",
+ "name": "Empire State Building",
+ "engine": "studio",
+ "mode": "catalogue",
+ "cached": false,
+ "pieces": 6984,
+ "score": 91.0,
+ "valid": true,
+ "scale": null,
+ "colours": 0,
+ "dropped_cells": 0,
+ "target": null,
+ "lively": {
+  "occ": 71.35416666666667,
+  "hero": 79.1015625,
+  "col6": 2.901962457337884,
+  "dep4": 1.937372013651877,
+  "props": 2.6363636363636362,
+  "plants": 2.727272727272727,
+  "studs": 67.5603217158177,
+  "figs": 8,
+  "marked": false,
+  "plaza": 0,
+  "plazaN": 0,
+  "planted": 0,
+  "grassy": 0,
+  "raised": 0,
+  "raisedPct": 0
+ },
+ "files": {
+  "model": "/api/outputs/v1-studio-esb-t1500-v0/esb/model.json",
+  "validation": "/api/outputs/v1-studio-esb-t1500-v0/esb/validation.json",
+  "ldr": "/api/outputs/v1-studio-esb-t1500-v0/esb/esb.ldr",
+  "parts": "/api/outputs/v1-studio-esb-t1500-v0/esb/esb-parts.csv"
+ },
+ "compile_seconds": 1.23,
+ "request_id": "87ab530d323b4402b702565ded6460ee",
+ "generator": null,
+ "program_source": null
+}
