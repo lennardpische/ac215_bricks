@@ -1,0 +1,399 @@
+# PIPELINE DEFINITION
+# Name: brickedup-train
+# Description: BrickedUp: buildings data -> training set -> LoRA fine-tune -> compiler-validated eval -> deploy gate
+# Inputs:
+#    data_dir: str [Default: '/gcs/ac215-bricks-data']
+#    dataset_version: str [Default: 'v1']
+#    max_steps: int [Default: 300.0]
+#    run_name: str [Default: 'lora-v1']
+#    scrape_limit: int [Default: 50.0]
+#    snapshot_id: str [Default: 'm3-buildings']
+#    validity_threshold: float [Default: 0.8]
+components:
+  comp-collect:
+    executorLabel: exec-collect
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        scrape_limit:
+          parameterType: NUMBER_INTEGER
+        snapshot_id:
+          parameterType: STRING
+  comp-condition-1:
+    dag:
+      tasks:
+        mark-candidate:
+          cachingOptions: {}
+          componentRef:
+            name: comp-mark-candidate
+          inputs:
+            parameters:
+              data_dir:
+                componentInputParameter: pipelinechannel--data_dir
+              run_name:
+                componentInputParameter: pipelinechannel--run_name
+              validity_rate:
+                componentInputParameter: pipelinechannel--deploy-gate-validity_rate
+              validity_threshold:
+                componentInputParameter: pipelinechannel--validity_threshold
+          taskInfo:
+            name: mark candidate
+    inputDefinitions:
+      parameters:
+        pipelinechannel--data_dir:
+          parameterType: STRING
+        pipelinechannel--deploy-gate-passed:
+          parameterType: BOOLEAN
+        pipelinechannel--deploy-gate-validity_rate:
+          parameterType: NUMBER_DOUBLE
+        pipelinechannel--run_name:
+          parameterType: STRING
+        pipelinechannel--validity_threshold:
+          parameterType: NUMBER_DOUBLE
+  comp-deploy-gate:
+    executorLabel: exec-deploy-gate
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
+        validity_threshold:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+      parameters:
+        passed:
+          parameterType: BOOLEAN
+        reason:
+          parameterType: STRING
+        validity_rate:
+          parameterType: NUMBER_DOUBLE
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        dataset_version:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
+  comp-mark-candidate:
+    executorLabel: exec-mark-candidate
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
+        validity_rate:
+          parameterType: NUMBER_DOUBLE
+        validity_threshold:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-preprocess:
+    executorLabel: exec-preprocess
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        dataset_version:
+          parameterType: STRING
+        snapshot_id:
+          parameterType: STRING
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        dataset_version:
+          parameterType: STRING
+        max_steps:
+          parameterType: NUMBER_INTEGER
+        run_name:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-collect:
+      container:
+        args:
+        - --data-dir
+        - '{{$.inputs.parameters[''data_dir'']}}'
+        - scrape
+        - --sources
+        - buildings
+        - --snapshot-id
+        - '{{$.inputs.parameters[''snapshot_id'']}}'
+        - --limit
+        - '{{$.inputs.parameters[''scrape_limit'']}}'
+        command:
+        - data-collector
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/data-collector:m3
+    exec-deploy-gate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - deploy_gate
+        command:
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef deploy_gate(data_dir: str, run_name: str, validity_threshold:\
+          \ float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple(\"GateOutputs\"\
+          , [(\"passed\", bool), (\"validity_rate\", float), (\"reason\", str)]):\n\
+          \    \"\"\"Read models/<run>/eval.json and decide. Logs the rate as a KFP\
+          \ metric (visible in the Vertex UI).\"\"\"\n    from collections import\
+          \ namedtuple\n\n    from ml_workflow.gate import read_and_decide\n\n   \
+          \ passed, rate, reason = read_and_decide(data_dir, run_name, validity_threshold)\n\
+          \    print(reason)\n    metrics.log_metric(\"validity_rate\", rate)\n  \
+          \  metrics.log_metric(\"validity_threshold\", validity_threshold)\n    metrics.log_metric(\"\
+          passed\", 1.0 if passed else 0.0)\n    return namedtuple(\"GateOutputs\"\
+          , [\"passed\", \"validity_rate\", \"reason\"])(passed, rate, reason)\n\n"
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
+    exec-evaluate:
+      container:
+        args:
+        - --data-dir
+        - '{{$.inputs.parameters[''data_dir'']}}'
+        - evaluate
+        - --dataset
+        - '{{$.inputs.parameters[''dataset_version'']}}'
+        - --run-name
+        - '{{$.inputs.parameters[''run_name'']}}'
+        - --split
+        - test
+        command:
+        - model-evaluation
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-evaluation:m3
+    exec-mark-candidate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - mark_candidate
+        command:
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef mark_candidate(data_dir: str, run_name: str, validity_rate: float,\
+          \ validity_threshold: float) -> str:\n    \"\"\"Write models/<run>/candidate.json\
+          \ and the models/CANDIDATE pointer (only reached when the gate passed).\"\
+          \"\"\n    from ml_workflow.gate import mark_candidate as mark\n\n    path\
+          \ = mark(data_dir, run_name, validity_rate, validity_threshold)\n    print(f\"\
+          marked {run_name} as candidate: {path}\")\n    return str(path)\n\n"
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
+    exec-preprocess:
+      container:
+        args:
+        - --data-dir
+        - '{{$.inputs.parameters[''data_dir'']}}'
+        - build
+        - --snapshot-id
+        - '{{$.inputs.parameters[''snapshot_id'']}}'
+        - --version
+        - '{{$.inputs.parameters[''dataset_version'']}}'
+        command:
+        - data-builder
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+    exec-train:
+      container:
+        args:
+        - --data-dir
+        - '{{$.inputs.parameters[''data_dir'']}}'
+        - train
+        - --dataset
+        - '{{$.inputs.parameters[''dataset_version'']}}'
+        - --run-name
+        - '{{$.inputs.parameters[''run_name'']}}'
+        - --max-steps
+        - '{{$.inputs.parameters[''max_steps'']}}'
+        command:
+        - trainer
+        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+        resources:
+          accelerator:
+            count: '1'
+            resourceCount: '1'
+            resourceType: NVIDIA_TESLA_T4
+            type: NVIDIA_TESLA_T4
+          cpuLimit: 8.0
+          memoryLimit: 32.0
+          resourceCpuLimit: '8'
+          resourceMemoryLimit: 32G
+pipelineInfo:
+  description: 'BrickedUp: buildings data -> training set -> LoRA fine-tune -> compiler-validated
+    eval -> deploy gate'
+  name: brickedup-train
+root:
+  dag:
+    tasks:
+      collect:
+        cachingOptions: {}
+        componentRef:
+          name: comp-collect
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            scrape_limit:
+              componentInputParameter: scrape_limit
+            snapshot_id:
+              componentInputParameter: snapshot_id
+        taskInfo:
+          name: collect (data-collector)
+      condition-1:
+        componentRef:
+          name: comp-condition-1
+        dependentTasks:
+        - deploy-gate
+        inputs:
+          parameters:
+            pipelinechannel--data_dir:
+              componentInputParameter: data_dir
+            pipelinechannel--deploy-gate-passed:
+              taskOutputParameter:
+                outputParameterKey: passed
+                producerTask: deploy-gate
+            pipelinechannel--deploy-gate-validity_rate:
+              taskOutputParameter:
+                outputParameterKey: validity_rate
+                producerTask: deploy-gate
+            pipelinechannel--run_name:
+              componentInputParameter: run_name
+            pipelinechannel--validity_threshold:
+              componentInputParameter: validity_threshold
+        taskInfo:
+          name: validity-gate
+        triggerPolicy:
+          condition: inputs.parameter_values['pipelinechannel--deploy-gate-passed']
+            == true
+      deploy-gate:
+        cachingOptions: {}
+        componentRef:
+          name: comp-deploy-gate
+        dependentTasks:
+        - evaluate
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            run_name:
+              componentInputParameter: run_name
+            validity_threshold:
+              componentInputParameter: validity_threshold
+        taskInfo:
+          name: deploy gate
+      evaluate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - train
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            dataset_version:
+              componentInputParameter: dataset_version
+            run_name:
+              componentInputParameter: run_name
+        taskInfo:
+          name: evaluate (compiler-validated)
+      preprocess:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-preprocess
+        dependentTasks:
+        - collect
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            dataset_version:
+              componentInputParameter: dataset_version
+            snapshot_id:
+              componentInputParameter: snapshot_id
+        taskInfo:
+          name: preprocess (data-builder)
+      train:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - preprocess
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            dataset_version:
+              componentInputParameter: dataset_version
+            max_steps:
+              componentInputParameter: max_steps
+            run_name:
+              componentInputParameter: run_name
+        taskInfo:
+          name: train (LoRA)
+  inputDefinitions:
+    parameters:
+      data_dir:
+        defaultValue: /gcs/ac215-bricks-data
+        isOptional: true
+        parameterType: STRING
+      dataset_version:
+        defaultValue: v1
+        isOptional: true
+        parameterType: STRING
+      max_steps:
+        defaultValue: 300.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      run_name:
+        defaultValue: lora-v1
+        isOptional: true
+        parameterType: STRING
+      scrape_limit:
+        defaultValue: 50.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      snapshot_id:
+        defaultValue: m3-buildings
+        isOptional: true
+        parameterType: STRING
+      validity_threshold:
+        defaultValue: 0.8
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.0
