@@ -36,7 +36,7 @@ def test_evaluate_one_program_then_compare(tmp_path):
 
     cmp_dir = tmp_path / "cmp"
     assert main(["compare", "--a", str(out), "--b", str(out), "--labels", "a,b", "--out", str(cmp_dir)]) == 0
-    assert "| validity rate | 1 | 1 | 0 |" in (cmp_dir / "compare.md").read_text()
+    assert "| validity rate (valid and non-empty) | 1 | 1 | 0 |" in (cmp_dir / "compare.md").read_text()
     assert (cmp_dir / "compare_score.png").exists()
 
 

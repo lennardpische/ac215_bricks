@@ -159,6 +159,9 @@ def compile_program(program: str, key: str, compiler_dir: str | Path | None = No
             for row in csv.DictReader(mpath.open()):
                 if row.get("building") == key:
                     v["pieces"] = int(row.get("pieces") or 0)
+        if v.get("valid") and v["pieces"] <= 0:  # the validator passes an empty model; it is not a building
+            v["valid"] = False
+            v["errors"] = list(v.get("errors") or []) + ["empty model (0 pieces)"]
         return v
     finally:
         if tmp is not None:

@@ -46,11 +46,13 @@ def summarize(results: list[dict], model: str) -> dict:
     table = {}
     for g, rs in groups.items():
         n = len(rs)
-        valid = [x for x in rs if x.get("valid")]
+        # the validator passes an EMPTY model (0 bricks, score 100): an empty model is NOT valid
+        raw_valid = [x for x in rs if x.get("valid")]
+        valid = [x for x in raw_valid if (x.get("pieces") or 0) > 0]
         table[g] = {"n": n, "compile_rate": round(sum(bool(x.get("compiled")) for x in rs) / n, 3),
                     "valid_rate": round(len(valid) / n, 3),
-                    # the validator passes an EMPTY model (0 bricks, score 100); count real buildings separately
-                    "valid_nonempty_rate": round(sum(1 for x in valid if (x.get("pieces") or 0) > 0) / n, 3),
+                    "valid_nonempty_rate": round(len(valid) / n, 3),  # same as valid_rate (kept for older readers)
+                    "validator_pass_rate": round(len(raw_valid) / n, 3),  # the validator's own flag, empty models included
                     "mean_score": round(sum((x.get("score") or 0) for x in rs) / n, 1),
                     "mean_score_valid": round(sum(x["score"] for x in valid) / len(valid), 1) if valid else None,
                     "mean_pieces_valid": round(sum(x.get("pieces") or 0 for x in valid) / len(valid)) if valid else None}

@@ -5,9 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 
 AGG_LABELS = [
+    # shape first: does it look like the building? (scale-invariant, both engines)
+    ("mean_shape_iou", "mean shape IoU (scale-invariant)"),
+    ("median_shape_iou", "median shape IoU (scale-invariant)"),
+    ("median_abs_aspect_error_pct", "median abs aspect-ratio error (%)"),
+    ("mean_abs_aspect_error_pct", "mean abs aspect-ratio error (%)"),
+    ("mean_silhouette_error", "mean silhouette profile error (0-1, vs reference)"),
+    ("median_silhouette_error", "median silhouette profile error (0-1, vs reference)"),
+    ("n_with_spec", "programs with a spec"),
+    ("n_with_reference", "programs with a reference massing"),
+    # then: does it build?
     ("n_programs", "programs"),
     ("compile_rate", "compile rate"),
-    ("validity_rate", "validity rate"),
+    ("nonempty_rate", "non-empty rate (pieces > 0)"),
+    ("validity_rate", "validity rate (valid and non-empty)"),
     ("mean_score", "mean validator score (engine-specific)"),
     ("mean_pieces", "mean pieces"),
     ("mean_abs_piece_error_pct", "mean abs(pieces - target) (%), massing only"),
@@ -16,11 +27,6 @@ AGG_LABELS = [
     ("total_collisions", "collisions (total)"),
     ("total_floating", "floating (total)"),
     ("total_weak", "weak joints (total)"),
-    ("n_with_spec", "programs with a spec"),
-    ("mean_shape_iou", "mean shape IoU (scale-invariant)"),
-    ("median_shape_iou", "median shape IoU (scale-invariant)"),
-    ("median_abs_aspect_error_pct", "median abs aspect-ratio error (%)"),
-    ("mean_abs_aspect_error_pct", "mean abs aspect-ratio error (%)"),
     ("n_with_scale", "programs with a known scale"),
     ("median_abs_height_error_pct", "median abs height error (%), scale needed"),
     ("mean_abs_height_error_pct", "mean abs height error (%), scale needed"),
@@ -28,9 +34,10 @@ AGG_LABELS = [
     ("median_footprint_iou", "median ground-plate IoU at true scale, massing only"),
 ]
 
-COLS = [("key", "building"), ("valid", "valid"), ("score", "score"), ("pieces", "pieces"), ("piece_error_pct", "pieces err %"),
+COLS = [("key", "building"), ("shape_iou", "shape IoU"), ("model_aspect", "aspect"), ("spec_aspect", "spec aspect"),
+        ("aspect_error_pct", "aspect err %"), ("silhouette_error", "silhouette err"),
+        ("valid", "valid"), ("nonempty", "non-empty"), ("score", "score"), ("pieces", "pieces"), ("piece_error_pct", "pieces err %"),
         ("weak_per_1000", "weak/1k"), ("colours", "colours"), ("collisions", "coll."), ("floating", "float."),
-        ("shape_iou", "shape IoU"), ("model_aspect", "aspect"), ("spec_aspect", "spec aspect"), ("aspect_error_pct", "aspect err %"),
         ("scale", "scale"), ("model_height_m", "model h (m)"), ("spec_height_m", "spec h (m)"), ("height_error_pct", "h err %"),
         ("footprint_iou", "ground IoU")]
 
@@ -39,7 +46,16 @@ ASSUMPTIONS = """\
 
 - **Compile**: each program goes through `compiler pipeline` (subprocess, the compiler container's CLI). A program
   that fails to compile counts as invalid; its geometry is n/a.
-- **valid / score / collisions / floating / weak**: copied from the compiler's `validation.json`. The score is
+- **Order**: shape first (shape IoU, aspect, silhouette), then buildability. A valid empty box is not a building.
+- **valid**: the compiler's `validation.json` `valid` **and** pieces > 0 (the validator passes an empty model with
+  score 100; here an empty model is invalid). **non-empty**: pieces > 0.
+- **silhouette err (0-1)**: the building's height is cut into 10 equal bands; each band's mean footprint area
+  (building cells per plate) is divided by the largest band, for the model and for a reference massing of the same
+  key (pipeline mode: the split's gold completion; programs mode: `--reference-programs`). The error is the mean
+  absolute difference of the two profiles: 0 = same massing profile, 1 = nothing alike. Scale-invariant.
+- **BrickSpec inputs** (`*.json`, docs/milestone3/structured/SPEC.md) are expanded by the compiler's `js/spec.js`
+  with the record's real footprint and height, then compiled like a program.
+- **score / collisions / floating / weak**: copied from the compiler's `validation.json`. The score is
   **engine-specific** (studio's adds liveliness credits and different penalties): compare it within an engine only.
 - **pieces err %**: (pieces - target) / target, massing only (the target drives massing's scale search; studio
   designs are not built to a budget, so only their piece count is reported). **weak/1k**: weak joints per 1000 pieces.

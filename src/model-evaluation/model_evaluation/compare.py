@@ -8,9 +8,9 @@ from pathlib import Path
 from .charts import grouped_bars
 from .report import AGG_LABELS, fmt, table
 
-HIGHER_BETTER = {"compile_rate", "validity_rate", "mean_score", "mean_colours", "mean_footprint_iou", "median_footprint_iou",
+HIGHER_BETTER = {"compile_rate", "validity_rate", "nonempty_rate", "mean_score", "mean_colours", "mean_footprint_iou", "median_footprint_iou",
                  "mean_shape_iou", "median_shape_iou"}
-LOWER_BETTER = {"mean_abs_piece_error_pct", "total_collisions", "total_floating", "mean_weak_per_1000",
+LOWER_BETTER = {"mean_silhouette_error", "median_silhouette_error", "mean_abs_piece_error_pct", "total_collisions", "total_floating", "mean_weak_per_1000",
                 "median_abs_height_error_pct", "mean_abs_height_error_pct", "median_abs_aspect_error_pct", "mean_abs_aspect_error_pct"}
 # Not comparable across engines: each engine's validator scores differently; totals depend on model size.
 ENGINE_SPECIFIC = {"mean_score"}
@@ -67,19 +67,21 @@ def compare(reports: list[str], out: str, labels: list[str] | None = None) -> di
                 keys.append(row["key"])
     by = [{row["key"]: row for row in r["per_building"]} for r in rs]
     get = lambda i, k, f: (by[i].get(k) or {}).get(f)  # noqa: E731
-    per_fields = [("valid", "valid"), ("score", "score"), ("pieces", "pieces"), ("weak_per_1000", "weak/1k"),
-                  ("shape_iou", "shape IoU"), ("aspect_error_pct", "aspect err %"), ("height_error_pct", "h err %")]
+    per_fields = [("shape_iou", "shape IoU"), ("aspect_error_pct", "aspect err %"), ("silhouette_error", "silhouette err"),
+                  ("valid", "valid"), ("score", "score"), ("pieces", "pieces"), ("weak_per_1000", "weak/1k"),
+                  ("height_error_pct", "h err %")]
     per_header = ["building"] + [f"{h} {l}" for _, h in per_fields for l in labels]
     per_rows = [[k] + [get(i, k, f) for f, _ in per_fields for i in range(len(rs))] for k in keys]
 
     charts = []
-    agg_keys = [("validity_rate", "validity"), ("compile_rate", "compiled"), ("mean_shape_iou", "mean shape IoU")]
+    agg_keys = [("mean_shape_iou", "mean shape IoU"), ("validity_rate", "valid (non-empty)"), ("compile_rate", "compiled")]
     charts.append(grouped_bars(out_dir / "compare_rates.png", [n for _, n in agg_keys],
                                {l: [r["aggregate"].get(k) for k, _ in agg_keys] for l, r in zip(labels, rs)},
-                               "Validity, compile rate and shape IoU", "fraction (0-1)", (0, 1.1), fmt="{:.2f}"))
+                               "Shape IoU, validity and compile rate", "fraction (0-1)", (0, 1.1), fmt="{:.2f}"))
     per_charts = [
         ("shape_iou", "compare_shape_iou.png", "Shape IoU per building (scale-invariant)", "IoU (0-1)", (0, 1.05), "{:.2f}"),
         ("abs_aspect_error_pct", "compare_aspect_error.png", "Aspect-ratio error per building", "abs error (%)", None, "{:.0f}"),
+        ("silhouette_error", "compare_silhouette.png", "Silhouette profile error per building (vs reference)", "error (0-1)", (0, 1.05), "{:.2f}"),
         ("weak_per_1000", "compare_weak.png", "Weak joints per 1000 pieces", "weak / 1000 pieces", None, "{:.1f}"),
         ("abs_height_error_pct", "compare_height_error.png", "Height error per building (needs a scale)", "abs error (%)", None, "{:.1f}"),
         ("score", "compare_score.png", "Validator score per building (engine-specific" + (": not comparable across engines)" if mixed else ")"),
@@ -93,8 +95,8 @@ def compare(reports: list[str], out: str, labels: list[str] | None = None) -> di
     srcs = "\n".join(f"- **{l}**: `{p}` (engine {r['meta'].get('engine')}, {_target(r['meta'])})" for l, p, r in zip(labels, reports, rs))
     note = ("\n**Engines differ** (" + ", ".join(f"{l}: {e}" for l, e in zip(labels, engines)) + "). The validator score is "
             "engine-specific and **not comparable** across engines; piece-target error applies to massing only; totals "
-            "depend on model size (use weak joints per 1000 pieces). Compare on validity, shape IoU and aspect-ratio "
-            "error, which are scale-invariant and computed the same way for both engines.\n") if mixed else ""
+            "depend on model size (use weak joints per 1000 pieces). Compare on shape IoU, aspect-ratio error, "
+            "silhouette error and validity, which are scale-invariant and computed the same way for both engines.\n") if mixed else ""
     md = [f"# Comparison: {' vs '.join(labels)}", "", srcs, note, "## Aggregate", "", table(agg_header, agg_rows), "",
           "## Per building", "", table(per_header, per_rows), ""]
     md += [f"![{c.stem}]({c.name})\n" for c in charts]
