@@ -13,3 +13,10 @@ def test_summarize_rates():
            {"split_reason": "a", "m": {"compiled": True, "valid": False, "score": 0, "pieces": 0}}]
     t = summarize(res, "m")
     assert t["ALL"]["valid_rate"] == 0.5 and t["a"]["compile_rate"] == 1.0 and t["a"]["mean_score_valid"] == 90
+
+
+def test_empty_model_is_not_valid():
+    res = [{"split_reason": "a", "m": {"compiled": True, "valid": True, "score": 100, "pieces": 0}},
+           {"split_reason": "a", "m": {"compiled": True, "valid": True, "score": 90, "pieces": 50}}]
+    t = summarize(res, "m")["ALL"]
+    assert t["valid_rate"] == 0.5 and t["validator_pass_rate"] == 1.0 and t["mean_score_valid"] == 90

@@ -27,6 +27,7 @@ vertex = ["google-cloud-aiplatform>=1.70"]
 trainer = "trainer.cli:main"
 brickedup-train = "trainer.train:main"
 brickedup-infer = "trainer.infer:main"
+brickedup-best-of-n = "trainer.best_of_n:main"
 brickedup-smoke-data = "trainer.smoke_data:main"
 # training-data builder (workstream F): data-builder --data-dir D build --snapshot-id S --version V
 data-builder = "data_builder.cli:main"
