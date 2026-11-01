@@ -14,6 +14,8 @@ RUN uv sync --frozen --no-install-project
 # Then the code. tests/ is included so `make test` runs inside the same image.
 COPY compiler/ compiler/
 COPY js/ js/
+# Engine 2 (--engine studio): the vendored Brick Studio engine, its programs and language reference.
+COPY studio/ studio/
 COPY tests/ tests/
 RUN uv sync --frozen
 # The venv on PATH makes `compiler` and `pytest` plain commands. /data is bind-mounted by compose.

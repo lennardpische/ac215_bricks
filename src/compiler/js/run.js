@@ -2,6 +2,7 @@
 //
 //   node run.js <compile|validate|export|pipeline> --buildings all|a,b --target N --version 0 --run-id ID --data-dir DIR
 //   node run.js compile --program /data/programs/x.js ...
+//   node run.js pipeline --engine studio --buildings memorial-hall ...   (engine 2: Brick Studio, see run_studio.js)
 //
 // Files exchanged, under <data-dir>/outputs/<run-id>/<building>/:
 //   compile  -> model.json              (bricks + positions, from massing.js generateBuilding)
@@ -10,6 +11,7 @@
 //   pipeline -> all of the above
 //
 // core.js and massing.js are Gianfranco's compiler (Milestone 1 "model 0"). This file only moves files around.
+// --engine studio hands the steps to run_studio.js (the Brick Studio engine); metrics.csv covers both engines.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +22,7 @@ const M = require("./massing.js");
 const BASELINE = ["cctv", "citic", "willis", "esb", "burj", "petronas", "shanghai", "taipei", "washington", "giza", "arc", "patneff"];
 
 function parseArgs(argv) {
-  const a = { command: argv[0], buildings: null, program: null, target: 1500, version: "0", runId: "latest", dataDir: process.env.DATA_DIR || "./data" };
+  const a = { command: argv[0], buildings: null, program: null, target: 1500, version: "0", runId: "latest", dataDir: process.env.DATA_DIR || "./data", engine: "massing" };
   for (let i = 1; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === "--buildings" || k === "--building") { a.buildings = v; i++; }
@@ -29,6 +31,7 @@ function parseArgs(argv) {
     else if (k === "--version") { a.version = String(v); i++; }
     else if (k === "--run-id") { a.runId = v; i++; }
     else if (k === "--data-dir") { a.dataDir = v; i++; }
+    else if (k === "--engine") { a.engine = v; i++; }
     else fail(`unknown argument ${k}`, 2);
   }
   return a;
@@ -85,14 +88,16 @@ function exportModel(a, b) {
 // One row per building that has model.json + validation.json in this run. This is the benchmark table.
 function metrics(a) {
   const root = path.join(a.dataDir, "outputs", a.runId);
-  const rows = ["building,name,scale,pieces,colours,dropped_cells,score,valid,collisions,floating,disconnected,weak"];
+  // `engine` is appended last (Milestone 3) so readers of the M1/M2 columns keep working
+  const rows = ["building,name,scale,pieces,colours,dropped_cells,score,valid,collisions,floating,disconnected,weak,engine"];
   for (const b of fs.existsSync(root) ? fs.readdirSync(root).sort() : []) {
     const m = path.join(root, b, "model.json"), v = path.join(root, b, "validation.json");
     if (!fs.existsSync(m) || !fs.existsSync(v)) continue;
     const model = JSON.parse(fs.readFileSync(m, "utf8")), val = JSON.parse(fs.readFileSync(v, "utf8"));
+    if (model.engine === "studio") { rows.push(require("./run_studio.js").metricsRow(b, model, val)); continue; }
     const colours = new Set(model.bricks.map(x => x.color)).size;
     rows.push([b, JSON.stringify(model.name), model.options.scale, model.bricks.length, colours, model.droppedCells ?? "",
-      val.score, val.valid, val.collisions, val.floating, val.disconnected, val.weak].join(","));
+      val.score, val.valid, val.collisions, val.floating, val.disconnected, val.weak, "massing"].join(","));
   }
   write(path.join(root, "metrics.csv"), rows.join("\n") + "\n");
 }
@@ -100,7 +105,15 @@ function metrics(a) {
 const a = parseArgs(process.argv.slice(2));
 const steps = { compile: [compile], validate: [validate], export: [exportModel], pipeline: [compile, validate, exportModel] };
 if (!steps[a.command]) fail(`unknown command ${a.command}. Use compile | validate | export | pipeline`, 2);
-const buildings = resolveBuildings(a);
-console.log(`${a.command}: ${buildings.length} building(s), target ${a.target} pieces, version ${a.version}, run ${a.runId}, data dir ${a.dataDir}`);
-for (const step of steps[a.command]) for (const b of buildings) step(a, b);
+if (a.engine === "studio") {
+  const S = require("./run_studio.js");
+  const buildings = S.resolve(a);
+  console.log(`${a.command}: ${buildings.length} studio program(s), engine studio (target/version ignored), run ${a.runId}, data dir ${a.dataDir}`);
+  const order = { compile: ["compile"], validate: ["validate"], export: ["export"], pipeline: ["compile", "validate", "export"] }[a.command];
+  for (const name of order) for (const b of buildings) S.steps[name](a, b);
+} else if (a.engine === "massing") {
+  const buildings = resolveBuildings(a);
+  console.log(`${a.command}: ${buildings.length} building(s), target ${a.target} pieces, version ${a.version}, run ${a.runId}, data dir ${a.dataDir}`);
+  for (const step of steps[a.command]) for (const b of buildings) step(a, b);
+} else fail(`unknown engine ${a.engine}. Use massing | studio`, 2);
 if (a.command === "export" || a.command === "pipeline") metrics(a);
