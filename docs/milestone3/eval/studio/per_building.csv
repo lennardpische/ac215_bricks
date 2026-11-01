@@ -1,0 +1,13 @@
+key,name,engine,compiled,valid,score,collisions,floating,disconnected,weak,pieces,target,piece_error_pct,colours,scale,meters_per_stud,model_height_m,spec_height_m,height_error_pct,abs_height_error_pct,footprint_iou,iou_rotation_deg,model_ground_area_m2,spec_footprint_area_m2,area_error_pct,has_spec,compile_seconds,error
+arc,Arc de Triomphe,studio,True,True,89,0,0,0,11,4203,1500,180.2,0,,,,50.0,,,,,,990.0,,True,0.99,
+burj,Burj Khalifa,studio,True,True,85,0,0,0,63,4154,1500,176.93,0,,,,828.0,,,,,,5508.6,,True,0.9,
+cctv,CCTV Headquarters,studio,True,True,84,0,0,0,46,10172,1500,578.13,0,,,,234.0,,,,,,25600.0,,True,1.73,
+citic,CITIC Tower (China Zun),studio,True,True,85,0,0,0,36,4740,1500,216.0,0,,,,528.0,,,,,,6084.0,,True,1.01,
+esb,Empire State Building,studio,True,True,91,0,0,0,28,6984,1500,365.6,0,,,,381.0,,,,,,7353.0,,True,2.07,
+giza,Pyramids of Giza,studio,True,True,88,0,0,0,12,4042,1500,169.47,0,,,,138.5,,,,,,53038.1,,True,1.27,
+patneff,Pat Neff Hall,studio,True,True,85,0,0,0,24,4920,1500,228.0,0,,,,48.0,,,,,,2800.0,,True,1.12,
+petronas,Petronas Towers,studio,True,True,82,0,0,0,87,8943,1500,496.2,0,,,,452.0,,,,,,3331.3,,True,1.17,
+shanghai,Shanghai Tower,studio,True,True,86,0,0,0,58,7955,1500,430.33,0,,,,632.0,,,,,,5375.8,,True,1.44,
+taipei,Taipei 101,studio,True,True,80,0,0,0,47,4731,1500,215.4,0,,,,508.0,,,,,,3844.0,,True,0.72,
+washington,Washington Monument,studio,True,True,65,0,0,0,71,4030,1500,168.67,0,,,,169.3,,,,,,282.2,,True,0.89,
+willis,Willis Tower,studio,True,True,83,0,0,0,51,5803,1500,286.87,0,,,,442.0,,,,,,4706.0,,True,1.15,

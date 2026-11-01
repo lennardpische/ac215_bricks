@@ -1,0 +1,48 @@
+{
+  "labels": [
+    "model 0 (massing)",
+    "model 1 (studio)"
+  ],
+  "reports": [
+    "../../docs/milestone3/eval/model0",
+    "../../docs/milestone3/eval/studio"
+  ],
+  "aggregate": {
+    "model 0 (massing)": {
+      "n_programs": 13,
+      "n_compiled": 13,
+      "n_with_spec": 12,
+      "compile_rate": 1.0,
+      "validity_rate": 1.0,
+      "mean_score": 92.692,
+      "mean_pieces": 1485.538,
+      "mean_abs_piece_error_pct": 1.847,
+      "mean_colours": 2.923,
+      "total_collisions": 0,
+      "total_floating": 0,
+      "total_weak": 34,
+      "median_abs_height_error_pct": 0.155,
+      "mean_abs_height_error_pct": 3.033,
+      "mean_footprint_iou": 0.688,
+      "median_footprint_iou": 0.738
+    },
+    "model 1 (studio)": {
+      "n_programs": 12,
+      "n_compiled": 12,
+      "n_with_spec": 12,
+      "compile_rate": 1.0,
+      "validity_rate": 1.0,
+      "mean_score": 83.583,
+      "mean_pieces": 5889.75,
+      "mean_abs_piece_error_pct": 292.65,
+      "mean_colours": 0.0,
+      "total_collisions": 0,
+      "total_floating": 0,
+      "total_weak": 534,
+      "median_abs_height_error_pct": null,
+      "mean_abs_height_error_pct": null,
+      "mean_footprint_iou": null,
+      "median_footprint_iou": null
+    }
+  }
+}
