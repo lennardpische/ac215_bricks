@@ -14,6 +14,10 @@ log = logging.getLogger(__name__)
 
 # lego.com serves a stripped page to unknown agents; a plain browser string gets the normal one.
 USER_AGENT = "Mozilla/5.0 (compatible; BrickedUp-data-collector/0.1; AC215 course project)"
+# Wikimedia's robot policy (w.wiki/4wJS) wants tool/version (contact URL) library/version, and answers 403 to an
+# agent without a contact; Overpass asks for a descriptive agent too.
+API_USER_AGENT = (f"BrickedUp-data-collector/0.2 (https://github.com/lennardpische/ac215_bricks; Harvard AC215 course "
+                  f"project, non-commercial) httpx/{httpx.__version__}")
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
@@ -22,10 +26,10 @@ class FetchError(RuntimeError):
 
 
 class Fetcher:
-    def __init__(self, delay: float = 1.0, retries: int = 3, timeout: float = 60.0):
+    def __init__(self, delay: float = 1.0, retries: int = 3, timeout: float = 60.0, user_agent: str = USER_AGENT):
         self.delay = delay
         self.retries = retries
-        self.client = httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=timeout)
+        self.client = httpx.Client(headers={"User-Agent": user_agent}, follow_redirects=True, timeout=timeout)
         self._lock = threading.Lock()
         self._last = 0.0
 

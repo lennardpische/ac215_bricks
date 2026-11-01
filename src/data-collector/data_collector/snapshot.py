@@ -18,6 +18,7 @@ LICENSES = {
     "rebrickable": "Rebrickable database downloads (rebrickable.com/downloads); credited to Rebrickable, terms at rebrickable.com/terms",
     "ldraw-parts": "LDraw Parts Library, CC BY 2.0 (credit 'The LDraw Parts Library')",
     "omr": "LDraw Official Model Repository; each file's header names its author. Course research use only",
+    "buildings": "Wikipedia text CC BY-SA 4.0 (credit the article); OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0",
     "manuals": "LEGO building instructions, (c) The LEGO Group. Course research use only, never redistributed",
 }
 

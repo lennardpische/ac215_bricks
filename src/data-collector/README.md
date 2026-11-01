@@ -28,6 +28,7 @@ Step 1 of the pipeline. The reasoning behind every choice, and likely TF questio
 | `omr` | LDraw models (`.mpd`) of official sets from the LDraw Official Model Repository | how professional designers actually place parts: same format our compiler exports | `library.ldraw.org`, no login |
 | `manuals` | LEGO building-instruction PDFs | the step images `data-processor` chunks, captions and embeds for retrieval | `lego.com`, no login, 30-90 MB each |
 | `ldraw-parts` | LDraw parts library `complete.zip` (opt-in) | real part geometry for the Milestone 3 validator | `library.ldraw.org`, ~150 MB |
+| `buildings` | per building in `seeds/buildings.csv`: Wikipedia summary + coordinates, OSM footprint, height, levels, roof shape (opt-in) | real dimensions for generator specs, training prompts and the 50-building benchmark (Milestone 3) | `en.wikipedia.org` REST + `overpass-api.de`, no login, ~40 s per building |
 
 Default theme is Rebrickable **252 Architecture** (66 sets including subthemes). `--limit` caps how many sets
 `omr` and `manuals` fetch; Rebrickable is always fetched whole because it is small.
@@ -47,7 +48,9 @@ docker compose run --rm data-collector scrape --sets 21058-1,31153-1 --sources o
 docker compose run --rm data-collector upload                                       # push raw/LATEST to GCS
 make pull-data                                  # the reverse: newest snapshot from GCS -> data/raw/ (teammates)
 make pull-data ONLY=manuals,omr                 # just those folders (+ manifest.json, collect.log)
+docker compose run --rm data-collector scrape --sources buildings --subset benchmark    # 50 benchmark buildings, ~35 min
 docker compose run --rm data-collector --help
+cd src/data-collector && uv run data-collector --data-dir ../../data scrape --sources buildings --limit 5   # no docker
 ```
 
 `make run` calls `make scrape` first and stops if it exits non-zero.
@@ -65,13 +68,57 @@ data/raw/
     ├── rebrickable/theme-252/inventory_parts.csv   # set_num,part_num,color_id,quantity,is_spare
     ├── omr/<set_num>/<set_num>.mpd     # LDraw model
     ├── manuals/<set_num>/booklet-<n>.pdf
-    └── ldraw-parts/complete.zip        # only with --sources ...,ldraw-parts
+    ├── ldraw-parts/complete.zip        # only with --sources ...,ldraw-parts
+    └── buildings/                      # only with --sources ...,buildings
+        ├── buildings.jsonl             # one record per building (contract below)
+        ├── wikipedia/<key>.json        # raw REST summary (+ <key>.wikitext.json when the infobox was read)
+        └── osm/<key>.json              # raw Overpass response the footprint was chosen from
 ```
 
 **For data-processor (Josh):** read `raw/LATEST`, then `raw/<id>/manuals/*/booklet-*.pdf` (and `omr/` for the
 matching 3D model of the same set). Write the snapshot id you read into your own outputs so every embedding
 traces back to an exact input. `manifest.json` lists `set_num` and `booklet` per PDF, so you don't need to
 parse paths.
+
+## Buildings source (Milestone 3)
+
+`seeds/buildings.csv` (committed) lists 454 real buildings: `key,name,city,country,continent,type,wiki_title,
+benchmark,university,lat,lon`. Types: tower, church (any place of worship), campus (university buildings),
+museum, house (houses, villas, palaces), stadium, monument, civic, station; no bridges. It includes the 12
+Milestone 1 landmarks (same keys: `cctv`, `esb`, ...), 70 university buildings (Harvard, MIT, Oxford, Cambridge,
+Yale, Princeton, ...), all six inhabited continents, and a fixed **50-building benchmark** (`benchmark=1`)
+spanning every type. `lat,lon` are only needed when Wikipedia has no coordinates (Pat Neff Hall has no article).
+
+`--subset all|benchmark|rest` (default all, benchmark rows first), `--only key1,key2`, `--limit N` buildings (default all),
+`--buildings-list FILE`. One line of `buildings.jsonl` (contract in `docs/milestone3/PLAN.md`, plus extras):
+
+```
+key, name, city, country, type, lat, lon, height_m, levels, footprint_m [[x,z],...], footprint_area_m2,
+orientation_deg, wiki_title, summary (<= 80 words), osm {type,id}, sources [urls], license,
+# extras: benchmark, continent, wikidata, height_source, roof_shape, osm_match, osm_distance_m,
+#         holes_m [[[x,z],...]], size_m [x,z], elongation
+```
+
+- **Footprint**: the OSM outline projected to local metres (equirectangular around its centroid), **x = east,
+  z = south** (right-handed with y up, as in three.js and the compiler), origin at the min corner, counter-clockwise
+  seen from above, simplified to 0.3 m. `holes_m` are courtyards (multipolygon inner rings) in the same frame;
+  `footprint_area_m2` excludes them. `null` when no outline was found near the point (the record is kept).
+- **Which outline**: one Overpass query per building fetches elements carrying the article's Wikidata id (within
+  1 km) and every building, building:part and tower way/relation within 80-200 m (by type). Ranking: Wikidata id
+  on a building > `wikipedia=en:<title>` > name match > contains the point > nearest; a Wikidata id on a non-building
+  (a site or landuse polygon) only wins for campuses. `osm_match` records which rule won.
+- **Height** (`height_source`): `osm_height` (outline's `height`), `osm_building_part` (tallest part inside the
+  outline, if taller), `wikipedia_infobox:<field>` (lead-section wikitext, fetched only when OSM has no height),
+  `osm_levels` / `wikipedia_floors` (levels x 3.5 m). `orientation_deg`: compass bearing of the footprint's
+  principal (long) axis, 0-180, 0 = north-south; meaningless when `elongation` is near 1.
+- **Politeness**: strictly sequential; Overpass at most one request per 2 s (5 retries, exponential backoff,
+  `Retry-After` honoured), Wikipedia one per `--delay` s; User-Agent names the project and a contact URL
+  (Wikimedia answers 403 without one).
+- **Failures**: a building with no coordinates or a failed request is logged, listed under
+  `manifest.sources.buildings.failures`, and skipped; the source fails only if every building fails.
+  `manifest.sources.buildings.coverage` counts records with footprint, with height, per height source.
+
+A committed copy of the benchmark run is in `docs/milestone3/data/buildings.jsonl` (with `COVERAGE.md`).
 
 ## Data versioning
 
@@ -100,6 +147,7 @@ a hash manifest gives the reproducibility we need without a second tool to learn
   skipped; it does not fail the run.
 - `gcs.py`: `upload` sends files missing or changed in the bucket (md5 compare), then `raw/LATEST`; `download`
   is the mirror image, so a teammate's `./data/raw/` ends up identical to the publisher's.
+- `buildings.py`: the `buildings` source above (Wikipedia REST + Overpass, outline choice, projection, heights).
 - `cli.py`: arguments, logging to stdout and `collect.log`, manifest, exit code (non-zero if any requested
   source failed outright).
 
@@ -120,7 +168,9 @@ The service account has *Storage Object Admin* on `ac215-bricks-data` only, noth
 
 ## Licences and etiquette
 
-Rebrickable data credited to rebrickable.com (terms: rebrickable.com/terms). LDraw parts library CC BY 2.0 ("The LDraw Parts Library").
+Buildings: Wikipedia text CC BY-SA 4.0 (credit the article, share alike); OSM data © OpenStreetMap
+contributors, ODbL 1.0 (attribute, share derived databases alike). Both are recorded per record (`license`) and
+in the manifest. Rebrickable data credited to rebrickable.com (terms: rebrickable.com/terms). LDraw parts library CC BY 2.0 ("The LDraw Parts Library").
 OMR model files credit their authors in their headers. LEGO instructions are © The LEGO Group: kept in `/data`
 and our private bucket for course research, never committed or redistributed. Requests are rate limited and
 identify the project in the User-Agent; robots.txt of both lego.com and library.ldraw.org allow these paths.
@@ -132,10 +182,12 @@ make test                                          # compiler + data-collector, 
 cd src/data-collector && uv run pytest -q          # on a laptop
 ```
 
-20 offline tests (`tests/fakes.py` serves fixtures shaped like the real pages, no network): parsers for the
+38 offline tests (`tests/fakes.py` serves fixtures shaped like the real pages, no network): parsers for the
 LEGO JSON and OMR pages, theme/subtheme filtering, an end-to-end scrape checking layout, manifest hashes and
 LATEST, a failed source keeping LATEST unchanged, a bad PDF being skipped, argument errors, and an
-upload -> download round trip through an in-memory bucket (`tests/test_gcs.py`).
+upload -> download round trip through an in-memory bucket (`tests/test_gcs.py`), and the buildings source
+against Wikipedia/Overpass JSON fixtures (`tests/test_buildings.py`: site vs building choice, part heights, infobox
+and levels fallbacks, split multipolygon with a courtyard, rotated-footprint orientation, failures, manifest).
 
 ## Evidence
 
