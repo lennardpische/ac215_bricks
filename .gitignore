@@ -137,3 +137,4 @@ milestone1/baseline/regenerated/
 !src/compiler/studio/api.json
 !src/*/evidence/**/*.json
 !src/deployment/monitoring/**/*.json
+!src/*/*/*.json
