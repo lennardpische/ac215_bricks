@@ -118,7 +118,7 @@ orientation_deg, wiki_title, summary (<= 80 words), osm {type,id}, sources [urls
   `manifest.sources.buildings.failures`, and skipped; the source fails only if every building fails.
   `manifest.sources.buildings.coverage` counts records with footprint, with height, per height source.
 
-A committed copy of the benchmark run is in `docs/milestone3/data/buildings.jsonl` (with `COVERAGE.md`).
+A committed copy of the benchmark run is in `docs/milestone3/data/buildings.jsonl`, plus the first 40 non-benchmark rows in `buildings-rest40.jsonl` (coverage in `COVERAGE.md`).
 
 ## Data versioning
 

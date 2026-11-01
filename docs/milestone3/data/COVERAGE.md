@@ -72,3 +72,12 @@ Heights from `osm_levels` are estimates (levels x 3.5 m).
 | pisa | tower | 56.0 (osm_height) | - | 209 | 17 x 17 | 110.9 | relation/12982355 (wikidata) |
 | brasilia-cathedral | church | 33.0 (osm_building_part) | - | 2630 | 58 x 58 | 118.9 | way/66379902 (wikidata) |
 | hassan-ii | church | 210.0 (osm_building_part) | - | 28309 | 270 x 182 | 85.4 | relation/12679400 (wikidata) |
+
+## Beyond the benchmark: first 40 non-benchmark rows (`--subset rest --limit 40`)
+
+Snapshot `20261101-buildings-rest40`, also live on 2026-11-01: requested 40, **38 records**, 2 failed; 37 with footprint, 37 with height, 36 with both. Committed as `buildings-rest40.jsonl` (same schema).
+Height source: `none` 1, `osm_building_part` 18, `osm_height` 18, `wikipedia_infobox` 1. OSM match: `wikidata` 34, `wikipedia` 1, `name` 2, `none` 1.
+
+Failures (seed rows fixed afterwards, not re-fetched): `turning-torso`: ValueError: no coordinates (Wikipedia found for 'Turning Torso'; add lat/lon to the list); `aqua-chicago`: ValueError: wiki_title 'Aqua (skyscraper)' is a disambiguation page.
+The remaining 364 rows were not run (about 3.5 hours at the public Overpass server's current ~35 s per query):
+`data-collector scrape --sources buildings --subset rest`.
