@@ -28,6 +28,8 @@ trainer = "trainer.cli:main"
 brickedup-train = "trainer.train:main"
 brickedup-infer = "trainer.infer:main"
 brickedup-smoke-data = "trainer.smoke_data:main"
+# training-data builder (workstream F): data-builder --data-dir D build --snapshot-id S --version V
+data-builder = "data_builder.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -37,7 +39,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["trainer"]
+packages = ["trainer", "data_builder"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"data_builder/curated" = "data_builder/curated"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

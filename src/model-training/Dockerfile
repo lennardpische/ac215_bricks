@@ -33,7 +33,7 @@ COPY model-training/pyproject.toml model-training/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project --extra cuda --extra gcs
 COPY model-training/trainer ./trainer
 COPY model-training/configs ./configs
-# workstream F: when data_builder/ joins [tool.hatch] packages, add: COPY model-training/data_builder ./data_builder
+COPY model-training/data_builder ./data_builder
 RUN uv sync --frozen --no-dev --extra cuda --extra gcs
 COPY compiler/js /app/compiler/js
 
