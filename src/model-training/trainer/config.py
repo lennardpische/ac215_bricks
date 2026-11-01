@@ -38,6 +38,7 @@ class TrainConfig:
     # optimisation
     epochs: float = 3.0
     max_steps: int = -1                    # >0 overrides epochs
+    max_train_minutes: float | None = None # stop training (cleanly: eval + save) after this wall time
     learning_rate: float = 2e-4
     warmup_ratio: float = 0.03
     weight_decay: float = 0.0
@@ -103,6 +104,8 @@ def build_parser() -> argparse.ArgumentParser:
         elif f.type in ("int", int):
             p.add_argument(flag, type=int)
         elif f.type in ("float", float):
+            p.add_argument(flag, type=float)
+        elif "float" in str(f.type) and "None" in str(f.type):
             p.add_argument(flag, type=float)
         elif "int" in str(f.type) and "None" in str(f.type):
             p.add_argument(flag, type=int)

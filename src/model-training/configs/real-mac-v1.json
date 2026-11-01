@@ -1,0 +1,13 @@
+{
+  "data_version": "v1",
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "max_length": 1536,
+  "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05,
+  "max_steps": 300, "max_train_minutes": 11, "batch_size": 1, "grad_accum": 1,
+  "gradient_checkpointing": true,
+  "learning_rate": 5e-4, "warmup_ratio": 0.03, "lr_scheduler": "cosine",
+  "max_val_examples": 24,
+  "logging_steps": 10, "eval_steps": 100,
+  "n_samples": 0,
+  "run_name": "smollm2-135m-lora-r16-v1-mac"
+}
