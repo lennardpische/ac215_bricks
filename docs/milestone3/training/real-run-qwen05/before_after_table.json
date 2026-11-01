@@ -1,0 +1,86 @@
+{
+  "subset": "$SCRATCH/data2/processed/train/v1-sub40/test.jsonl",
+  "n": 40,
+  "per_reason": {
+    "heldout_real_building": 27,
+    "heldout_family": 11,
+    "heldout_building": 10
+  },
+  "max_new_tokens": 700,
+  "decoding": "greedy",
+  "repetition_penalty": 1.1,
+  "dtype": "bf16",
+  "generation_seconds": {
+    "base": 92.8,
+    "finetuned": 135.5
+  },
+  "compile_target": 600,
+  "base": {
+    "heldout_real_building": {
+      "n": 20,
+      "compile_rate": 0.0,
+      "valid_rate": 0.0,
+      "mean_score": 0.0,
+      "mean_score_valid": null,
+      "mean_pieces_valid": null
+    },
+    "ALL": {
+      "n": 40,
+      "compile_rate": 0.0,
+      "valid_rate": 0.0,
+      "mean_score": 0.0,
+      "mean_score_valid": null,
+      "mean_pieces_valid": null
+    },
+    "heldout_family": {
+      "n": 10,
+      "compile_rate": 0.0,
+      "valid_rate": 0.0,
+      "mean_score": 0.0,
+      "mean_score_valid": null,
+      "mean_pieces_valid": null
+    },
+    "heldout_building": {
+      "n": 10,
+      "compile_rate": 0.0,
+      "valid_rate": 0.0,
+      "mean_score": 0.0,
+      "mean_score_valid": null,
+      "mean_pieces_valid": null
+    }
+  },
+  "finetuned": {
+    "heldout_real_building": {
+      "n": 20,
+      "compile_rate": 0.5,
+      "valid_rate": 0.5,
+      "mean_score": 48.2,
+      "mean_score_valid": 96.4,
+      "mean_pieces_valid": 473
+    },
+    "ALL": {
+      "n": 40,
+      "compile_rate": 0.65,
+      "valid_rate": 0.65,
+      "mean_score": 62.0,
+      "mean_score_valid": 95.4,
+      "mean_pieces_valid": 524
+    },
+    "heldout_family": {
+      "n": 10,
+      "compile_rate": 1.0,
+      "valid_rate": 1.0,
+      "mean_score": 95.5,
+      "mean_score_valid": 95.5,
+      "mean_pieces_valid": 534
+    },
+    "heldout_building": {
+      "n": 10,
+      "compile_rate": 0.6,
+      "valid_rate": 0.6,
+      "mean_score": 56.2,
+      "mean_score_valid": 93.7,
+      "mean_pieces_valid": 590
+    }
+  }
+}

@@ -1,0 +1,130 @@
+[
+  {
+    "id": "taj-mahal#p0",
+    "split_reason": "heldout_real_building",
+    "png": "01-taj-mahal-p0.png",
+    "ft": {
+      "valid": true,
+      "score": 95,
+      "pieces": 599,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 93,
+      "pieces": 613
+    }
+  },
+  {
+    "id": "willis#p2",
+    "split_reason": "heldout_real_building",
+    "png": "02-willis-p2.png",
+    "ft": {
+      "valid": true,
+      "score": 98,
+      "pieces": 596,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 95,
+      "pieces": 545
+    }
+  },
+  {
+    "id": "chrysler#p1",
+    "split_reason": "heldout_real_building",
+    "png": "03-chrysler-p1.png",
+    "ft": {
+      "valid": true,
+      "score": 94,
+      "pieces": 609,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 602
+    }
+  },
+  {
+    "id": "pantheon#p2",
+    "split_reason": "heldout_real_building",
+    "png": "04-pantheon-p2.png",
+    "ft": {
+      "valid": true,
+      "score": 94,
+      "pieces": 596,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 91,
+      "pieces": 605
+    }
+  },
+  {
+    "id": "bank-of-china#p1",
+    "split_reason": "heldout_real_building",
+    "png": "05-bank-of-china-p1.png",
+    "ft": {
+      "valid": true,
+      "score": 95,
+      "pieces": 554,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 93,
+      "pieces": 614
+    }
+  },
+  {
+    "id": "proc-dome-0075",
+    "split_reason": "heldout_building",
+    "png": "06-proc-dome-0075.png",
+    "ft": {
+      "valid": true,
+      "score": 93,
+      "pieces": 539,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 598
+    }
+  },
+  {
+    "id": "turning-torso#p1",
+    "split_reason": "heldout_real_building",
+    "png": "07-turning-torso-p1.png",
+    "ft": {
+      "valid": true,
+      "score": 100,
+      "pieces": 0,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 615
+    }
+  },
+  {
+    "id": "gherkin#p2",
+    "split_reason": "heldout_real_building",
+    "png": "08-gherkin-p2.png",
+    "ft": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "TypeError: p.width is not a function"
+    },
+    "ref": {
+      "valid": true,
+      "score": 93,
+      "pieces": 613
+    }
+  }
+]

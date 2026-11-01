@@ -1,0 +1,53 @@
+[ba] 40 prompts -> $SCRATCH/data2/processed/train/v1-sub40/test.jsonl
+[ba] generated base in 92.8 s
+[ba] generated finetuned in 135.5 s
+[ba] 1/40 turning-torso#p1 base valid=False ft valid=True score=100
+[ba] 2/40 gherkin#p2 base valid=False ft valid=False score=0
+[ba] 3/40 pisa#p0 base valid=False ft valid=False score=0
+[ba] 4/40 pantheon#p2 base valid=False ft valid=True score=94
+[ba] 5/40 bank-of-china#p1 base valid=False ft valid=True score=95
+[ba] 6/40 pantheon#p0 base valid=False ft valid=False score=0
+[ba] 7/40 turning-torso#p0 base valid=False ft valid=True score=100
+[ba] 8/40 brandenburg-gate#p2 base valid=False ft valid=False score=0
+[ba] 9/40 chrysler#p1 base valid=False ft valid=True score=94
+[ba] 10/40 taj-mahal#p2 base valid=False ft valid=True score=95
+[ba] 11/40 brandenburg-gate#p0 base valid=False ft valid=False score=0
+[ba] 12/40 turning-torso#p2 base valid=False ft valid=False score=0
+[ba] 13/40 taj-mahal#p1 base valid=False ft valid=False score=0
+[ba] 14/40 taj-mahal#p0 base valid=False ft valid=True score=95
+[ba] 15/40 brandenburg-gate#p1 base valid=False ft valid=False score=0
+[ba] 16/40 willis#p1 base valid=False ft valid=True score=97
+[ba] 17/40 willis#p2 base valid=False ft valid=True score=98
+[ba] 18/40 gherkin#p1 base valid=False ft valid=False score=0
+[ba] 19/40 bank-of-china#p2 base valid=False ft valid=True score=96
+[ba] 20/40 chrysler#p2 base valid=False ft valid=False score=0
+[ba] 21/40 proc-arch-0095 base valid=False ft valid=True score=93
+[ba] 22/40 proc-arch-0091 base valid=False ft valid=True score=93
+[ba] 23/40 proc-arch-0088 base valid=False ft valid=True score=95
+[ba] 24/40 proc-arch-0052 base valid=False ft valid=True score=97
+[ba] 25/40 proc-arch-0068 base valid=False ft valid=True score=95
+[ba] 26/40 proc-arch-0057 base valid=False ft valid=True score=100
+[ba] 27/40 proc-arch-0027 base valid=False ft valid=True score=95
+[ba] 28/40 proc-arch-0017 base valid=False ft valid=True score=98
+[ba] 29/40 proc-arch-0104 base valid=False ft valid=True score=97
+[ba] 30/40 proc-arch-0098 base valid=False ft valid=True score=92
+[ba] 31/40 proc-obelisk-0026 base valid=False ft valid=True score=94
+[ba] 32/40 proc-lean-0073 base valid=False ft valid=True score=95
+[ba] 33/40 proc-profiled-0033 base valid=False ft valid=False score=0
+[ba] 34/40 proc-lean-0025 base valid=False ft valid=False score=0
+[ba] 35/40 proc-profiled-0015 base valid=False ft valid=False score=0
+[ba] 36/40 proc-profiled-0003 base valid=False ft valid=False score=0
+[ba] 37/40 proc-twin-0025 base valid=False ft valid=True score=96
+[ba] 38/40 proc-lean-0092 base valid=False ft valid=True score=92
+[ba] 39/40 proc-zigg-0017 base valid=False ft valid=True score=92
+[ba] 40/40 proc-dome-0075 base valid=False ft valid=True score=93
+| split_reason | n | model | compile rate | valid rate | mean score (all) | mean score (valid) | mean pieces (valid) |
+|---|---|---|---|---|---|---|---|
+| heldout_real_building | 20 | base | 0% | 0% | 0.0 | None | None |
+| heldout_real_building | 20 | finetuned | 50% | 50% | 48.2 | 96.4 | 473 |
+| heldout_family | 10 | base | 0% | 0% | 0.0 | None | None |
+| heldout_family | 10 | finetuned | 100% | 100% | 95.5 | 95.5 | 534 |
+| heldout_building | 10 | base | 0% | 0% | 0.0 | None | None |
+| heldout_building | 10 | finetuned | 60% | 60% | 56.2 | 93.7 | 590 |
+| ALL | 40 | base | 0% | 0% | 0.0 | None | None |
+| ALL | 40 | finetuned | 65% | 65% | 62.0 | 95.4 | 524 |
