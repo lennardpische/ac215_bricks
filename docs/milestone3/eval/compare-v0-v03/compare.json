@@ -1,0 +1,48 @@
+{
+  "labels": [
+    "v0",
+    "v0.3"
+  ],
+  "reports": [
+    "docs/milestone3/eval/model0",
+    "docs/milestone3/eval/model0-v03"
+  ],
+  "aggregate": {
+    "v0": {
+      "n_programs": 13,
+      "n_compiled": 13,
+      "n_with_spec": 12,
+      "compile_rate": 1.0,
+      "validity_rate": 1.0,
+      "mean_score": 92.692,
+      "mean_pieces": 1485.538,
+      "mean_abs_piece_error_pct": 1.847,
+      "mean_colours": 2.923,
+      "total_collisions": 0,
+      "total_floating": 0,
+      "total_weak": 34,
+      "median_abs_height_error_pct": 0.155,
+      "mean_abs_height_error_pct": 3.033,
+      "mean_footprint_iou": 0.688,
+      "median_footprint_iou": 0.738
+    },
+    "v0.3": {
+      "n_programs": 13,
+      "n_compiled": 13,
+      "n_with_spec": 12,
+      "compile_rate": 1.0,
+      "validity_rate": 1.0,
+      "mean_score": 92.231,
+      "mean_pieces": 1503.923,
+      "mean_abs_piece_error_pct": 1.145,
+      "mean_colours": 4.846,
+      "total_collisions": 0,
+      "total_floating": 0,
+      "total_weak": 26,
+      "median_abs_height_error_pct": 0.18,
+      "mean_abs_height_error_pct": 3.279,
+      "mean_footprint_iou": 0.711,
+      "median_footprint_iou": 0.691
+    }
+  }
+}

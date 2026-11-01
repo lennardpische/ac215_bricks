@@ -131,3 +131,8 @@ milestone1/baseline/regenerated/
 
 # Personal working notes (TF prep, reviews, plans). Never committed.
 /notes/
+
+# Milestone 3: committed evidence and reference JSON (the *.json rule above is for keys)
+!docs/**/*.json
+!src/compiler/studio/api.json
+!src/*/evidence/**/*.json
