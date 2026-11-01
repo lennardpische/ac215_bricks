@@ -1,0 +1,13 @@
+key,name,engine,compiled,valid,score,collisions,floating,disconnected,weak,pieces,target,piece_error_pct,weak_per_1000,colours,scale,meters_per_stud,scale_source,shape_iou,shape_rotation_deg,model_aspect,spec_aspect,aspect_error_pct,abs_aspect_error_pct,model_height_m,spec_height_m,height_error_pct,abs_height_error_pct,footprint_iou,iou_rotation_deg,model_ground_area_m2,spec_footprint_area_m2,area_error_pct,has_spec,compile_seconds,error
+arc,Arc de Triomphe,studio,True,True,89,0,0,0,11,4203,,,2.62,24,,,,0.517,270,1.042,0.871,19.58,19.58,,50.0,,,,,,1385.3,,True,1.29,
+burj,Burj Khalifa,studio,True,True,85,0,0,0,63,4154,,,15.17,26,,,,0.591,0,6.076,5.237,16.03,16.03,,828.0,,,,,,7609.7,,True,0.85,
+cctv,CCTV Headquarters,studio,True,True,84,0,0,0,46,10172,,,4.52,17,,,,0.779,0,1.579,1.456,8.43,8.43,,245.0,,,,,,24265.0,,True,1.64,
+citic,CITIC Tower (China Zun),studio,True,True,85,0,0,0,36,4740,,,7.59,22,,,,0.877,0,5.978,6.55,-8.74,8.74,,528.0,,,,,,6165.1,,True,0.86,
+esb,Empire State Building,studio,True,True,91,0,0,0,28,6984,,,4.01,23,1 stud = 2.8 m (stated),2.8,stated,0.451,0,3.509,3.123,12.36,12.36,432.3,443.2,-2.45,2.45,,,,7693.0,,True,1.87,
+giza,Pyramids of Giza,studio,True,True,88,0,0,0,12,4042,,,2.97,23,,,,0.392,270,0.241,0.598,-59.74,59.74,,138.8,,,,,,51521.1,,True,1.23,
+patneff,Pat Neff Hall,studio,True,True,85,0,0,0,24,4920,,,4.88,14,,,,0.216,90,0.674,,,,,,,,,,,1089.4,,True,1.41,
+petronas,Petronas Towers,studio,True,True,82,0,0,0,87,8943,,,9.73,26,,,,0.157,0,2.364,3.09,-23.51,23.51,,452.0,,,,,,6118.6,,True,1.42,
+shanghai,Shanghai Tower,studio,True,True,86,0,0,0,58,7955,,,7.29,18,,,,0.857,270,7.309,6.163,18.59,18.59,,632.0,,,,,,6535.2,,True,1.94,
+taipei,Taipei 101,studio,True,True,80,0,0,0,47,4731,,,9.93,28,,,,0.768,90,8.613,3.435,150.74,150.74,,508.0,,,,,,15500.1,,True,0.88,
+washington,Washington Monument,studio,True,True,65,0,0,0,71,4030,,,17.62,10,,,,1.0,0,10.2,9.906,2.96,2.96,,169.3,,,,,,290.0,,True,0.89,
+willis,Willis Tower,studio,True,True,83,0,0,0,51,5803,,,8.79,18,,,,0.763,90,6.88,4.37,57.44,57.44,,527.0,,,,,,10527.1,,True,1.02,
