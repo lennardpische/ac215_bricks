@@ -1,6 +1,7 @@
 """Command-line entrypoint for the model-evaluation container.
 
     model-evaluation evaluate --programs DIR --engine massing|studio --spec buildings.jsonl --target 1500 --out REPORT_DIR
+        # DIR holds massing programs (*.js) and/or BrickSpec inputs (*.json); --reference-programs REF adds silhouette error
     model-evaluation evaluate --buildings cctv,giza ...        # the compiler's built-in program keys instead of files
     model-evaluation --data-dir D evaluate --dataset V --run-name R --split test   # pipeline: writes models/R/eval.json
     model-evaluation compare  --a REPORT_A --b REPORT_B [--c REPORT_C] [--labels a,b,c] --out DIR
@@ -28,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("evaluate", help="compile programs and score them against a spec")
     g = e.add_mutually_exclusive_group(required=True)
-    g.add_argument("--programs", help="folder of program files (*.js), one building each; file name = key")
+    g.add_argument("--programs", help="folder of program files (*.js) and/or BrickSpec inputs (*.json), one building each; file name = key")
     g.add_argument("--buildings", help="comma-separated built-in keys known to the compiler, or 'all' (the 12 benchmark)")
     g.add_argument("--dataset", help="pipeline mode: training-data version V; evaluates models/<run-name>/predictions/<split>.jsonl")
     e.add_argument("--run-name", help="pipeline mode: model run name R (writes models/R/eval.json)")
@@ -45,6 +46,10 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--data-dir", default=argparse.SUPPRESS, help="same as the top-level --data-dir")
     e.add_argument("--wandb", action="store_true", help="also log to W&B (offline unless WANDB_MODE says otherwise)")
     e.add_argument("--no-charts", action="store_true")
+    e.add_argument("--reference-programs", help="folder of reference programs (*.js / BrickSpec *.json) with the same keys; "
+                   "their massing is the reference for the silhouette error")
+    e.add_argument("--no-silhouette", action="store_true", help="pipeline mode: do not compile the gold completions "
+                   "as silhouette references (faster)")
     e.add_argument("--notes", help="markdown file appended to report.md (caveats for this run)")
 
     c = sub.add_parser("compare", help="side-by-side table and bar charts of 2-3 reports")
@@ -97,7 +102,7 @@ def main(argv=None) -> int:
             return evaluate_dataset(data_dir=args.data_dir or os.environ.get("DATA_DIR", "./data"), dataset=args.dataset,
                                     run_name=args.run_name, split=args.split, engine=args.engine, target=args.target,
                                     spec=args.spec, reference=args.reference, limit=args.limit, wandb=args.wandb,
-                                    charts=not args.no_charts)
+                                    charts=not args.no_charts, silhouette=not args.no_silhouette)
         if not args.out:
             print("model-evaluation: evaluate needs --out REPORT_DIR", file=sys.stderr)
             return 2
@@ -109,7 +114,8 @@ def main(argv=None) -> int:
             os.environ.setdefault("WANDB_MODE", "offline")
         res = evaluate(programs=args.programs, buildings=buildings, engine=args.engine, spec_path=args.spec,
                        target=args.target, out=args.out, version=args.version, run_id=args.run_id,
-                       data_dir=args.data_dir, label=args.label, wandb=args.wandb, charts=not args.no_charts, notes=args.notes)
+                       data_dir=args.data_dir, label=args.label, wandb=args.wandb, charts=not args.no_charts, notes=args.notes,
+                       reference_programs=args.reference_programs)
         return 0 if res["aggregate"]["n_compiled"] > 0 else 1
     if args.command == "compare":
         from .compare import compare
