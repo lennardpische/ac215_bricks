@@ -110,7 +110,9 @@ def compile_keep(program: str, key: str, workdir: Path, target: int = 600) -> tu
     return v, (mj if mj.exists() else None), err
 
 
-def gallery(results_path: Path, ids: list[str], out: Path, target: int = 600) -> list[dict]:
+def gallery(results_path: Path, ids: list[str], out: Path, target: int = 600, label: str = "fine-tuned SmolLM2-135M",
+            title: str = "SmolLM2-135M + LoRA (300 steps on train-v1): fine-tuned output vs reference, held-out test prompts",
+            grid_name: str = "gallery.png") -> list[dict]:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -130,7 +132,7 @@ def gallery(results_path: Path, ids: list[str], out: Path, target: int = 600) ->
             panels.append((r, ft, ref))
         for idx, (r, (fv, fmj, ferr), (rv, rmj, rerr)) in enumerate(panels):
             fig, axs = plt.subplots(1, 2, figsize=(8, 5.2), dpi=130)
-            _panel(axs[0], r, fv, fmj, ferr, colors, "fine-tuned SmolLM2-135M")
+            _panel(axs[0], r, fv, fmj, ferr, colors, label)
             _panel(axs[1], r, rv, rmj, rerr, colors, "reference (gold program)")
             fig.suptitle(f"{r['id']}  ({r['split_reason']})", fontsize=11, x=0.02, ha="left")
             fig.text(0.02, 0.905, textwrap.shorten(r["prompt"], 150), fontsize=7, color="#52514e", ha="left")
@@ -151,10 +153,9 @@ def gallery(results_path: Path, ids: list[str], out: Path, target: int = 600) ->
             r, (fv, fmj, ferr), (rv, rmj, rerr) = panels[k]
             _panel(a_ft, r, fv, fmj, ferr, colors, f"{r['id']} ({r['split_reason']})\nfine-tuned", small=True)
             _panel(a_ref, r, rv, rmj, rerr, colors, "\nreference", small=True)
-        fig.suptitle("SmolLM2-135M + LoRA (300 steps on train-v1): fine-tuned output vs reference, held-out test prompts",
-                     fontsize=13, x=0.01, ha="left")
+        fig.suptitle(title, fontsize=13, x=0.01, ha="left")
         fig.tight_layout(rect=(0, 0, 1, 0.97))
-        fig.savefig(out.parent / "gallery.png", facecolor="white"); plt.close(fig)
+        fig.savefig(out.parent / grid_name, facecolor="white"); plt.close(fig)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return summary
@@ -164,7 +165,8 @@ def _panel(ax, r, v, mj, err, colors, label, small=False):
     fs = 8 if small else 9
     if mj is not None and v.get("compiled"):
         render_model(mj, ax=ax, colors=colors)
-        status = f"valid, score {v.get('score')}, {v.get('pieces')} pieces" if v.get("valid") else \
+        status = (f"valid, score {v.get('score')}, {v.get('pieces')} pieces" if v.get("pieces") else
+                  "valid by the gate but EMPTY (0 bricks)") if v.get("valid") else \
             f"compiled but invalid, score {v.get('score')}"
         ax.set_title(f"{label}\n{status}", fontsize=fs, loc="left")
     else:
@@ -182,13 +184,15 @@ def main(argv=None) -> int:
     g.add_argument("--ids", required=True)
     g.add_argument("--out", required=True, help="folder for per-example PNGs; gallery.png goes next to it")
     g.add_argument("--target", type=int, default=600)
+    g.add_argument("--label", default="fine-tuned SmolLM2-135M")
+    g.add_argument("--title", default="SmolLM2-135M + LoRA (300 steps on train-v1): fine-tuned output vs reference, held-out test prompts")
     s = sub.add_parser("model")
     s.add_argument("model_json"); s.add_argument("out_png")
     a = p.parse_args(argv)
     if a.cmd == "model":
         print(render_model(Path(a.model_json), Path(a.out_png)))
         return 0
-    summ = gallery(Path(a.results), a.ids.split(","), Path(a.out), a.target)
+    summ = gallery(Path(a.results), a.ids.split(","), Path(a.out), a.target, a.label, a.title)
     (Path(a.out) / "summary.json").write_text(json.dumps(summ, indent=2))
     for s_ in summ:
         print(json.dumps(s_))
