@@ -66,14 +66,39 @@ Cloud: `src/model-training/vertex/README.md`, `src/ml-workflow/README.md`, `src/
 
 ## Results so far
 
-- **Model 0 benchmark** (`eval/model0/`): 13/13 valid, mean score 92.7, piece count within 1.85% of target, mean
-  footprint IoU 0.69.
-- **Model 1 on the same landmarks** (`eval/studio/`): 12/12 valid, 0 errors/floating, 10-28 colours vs 2-6.
-- **Fine-tuning smoke run** (SmolLM2-135M + LoRA on 48 compiler-validated programs, Apple MPS, 31 s): train loss
-  1.52 -> 0.18, val 1.54 -> 0.19; of 3 sample generations 1 compiled valid. This proves the plumbing, not quality: the
-  real run is Qwen2.5-Coder-1.5B on the full dataset on a Vertex L4 (about $1-1.5 per run, estimated).
-- **Brick Studio's own design loop** (outside the repo, `../studio/docs/DESIGN-LOOP.md`) now renders each version,
-  sends the renders and metrics back to Claude, optionally runs a separate critic, and keeps the best version.
+**Model 0 vs model 1 on the 12 benchmark landmarks** (`eval/compare-model0-studio/compare.md`, scale-invariant so
+the two engines are measured the same way):
+
+| metric | model 0 (massing) | model 1 (studio) |
+|---|---|---|
+| compile / validity rate | 1.0 / 1.0 | 1.0 / 1.0 |
+| collisions / floating parts | 0 / 0 | 0 / 0 |
+| mean colours | 2.9 | 20.8 |
+| mean pieces | 1,486 (target 1,500, within 1.85%) | 5,890 (no target: full landmark sets) |
+| mean shape IoU (footprint, scale-invariant) | 0.88 | 0.78 |
+| median aspect-ratio error | 4.4% | 7.4% |
+| weak joints per 1,000 pieces | 1.8 | 7.9 |
+| validator score | 92.7 | 83.6 (engine-specific, not comparable) |
+
+Honest reading: model 1 is far richer (7x the colours, facades, roofs, setting) at the same validity, but not more
+geometrically exact. Part of the IoU gap is that studio scenes include neighbours (Giza's site has Khafre), and
+studio proportions are partly a design choice. Weak joints are the main engineering debt.
+
+**Training data v1** (`data/train-v1/DATASET.md`): 1,557 programs, every one compiled and validated (score >= 80,
+<= 5% dropped cells): 1,500 procedural across 12 building families + 57 curated real buildings (44 written by
+Claude as teacher examples, 13 from `massing.js`). Split by building: 1,337 / 95 / 239; the test split holds out a
+whole family (`arch_gate`) and real landmarks (Chrysler, Gherkin, Turning Torso, Pantheon, Pisa, Bank of China, Taj
+Mahal, Brandenburg Gate, Willis).
+
+**Fine-tuning** (`training/`): a smoke run (SmolLM2-135M + LoRA, 48 steps on Apple MPS) proved the plumbing (train
+loss 1.52 -> 0.18). The real run on dataset v1 is in `training/real-run-v1/` (base vs fine-tuned validity on the
+held-out test split). The production run is Qwen2.5-Coder-1.5B on a Vertex L4 (about $1-1.5 per run, estimated).
+
+**Tests**: 298 offline tests across 8 containers pass on this branch (compiler 15, data-collector 21, data-processor
+90, api-service 55, generator 38, model-evaluation 28, ml-workflow 29, model-training 22).
+
+**Brick Studio's own design loop** (outside the repo, `../studio/docs/DESIGN-LOOP.md`) now renders each version,
+sends the renders and metrics back to Claude, optionally runs a separate critic, and keeps the best version.
 
 ## Who did what (Gianfranco's M3 push)
 
