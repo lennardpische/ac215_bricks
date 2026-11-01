@@ -1,0 +1,1871 @@
+[
+ {
+  "id": "real-432-park#p0",
+  "split": "train",
+  "shape_iou": 0.807,
+  "aspect_err": 8.7,
+  "errors": null
+ },
+ {
+  "id": "aug-cctv-05",
+  "split": "train",
+  "shape_iou": 0.817,
+  "aspect_err": 9.6,
+  "errors": null
+ },
+ {
+  "id": "aug-cctv-14",
+  "split": "train",
+  "shape_iou": 0.762,
+  "aspect_err": -0.4,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-08",
+  "split": "train",
+  "shape_iou": 0.333,
+  "aspect_err": 108.6,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-09",
+  "split": "train",
+  "shape_iou": 0.691,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-13",
+  "split": "train",
+  "shape_iou": 0.967,
+  "aspect_err": -35.9,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-02",
+  "split": "train",
+  "shape_iou": 0.426,
+  "aspect_err": -6.9,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-05",
+  "split": "train",
+  "shape_iou": 0.385,
+  "aspect_err": 197.7,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-07",
+  "split": "train",
+  "shape_iou": 0.654,
+  "aspect_err": -39.0,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-00",
+  "split": "train",
+  "shape_iou": 0.664,
+  "aspect_err": 4.9,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-01",
+  "split": "train",
+  "shape_iou": 0.738,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-03",
+  "split": "train",
+  "shape_iou": 0.815,
+  "aspect_err": 6.3,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-05",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": -13.0,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-06",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": -0.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-07",
+  "split": "train",
+  "shape_iou": 0.81,
+  "aspect_err": -10.4,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-08",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": -1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-10",
+  "split": "train",
+  "shape_iou": 0.694,
+  "aspect_err": 1.3,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-11",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": 1.4,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-12",
+  "split": "train",
+  "shape_iou": 0.6,
+  "aspect_err": 7.7,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-13",
+  "split": "train",
+  "shape_iou": 0.694,
+  "aspect_err": -7.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-14",
+  "split": "train",
+  "shape_iou": 0.78,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug-taipei-02",
+  "split": "train",
+  "shape_iou": 0.835,
+  "aspect_err": 19.2,
+  "errors": null
+ },
+ {
+  "id": "aug-one-wtc-00",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": -7.5,
+  "errors": null
+ },
+ {
+  "id": "aug-one-wtc-10",
+  "split": "train",
+  "shape_iou": 0.714,
+  "aspect_err": -51.0,
+  "errors": null
+ },
+ {
+  "id": "aug-shard-14",
+  "split": "train",
+  "shape_iou": 0.818,
+  "aspect_err": -49.7,
+  "errors": null
+ },
+ {
+  "id": "aug-cn-tower-00",
+  "split": "train",
+  "shape_iou": 0.735,
+  "aspect_err": -7.2,
+  "errors": null
+ },
+ {
+  "id": "aug-cn-tower-07",
+  "split": "train",
+  "shape_iou": 0.679,
+  "aspect_err": -13.7,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-00",
+  "split": "train",
+  "shape_iou": 0.917,
+  "aspect_err": -40.6,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-01",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": 13.1,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-07",
+  "split": "train",
+  "shape_iou": 0.738,
+  "aspect_err": -5.4,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-08",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": 5.1,
+  "errors": null
+ },
+ {
+  "id": "aug-woolworth-01",
+  "split": "train",
+  "shape_iou": 0.707,
+  "aspect_err": 2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-woolworth-13",
+  "split": "train",
+  "shape_iou": 0.754,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "aug-seagram-02",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-rockefeller-02",
+  "split": "train",
+  "shape_iou": 0.748,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-04",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 4.6,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-07",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-09",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 5.2,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-10",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-12",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": 13.5,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-04",
+  "split": "train",
+  "shape_iou": 0.446,
+  "aspect_err": -3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-05",
+  "split": "train",
+  "shape_iou": 0.659,
+  "aspect_err": -7.6,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-07",
+  "split": "train",
+  "shape_iou": 0.774,
+  "aspect_err": -2.7,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-09",
+  "split": "train",
+  "shape_iou": 0.828,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "aug-aon-center-chicago-13",
+  "split": "train",
+  "shape_iou": 0.507,
+  "aspect_err": -1.9,
+  "errors": null
+ },
+ {
+  "id": "aug-aon-center-chicago-14",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": -31.9,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-02",
+  "split": "train",
+  "shape_iou": 0.819,
+  "aspect_err": 5.0,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-03",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-04",
+  "split": "train",
+  "shape_iou": 0.815,
+  "aspect_err": -55.3,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-08",
+  "split": "train",
+  "shape_iou": 0.816,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-14",
+  "split": "train",
+  "shape_iou": 0.746,
+  "aspect_err": 10.8,
+  "errors": null
+ },
+ {
+  "id": "aug-tribune-tower-00",
+  "split": "train",
+  "shape_iou": 0.849,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "aug-hancock-boston-04",
+  "split": "train",
+  "shape_iou": 0.6,
+  "aspect_err": 2.2,
+  "errors": null
+ },
+ {
+  "id": "aug-hancock-boston-07",
+  "split": "train",
+  "shape_iou": 0.683,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug-prudential-boston-09",
+  "split": "train",
+  "shape_iou": 0.648,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug-prudential-boston-13",
+  "split": "train",
+  "shape_iou": 0.641,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-03",
+  "split": "train",
+  "shape_iou": 0.746,
+  "aspect_err": -2.3,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-08",
+  "split": "train",
+  "shape_iou": 0.657,
+  "aspect_err": -2.6,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-09",
+  "split": "train",
+  "shape_iou": 0.718,
+  "aspect_err": -6.7,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-14",
+  "split": "train",
+  "shape_iou": 0.601,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-01",
+  "split": "train",
+  "shape_iou": 0.623,
+  "aspect_err": -8.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-02",
+  "split": "train",
+  "shape_iou": 0.827,
+  "aspect_err": -7.0,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-12",
+  "split": "train",
+  "shape_iou": 0.683,
+  "aspect_err": -4.6,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-13",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": -15.3,
+  "errors": null
+ },
+ {
+  "id": "aug-comcast-center-03",
+  "split": "train",
+  "shape_iou": 0.871,
+  "aspect_err": -53.4,
+  "errors": null
+ },
+ {
+  "id": "aug-comcast-center-12",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": -1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-bank-of-america-plaza-05",
+  "split": "train",
+  "shape_iou": 0.7,
+  "aspect_err": 1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-latino-03",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": 777.4,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-04",
+  "split": "train",
+  "shape_iou": 0.692,
+  "aspect_err": 7.8,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-11",
+  "split": "train",
+  "shape_iou": 0.541,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-12",
+  "split": "train",
+  "shape_iou": 0.647,
+  "aspect_err": 19.9,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-04",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": 15.1,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-07",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": 0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-11",
+  "split": "train",
+  "shape_iou": 0.622,
+  "aspect_err": -56.2,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-02",
+  "split": "train",
+  "shape_iou": 0.744,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-08",
+  "split": "train",
+  "shape_iou": 0.689,
+  "aspect_err": -1.9,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-12",
+  "split": "train",
+  "shape_iou": 0.389,
+  "aspect_err": -2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-giza-05",
+  "split": "train",
+  "shape_iou": 0.942,
+  "aspect_err": 23.0,
+  "errors": null
+ },
+ {
+  "id": "aug-arc-04",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-arc-08",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": -4.2,
+  "errors": null
+ },
+ {
+  "id": "aug-parthenon-00",
+  "split": "train",
+  "shape_iou": 0.561,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "aug-parthenon-13",
+  "split": "train",
+  "shape_iou": 0.624,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "aug-big-ben-12",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-big-ben-13",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 11.8,
+  "errors": null
+ },
+ {
+  "id": "aug-lotus-temple-08",
+  "split": "train",
+  "shape_iou": 0.764,
+  "aspect_err": -9.4,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-01",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": 12.1,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-03",
+  "split": "train",
+  "shape_iou": 0.805,
+  "aspect_err": 10.6,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-08",
+  "split": "train",
+  "shape_iou": 0.805,
+  "aspect_err": 9.5,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-09",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": 5.3,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-11",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-notre-dame-06",
+  "split": "train",
+  "shape_iou": 0.834,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-sagrada-06",
+  "split": "train",
+  "shape_iou": 0.68,
+  "aspect_err": 12.9,
+  "errors": null
+ },
+ {
+  "id": "aug-sagrada-13",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-peters-04",
+  "split": "train",
+  "shape_iou": 0.765,
+  "aspect_err": 18.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-peters-07",
+  "split": "train",
+  "shape_iou": 0.67,
+  "aspect_err": 24.3,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-01",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-09",
+  "split": "train",
+  "shape_iou": 0.605,
+  "aspect_err": 11.4,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-10",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-hassan-ii-09",
+  "split": "train",
+  "shape_iou": 0.602,
+  "aspect_err": -15.7,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-01",
+  "split": "train",
+  "shape_iou": 0.739,
+  "aspect_err": 1.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-02",
+  "split": "train",
+  "shape_iou": 0.844,
+  "aspect_err": 5.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-04",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": 3.4,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-08",
+  "split": "train",
+  "shape_iou": 0.814,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-12",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 3.2,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-00",
+  "split": "train",
+  "shape_iou": 0.753,
+  "aspect_err": 5.9,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-03",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-04",
+  "split": "train",
+  "shape_iou": 0.446,
+  "aspect_err": 23.8,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-05",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": 5.0,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-06",
+  "split": "train",
+  "shape_iou": 0.497,
+  "aspect_err": 32.9,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-07",
+  "split": "train",
+  "shape_iou": 0.524,
+  "aspect_err": 2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-ny-01",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-ny-07",
+  "split": "train",
+  "shape_iou": 0.846,
+  "aspect_err": 10.5,
+  "errors": null
+ },
+ {
+  "id": "aug-pompidou-07",
+  "split": "train",
+  "shape_iou": 0.759,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "aug-pompidou-10",
+  "split": "train",
+  "shape_iou": 0.828,
+  "aspect_err": 3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-00",
+  "split": "train",
+  "shape_iou": 0.811,
+  "aspect_err": 4.5,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-02",
+  "split": "train",
+  "shape_iou": 0.822,
+  "aspect_err": 10.1,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-04",
+  "split": "train",
+  "shape_iou": 0.794,
+  "aspect_err": 7.0,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-05",
+  "split": "train",
+  "shape_iou": 0.627,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-06",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": -3.2,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-09",
+  "split": "train",
+  "shape_iou": 0.781,
+  "aspect_err": 12.0,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-02",
+  "split": "train",
+  "shape_iou": 0.733,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-04",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-08",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": -3.9,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-09",
+  "split": "train",
+  "shape_iou": 0.841,
+  "aspect_err": 1.5,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-10",
+  "split": "train",
+  "shape_iou": 0.835,
+  "aspect_err": 11.3,
+  "errors": null
+ },
+ {
+  "id": "aug-robie-04",
+  "split": "train",
+  "shape_iou": 0.475,
+  "aspect_err": -2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-04",
+  "split": "train",
+  "shape_iou": 0.612,
+  "aspect_err": 3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-06",
+  "split": "train",
+  "shape_iou": 0.619,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-09",
+  "split": "train",
+  "shape_iou": 0.896,
+  "aspect_err": 34.5,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-13",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 861.5,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-02",
+  "split": "train",
+  "shape_iou": 0.908,
+  "aspect_err": 21.5,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-03",
+  "split": "train",
+  "shape_iou": 0.969,
+  "aspect_err": 43.2,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-06",
+  "split": "train",
+  "shape_iou": 0.97,
+  "aspect_err": 29.6,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-07",
+  "split": "train",
+  "shape_iou": 0.342,
+  "aspect_err": -13.1,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-11",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": 672.1,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-12",
+  "split": "train",
+  "shape_iou": 0.938,
+  "aspect_err": 27.1,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-00",
+  "split": "train",
+  "shape_iou": 0.929,
+  "aspect_err": 66.7,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-01",
+  "split": "train",
+  "shape_iou": 0.931,
+  "aspect_err": 25.0,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-05",
+  "split": "train",
+  "shape_iou": 0.948,
+  "aspect_err": 29.0,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-09",
+  "split": "train",
+  "shape_iou": 0.806,
+  "aspect_err": 20.7,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-13",
+  "split": "train",
+  "shape_iou": 0.596,
+  "aspect_err": 2.9,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-02",
+  "split": "train",
+  "shape_iou": 0.772,
+  "aspect_err": 20.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-03",
+  "split": "train",
+  "shape_iou": 0.476,
+  "aspect_err": 15.3,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-06",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-07",
+  "split": "train",
+  "shape_iou": 0.842,
+  "aspect_err": -2.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-09",
+  "split": "train",
+  "shape_iou": 0.811,
+  "aspect_err": 9.2,
+  "errors": null
+ },
+ {
+  "id": "aug-reichstag-09",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -8.0,
+  "errors": null
+ },
+ {
+  "id": "aug-reichstag-13",
+  "split": "train",
+  "shape_iou": 0.633,
+  "aspect_err": -11.5,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-03",
+  "split": "train",
+  "shape_iou": 0.726,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-06",
+  "split": "train",
+  "shape_iou": 0.672,
+  "aspect_err": 10.8,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-07",
+  "split": "train",
+  "shape_iou": 0.782,
+  "aspect_err": -4.5,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-08",
+  "split": "train",
+  "shape_iou": 0.731,
+  "aspect_err": -11.6,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-11",
+  "split": "train",
+  "shape_iou": 0.726,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-02",
+  "split": "train",
+  "shape_iou": 0.859,
+  "aspect_err": 31.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-07",
+  "split": "train",
+  "shape_iou": 0.46,
+  "aspect_err": 27.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-09",
+  "split": "train",
+  "shape_iou": 0.941,
+  "aspect_err": 24.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-11",
+  "split": "train",
+  "shape_iou": 0.419,
+  "aspect_err": 14.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-12",
+  "split": "train",
+  "shape_iou": 0.621,
+  "aspect_err": -17.5,
+  "errors": null
+ },
+ {
+  "id": "aug-stata-12",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 7.3,
+  "errors": null
+ },
+ {
+  "id": "aug-memorial-hall-01",
+  "split": "train",
+  "shape_iou": 0.737,
+  "aspect_err": 4.0,
+  "errors": null
+ },
+ {
+  "id": "aug-memorial-hall-12",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-03",
+  "split": "train",
+  "shape_iou": 0.804,
+  "aspect_err": -5.6,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-04",
+  "split": "train",
+  "shape_iou": 0.83,
+  "aspect_err": 2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-11",
+  "split": "train",
+  "shape_iou": 0.829,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-05",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-06",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-13",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 10.0,
+  "errors": null
+ },
+ {
+  "id": "aug-patneff-11",
+  "split": "train",
+  "shape_iou": 0.529,
+  "aspect_err": -3.9,
+  "errors": null
+ },
+ {
+  "id": "aug-cathedral-of-learning-14",
+  "split": "train",
+  "shape_iou": 0.658,
+  "aspect_err": 2.5,
+  "errors": null
+ },
+ {
+  "id": "aug-lowell-house-14",
+  "split": "train",
+  "shape_iou": 0.646,
+  "aspect_err": -10.6,
+  "errors": null
+ },
+ {
+  "id": "aug-aqua-chicago-09",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": -6.0,
+  "errors": null
+ },
+ {
+  "id": "aug-colpatria-08",
+  "split": "train",
+  "shape_iou": 0.667,
+  "aspect_err": 553.6,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-10",
+  "split": "train",
+  "shape_iou": 0.414,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-11",
+  "split": "train",
+  "shape_iou": 0.518,
+  "aspect_err": -4.8,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-13",
+  "split": "train",
+  "shape_iou": 0.759,
+  "aspect_err": -2.2,
+  "errors": null
+ },
+ {
+  "id": "aug-walkie-talkie-04",
+  "split": "train",
+  "shape_iou": 0.819,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-walkie-talkie-05",
+  "split": "train",
+  "shape_iou": 0.764,
+  "aspect_err": -13.4,
+  "errors": null
+ },
+ {
+  "id": "aug-lloyds-02",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-lloyds-08",
+  "split": "train",
+  "shape_iou": 0.849,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-heron-tower-00",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": -6.6,
+  "errors": null
+ },
+ {
+  "id": "aug-heron-tower-13",
+  "split": "train",
+  "shape_iou": 0.972,
+  "aspect_err": -26.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0000",
+  "split": "train",
+  "shape_iou": 0.635,
+  "aspect_err": -10.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0021",
+  "split": "train",
+  "shape_iou": 0.841,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0032",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0040",
+  "split": "train",
+  "shape_iou": 0.685,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0050",
+  "split": "train",
+  "shape_iou": 0.774,
+  "aspect_err": -5.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0061",
+  "split": "train",
+  "shape_iou": 0.708,
+  "aspect_err": -6.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0062",
+  "split": "train",
+  "shape_iou": 0.837,
+  "aspect_err": -5.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0066",
+  "split": "train",
+  "shape_iou": 0.748,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0071",
+  "split": "train",
+  "shape_iou": 0.647,
+  "aspect_err": -6.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0076",
+  "split": "train",
+  "shape_iou": 0.807,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0077",
+  "split": "train",
+  "shape_iou": 0.754,
+  "aspect_err": 10.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0090",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0099",
+  "split": "train",
+  "shape_iou": 0.722,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0106",
+  "split": "train",
+  "shape_iou": 0.821,
+  "aspect_err": -0.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0107",
+  "split": "train",
+  "shape_iou": 0.745,
+  "aspect_err": 18.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0114",
+  "split": "train",
+  "shape_iou": 0.75,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0119",
+  "split": "train",
+  "shape_iou": 0.848,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0120",
+  "split": "train",
+  "shape_iou": 0.75,
+  "aspect_err": -8.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0126",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0128",
+  "split": "train",
+  "shape_iou": 0.987,
+  "aspect_err": -28.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0136",
+  "split": "train",
+  "shape_iou": 0.663,
+  "aspect_err": -17.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0145",
+  "split": "train",
+  "shape_iou": 0.844,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0147",
+  "split": "train",
+  "shape_iou": 0.551,
+  "aspect_err": -11.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0162",
+  "split": "train",
+  "shape_iou": 0.688,
+  "aspect_err": -9.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0165",
+  "split": "train",
+  "shape_iou": 0.818,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0166",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": 0.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0168",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 11.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0173",
+  "split": "train",
+  "shape_iou": 0.61,
+  "aspect_err": -3.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0178",
+  "split": "train",
+  "shape_iou": 0.604,
+  "aspect_err": -9.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0183",
+  "split": "train",
+  "shape_iou": 0.836,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0186",
+  "split": "train",
+  "shape_iou": 0.667,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0190",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0193",
+  "split": "train",
+  "shape_iou": 0.832,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0194",
+  "split": "train",
+  "shape_iou": 0.767,
+  "aspect_err": 7.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0198",
+  "split": "train",
+  "shape_iou": 0.508,
+  "aspect_err": -9.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0204",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -10.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0207",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": 27.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0208",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": 1.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0210",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": -25.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0217",
+  "split": "train",
+  "shape_iou": 0.583,
+  "aspect_err": 1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0222",
+  "split": "train",
+  "shape_iou": 0.622,
+  "aspect_err": -6.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0224",
+  "split": "train",
+  "shape_iou": 0.706,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0230",
+  "split": "train",
+  "shape_iou": 0.776,
+  "aspect_err": 0.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0234",
+  "split": "train",
+  "shape_iou": 0.658,
+  "aspect_err": -10.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0242",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0247",
+  "split": "train",
+  "shape_iou": 0.705,
+  "aspect_err": -5.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0250",
+  "split": "train",
+  "shape_iou": 0.825,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0251",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 6.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0256",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 12.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0260",
+  "split": "train",
+  "shape_iou": 0.714,
+  "aspect_err": 6.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0263",
+  "split": "train",
+  "shape_iou": 0.837,
+  "aspect_err": 4.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0265",
+  "split": "train",
+  "shape_iou": 0.81,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0268",
+  "split": "train",
+  "shape_iou": 0.753,
+  "aspect_err": -4.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0273",
+  "split": "train",
+  "shape_iou": 0.481,
+  "aspect_err": 0.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0280",
+  "split": "train",
+  "shape_iou": 0.84,
+  "aspect_err": -2.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0290",
+  "split": "train",
+  "shape_iou": 0.747,
+  "aspect_err": 12.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0295",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": 34.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0299",
+  "split": "train",
+  "shape_iou": 0.767,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0304",
+  "split": "train",
+  "shape_iou": 0.781,
+  "aspect_err": 1.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0305",
+  "split": "train",
+  "shape_iou": 0.5,
+  "aspect_err": -4.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0307",
+  "split": "train",
+  "shape_iou": 0.747,
+  "aspect_err": -7.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0309",
+  "split": "train",
+  "shape_iou": 0.744,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0317",
+  "split": "train",
+  "shape_iou": 0.617,
+  "aspect_err": -21.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0343",
+  "split": "train",
+  "shape_iou": 0.574,
+  "aspect_err": -8.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0345",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0376",
+  "split": "train",
+  "shape_iou": 0.557,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0388",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0392",
+  "split": "train",
+  "shape_iou": 0.624,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0395",
+  "split": "train",
+  "shape_iou": 0.829,
+  "aspect_err": 12.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0396",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0397",
+  "split": "train",
+  "shape_iou": 0.809,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0400",
+  "split": "train",
+  "shape_iou": 0.707,
+  "aspect_err": -6.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0408",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -7.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0413",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": -5.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0414",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": 302.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0417",
+  "split": "train",
+  "shape_iou": 0.706,
+  "aspect_err": 4.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0009",
+  "split": "val",
+  "shape_iou": 0.77,
+  "aspect_err": -1.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0020",
+  "split": "val",
+  "shape_iou": 0.796,
+  "aspect_err": 4.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0028",
+  "split": "val",
+  "shape_iou": 0.588,
+  "aspect_err": 2.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0033",
+  "split": "val",
+  "shape_iou": 0.843,
+  "aspect_err": 7.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0039",
+  "split": "val",
+  "shape_iou": 0.847,
+  "aspect_err": 13.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0004",
+  "split": "test",
+  "shape_iou": 0.767,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0025",
+  "split": "test",
+  "shape_iou": 0.8,
+  "aspect_err": 601.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0034",
+  "split": "test",
+  "shape_iou": 0.592,
+  "aspect_err": -17.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0036",
+  "split": "test",
+  "shape_iou": 0.761,
+  "aspect_err": -19.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0037",
+  "split": "test",
+  "shape_iou": 0.788,
+  "aspect_err": -9.3,
+  "errors": null
+ }
+]
