@@ -1,0 +1,473 @@
+{
+  "config": {
+    "version": "v1",
+    "snapshot_id": null,
+    "n": 1500,
+    "seed": 215,
+    "target": 600,
+    "min_score": 80,
+    "max_dropped_frac": 0.05,
+    "engine": "massing",
+    "heldout_families": [
+      "arch_gate"
+    ],
+    "test_curated": [
+      "chrysler",
+      "gherkin",
+      "turning-torso",
+      "pantheon",
+      "pisa",
+      "bank-of-china",
+      "taj-mahal",
+      "brandenburg-gate",
+      "willis"
+    ],
+    "val_curated": [
+      "transamerica",
+      "jin-mao",
+      "hagia-sophia",
+      "flatiron",
+      "washington"
+    ]
+  },
+  "by_source": {
+    "procedural": {
+      "generated": 1500,
+      "compile_errors": 0,
+      "invalid": 0,
+      "low_score": 0,
+      "dropped_cells": 0,
+      "kept": 1500,
+      "keep_rate": 1.0
+    },
+    "curated": {
+      "generated": 57,
+      "compile_errors": 0,
+      "invalid": 0,
+      "low_score": 0,
+      "dropped_cells": 0,
+      "kept": 57,
+      "keep_rate": 1.0
+    }
+  },
+  "by_family": {
+    "curated:amphitheatre": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 92
+    },
+    "curated:arch_gate": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 93.5
+    },
+    "curated:catenary_arch": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 96
+    },
+    "curated:civic_hall": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 91
+    },
+    "curated:clock_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 92
+    },
+    "curated:colonnade_temple": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 90
+    },
+    "curated:courtyard_block": {
+      "generated": 3,
+      "compiled": 3,
+      "valid": 3,
+      "kept": 3,
+      "mean_score_kept": 91.7
+    },
+    "curated:domed_basilica": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 92
+    },
+    "curated:domed_civic": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 92.5
+    },
+    "curated:domed_mausoleum": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 93
+    },
+    "curated:domed_rotunda": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 91
+    },
+    "curated:gate_colonnade": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 85
+    },
+    "curated:gothic_cathedral": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 93
+    },
+    "curated:inverted_ziggurat": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 91
+    },
+    "curated:keep": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 93
+    },
+    "curated:lattice_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 87
+    },
+    "curated:leaning_loop": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 91
+    },
+    "curated:leaning_prism": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 93
+    },
+    "curated:linked_towers": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 93
+    },
+    "curated:obelisk": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 96
+    },
+    "curated:observation_tower": {
+      "generated": 3,
+      "compiled": 3,
+      "valid": 3,
+      "kept": 3,
+      "mean_score_kept": 92.7
+    },
+    "curated:pagoda_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 94
+    },
+    "curated:profiled_tower": {
+      "generated": 4,
+      "compiled": 4,
+      "valid": 4,
+      "kept": 4,
+      "mean_score_kept": 92.5
+    },
+    "curated:pyramid": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 93
+    },
+    "curated:pyramid_tower": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 93.5
+    },
+    "curated:setback_tower": {
+      "generated": 3,
+      "compiled": 3,
+      "valid": 3,
+      "kept": 3,
+      "mean_score_kept": 93
+    },
+    "curated:slab_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 95
+    },
+    "curated:slender_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 97
+    },
+    "curated:stacked_modules": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 92
+    },
+    "curated:tapered_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 94
+    },
+    "curated:top_heavy_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 98
+    },
+    "curated:triangular_block": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 92
+    },
+    "curated:triangular_shafts": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 93
+    },
+    "curated:twin_towers": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 96
+    },
+    "curated:twisted_tower": {
+      "generated": 3,
+      "compiled": 3,
+      "valid": 3,
+      "kept": 3,
+      "mean_score_kept": 94.7
+    },
+    "curated:wedge_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 94
+    },
+    "curated:y_plan_tower": {
+      "generated": 1,
+      "compiled": 1,
+      "valid": 1,
+      "kept": 1,
+      "mean_score_kept": 92
+    },
+    "curated:ziggurat": {
+      "generated": 2,
+      "compiled": 2,
+      "valid": 2,
+      "kept": 2,
+      "mean_score_kept": 94.5
+    },
+    "procedural:arch_gate": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 94.5
+    },
+    "procedural:campus_quad": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 92.4
+    },
+    "procedural:courtyard_block": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 96.3
+    },
+    "procedural:domed_rotunda": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 91.2
+    },
+    "procedural:leaning_prism": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 94.2
+    },
+    "procedural:obelisk": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 94.0
+    },
+    "procedural:profiled_tower": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 93.4
+    },
+    "procedural:pyramid": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 94.1
+    },
+    "procedural:setback_tower": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 94.8
+    },
+    "procedural:twin_towers": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 93.8
+    },
+    "procedural:twisted_tower": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 93.4
+    },
+    "procedural:ziggurat": {
+      "generated": 125,
+      "compiled": 125,
+      "valid": 125,
+      "kept": 125,
+      "mean_score_kept": 93.8
+    }
+  },
+  "splits": {
+    "train": {
+      "examples": 1337,
+      "buildings": 1251,
+      "procedural": 1208,
+      "curated": 129,
+      "by_reason": {
+        "train": 1337
+      }
+    },
+    "val": {
+      "examples": 95,
+      "buildings": 85,
+      "procedural": 80,
+      "curated": 15,
+      "by_reason": {
+        "heldout_building": 80,
+        "heldout_real_building": 15
+      }
+    },
+    "test": {
+      "examples": 239,
+      "buildings": 221,
+      "procedural": 212,
+      "curated": 27,
+      "by_reason": {
+        "heldout_building": 87,
+        "heldout_family": 125,
+        "heldout_real_building": 27
+      }
+    }
+  },
+  "tokens_approx_chars_div_4": {
+    "prompt": {
+      "min": 17,
+      "p50": 63,
+      "mean": 62.1,
+      "p95": 87,
+      "max": 108
+    },
+    "completion": {
+      "min": 141,
+      "p50": 243,
+      "mean": 268.5,
+      "p95": 386,
+      "max": 2783
+    },
+    "prompt_plus_completion": {
+      "min": 168,
+      "p50": 308,
+      "mean": 330.6,
+      "p95": 461,
+      "max": 2870
+    }
+  },
+  "pieces": {
+    "min": 417,
+    "p50": 600,
+    "mean": 597.8,
+    "p95": 628,
+    "max": 739
+  },
+  "bytes": {
+    "train": 2145207,
+    "val": 149112,
+    "test": 413201
+  },
+  "build_seconds": 6.1
+}
