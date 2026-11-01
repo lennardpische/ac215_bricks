@@ -1,0 +1,130 @@
+[
+  {
+    "id": "taj-mahal#p0",
+    "split_reason": "heldout_real_building",
+    "png": "01-taj-mahal-p0.png",
+    "ft": {
+      "valid": true,
+      "score": 99,
+      "pieces": 601,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 93,
+      "pieces": 613
+    }
+  },
+  {
+    "id": "gherkin#p2",
+    "split_reason": "heldout_real_building",
+    "png": "02-gherkin-p2.png",
+    "ft": {
+      "valid": true,
+      "score": 97,
+      "pieces": 618,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 93,
+      "pieces": 613
+    }
+  },
+  {
+    "id": "brandenburg-gate#p0",
+    "split_reason": "heldout_real_building",
+    "png": "03-brandenburg-gate-p0.png",
+    "ft": {
+      "valid": true,
+      "score": 97,
+      "pieces": 601,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 85,
+      "pieces": 595
+    }
+  },
+  {
+    "id": "willis#p2",
+    "split_reason": "heldout_real_building",
+    "png": "04-willis-p2.png",
+    "ft": {
+      "valid": true,
+      "score": 99,
+      "pieces": 596,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 95,
+      "pieces": 545
+    }
+  },
+  {
+    "id": "turning-torso#p1",
+    "split_reason": "heldout_real_building",
+    "png": "05-turning-torso-p1.png",
+    "ft": {
+      "valid": true,
+      "score": 92,
+      "pieces": 549,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 615
+    }
+  },
+  {
+    "id": "proc-dome-0075",
+    "split_reason": "heldout_building",
+    "png": "06-proc-dome-0075.png",
+    "ft": {
+      "valid": true,
+      "score": 98,
+      "pieces": 646,
+      "error": ""
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 598
+    }
+  },
+  {
+    "id": "turning-torso#p0",
+    "split_reason": "heldout_real_building",
+    "png": "07-turning-torso-p0.png",
+    "ft": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "SyntaxError: Unexpected end of input (program never closes: generation hit the 700-token cap; 1272 chars)"
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 615
+    }
+  },
+  {
+    "id": "pisa#p0",
+    "split_reason": "heldout_real_building",
+    "png": "08-pisa-p0.png",
+    "ft": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "TypeError: f is not a function"
+    },
+    "ref": {
+      "valid": true,
+      "score": 92,
+      "pieces": 613
+    }
+  }
+]
