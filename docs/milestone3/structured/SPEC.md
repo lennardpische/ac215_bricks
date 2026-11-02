@@ -166,4 +166,14 @@ carries footprint and height are also their own ground truth when no buildings.j
 Sample N completions per prompt (`--n`, `--temperature`, `--top-p`, batched), compile each (BrickSpec or JS), score
 `shape_iou - 0.5 min(1, |aspect/spec - 1|) - 0.5 silhouette_error (+ 0.01 validator score / 100)`, with
 -inf for anything that fails to compile, fails validation or is empty; keep the best. `--predictions` writes the
-{id, completion} file for pipeline-mode evaluation.
+{id, completion} file for pipeline-mode evaluation. `--batch-size` (prompts per generate call, each returning N
+sequences) defaults to 2.
+
+Keyword rerank (`--keyword-weight`, default 1.0, 0 disables; `keyword_bonus(prompt, completion)`): keywords in the
+prompt's Description / building name / type each require a BrickSpec feature, +0.15 when the candidate has it,
+-0.3 when it does not (x weight, usable candidates only, JS programs exempt): three/triple towers -> >= 3 `masses`,
+twin / two towers -> >= 2 `masses` (that many `towers` entries is partial, 0); bridge / skybridge -> `bridges`;
+leaning -> `lean_deg` > 0; arch / gate(way) / colonnade / passage -> `openings`; dome / cupola -> dome or ogive
+roof; bullet / egg / gherkin / ogive -> ogive roof; spire -> spire roof; twist -> `twist_deg` != 0; courtyard ->
+`courtyard_inset_m` > 0; minaret / turret -> `towers`. Roofs and body fields count at the top level or on any mass
+(roofs also on towers). Each candidate records `keyword_bonus` and the matched `keywords`.

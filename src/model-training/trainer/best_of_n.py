@@ -1,7 +1,7 @@
 """Best-of-N decoding: sample N completions per prompt, compile each, keep the one that best matches the building.
 
     uv run python -m trainer.best_of_n --adapter D/models/R/adapter --split D/processed/train/V/test.jsonl \
-        --n 8 --temperature 0.8 --top-p 0.95 --batch-size 4 --target 600 \
+        --n 8 --temperature 0.8 --top-p 0.95 --batch-size 2 --target 600 \
         --out D/models/R/best_of_n/test.jsonl --predictions D/models/R/predictions/test.jsonl
 
 Works for both completion kinds:
@@ -16,10 +16,21 @@ Score of a candidate (higher is better; anything that does not compile, fails va
             - W_ASPECT * min(1, |aspect / spec_aspect - 1|)   # height / long side vs the building's
             - W_SIL * silhouette_error                 # vs a reference profile, when one is given (0..1)
             + 0.01 * validator_score / 100             # tie-break only
+            + keyword_weight * keyword_bonus           # description keywords vs BrickSpec features (below)
+
+Keyword rerank (`keyword_bonus(prompt, completion)`, `--keyword-weight`, default 1.0, 0 disables): keywords in the
+prompt's Description / building name / type each name a BrickSpec feature; a usable candidate gets +0.15 per
+keyword whose feature it has and -0.3 per keyword whose feature it lacks (0 for a partial match). Rules:
+"three towers"/triple -> >= 3 masses (>= 3 `towers` entries is partial); twin / "two towers" -> >= 2 masses (>= 2
+`towers` partial); bridge / skybridge -> `bridges`; leaning -> `lean_deg` > 0; arch / gate(way) / colonnade /
+passage -> `openings`; dome / cupola -> a dome or ogive roof; bullet / egg / gherkin / ogive -> an ogive roof;
+spire -> a spire roof; twist(ing) -> `twist_deg` != 0; courtyard -> `courtyard_inset_m` > 0; minaret / turret ->
+`towers`. Roofs, lean, twist, openings and courtyard count at the top level or on any mass (roofs also on towers).
+JS program completions get no keyword term.
 
 The best candidate is returned with every candidate's score (results jsonl), and `--predictions` writes the
 {id, completion} file that `model-evaluation evaluate --dataset ... --run-name ...` reads. Generation is batched
-(left padding, `num_return_sequences=N`); compiles run sequentially by default (`--workers` > 1 runs that many
+(left padding, `num_return_sequences=N`, `--batch-size` prompts per call, default 2); compiles run sequentially by default (`--workers` > 1 runs that many
 node processes at once).
 """
 
@@ -44,6 +55,8 @@ from .infer import DEFAULT_COMPILER_DIR, _safe_key
 W_ASPECT = 0.5
 W_SIL = 0.5
 NEG_INF = float("-inf")
+KW_BONUS = 0.15     # per description keyword whose BrickSpec feature the candidate has
+KW_PENALTY = -0.3   # per description keyword whose feature it lacks
 
 
 def _geometry():
@@ -95,6 +108,98 @@ def row_geometry(row: dict) -> dict:
             except json.JSONDecodeError:
                 pass
     return g
+
+
+# ---------------------------------------------------------------- description keywords
+
+def description_text(prompt: str) -> str:
+    """Lower-case Description line + building name + type from a prompt (what the keyword rules read)."""
+    parts = []
+    m = re.search(r"^Building:\s*(.+)$", prompt or "", re.M)
+    if m:
+        parts.append(m.group(1))  # "Name, City (type: tower)"
+    m = re.search(r"^Description:\s*(.+)$", prompt or "", re.M)
+    if m:
+        parts.append(m.group(1))
+    return " ".join(parts).lower()
+
+
+def spec_features(spec: dict) -> dict:
+    """Keyword-relevant features of a BrickSpec dict: counts and flags over the top level, masses and towers."""
+    def lst(x):
+        return x if isinstance(x, list) else []
+
+    def num(x):
+        return x if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
+
+    masses = [m for m in lst(spec.get("masses")) if isinstance(m, dict)]
+    towers = [t for t in lst(spec.get("towers")) if isinstance(t, dict)]
+    bodies = [spec] + masses
+    roofs = set()
+    for b in bodies:
+        r = b.get("roof")
+        if isinstance(r, dict) and r.get("type"):
+            roofs.add(str(r["type"]))
+    for t in towers:
+        r = t.get("roof")
+        roofs.add(str(r.get("type") if isinstance(r, dict) else r or "flat"))
+    return {
+        "masses": len(masses), "towers": len(towers), "bridges": len(lst(spec.get("bridges"))),
+        "lean": any(num(b.get("lean_deg")) > 0 for b in bodies),
+        "twist": any(num(b.get("twist_deg")) != 0 for b in bodies),
+        "courtyard": any(num(b.get("courtyard_inset_m")) > 0 for b in bodies),
+        "openings": any(lst(b.get("openings")) for b in bodies),
+        "roofs": roofs,
+    }
+
+
+def _count_rule(n: int):
+    """>= n masses satisfied; >= n `towers` entries only partial (0); else unmet."""
+    return lambda f: True if f["masses"] >= n else (None if f["towers"] >= n else False)
+
+
+# (name, pattern on description_text, check(features) -> True met / None partial / False unmet). Order matters only
+# for "three towers" vs "twin": when the three-towers rule fires the twin rule is skipped.
+KEYWORD_RULES: list[tuple[str, re.Pattern, Callable[[dict], bool | None]]] = [
+    ("three_towers", re.compile(r"\b(?:three|triple|3)[ -]towers?\b|\btriple[ -]tower|\bthree[ -]tower"), _count_rule(3)),
+    ("twin", re.compile(r"\btwin\b|\btwin[ -]tower|\b(?:two|2)[ -]towers?\b|\bpair of towers\b"), _count_rule(2)),
+    ("bridge", re.compile(r"\b(?:sky[ -]?)?bridges?\b"), lambda f: f["bridges"] > 0),
+    ("leaning", re.compile(r"\blean(?:ing|s)\b"), lambda f: f["lean"]),
+    ("openings", re.compile(r"\barch(?:es|ed|way|ways)?\b|\bgate(?:way)?s?\b|\bcolonnades?\b|\bpassages?\b"),
+     lambda f: f["openings"]),
+    ("dome", re.compile(r"\bdom(?:e|es|ed)\b|\bcupolas?\b"), lambda f: bool(f["roofs"] & {"dome", "ogive"})),
+    ("ogive", re.compile(r"\bbullet\b|\beggs?\b|\bgherkin\b|\bogive\b"), lambda f: "ogive" in f["roofs"]),
+    ("spire", re.compile(r"\bspires?\b"), lambda f: "spire" in f["roofs"]),
+    ("twist", re.compile(r"\btwist(?:s|ed|ing)?\b"), lambda f: f["twist"]),
+    ("courtyard", re.compile(r"\bcourtyards?\b"), lambda f: f["courtyard"]),
+    ("towers", re.compile(r"\bminarets?\b|\bturrets?\b"), lambda f: f["towers"] > 0),
+]
+
+
+def keyword_bonus(prompt: str, completion: str, bonus: float = KW_BONUS, penalty: float = KW_PENALTY) -> tuple[float, list[dict]]:
+    """(total, details) for one completion: +bonus per prompt keyword whose BrickSpec feature the completion has,
+    +penalty (negative) per keyword it lacks, 0 for a partial match. JS programs and unparsable JSON: (0, [])."""
+    text = description_text(prompt)
+    if not text or completion_kind(completion) != "brickspec":
+        return 0.0, []
+    try:
+        spec = json.loads(extract_brickspec(completion))
+    except json.JSONDecodeError:
+        return 0.0, []
+    if not isinstance(spec, dict):
+        return 0.0, []
+    f = spec_features(spec)
+    total, details, fired = 0.0, [], set()
+    for name, pat, check in KEYWORD_RULES:
+        m = pat.search(text)
+        if not m or (name == "twin" and "three_towers" in fired):
+            continue
+        fired.add(name)
+        met = check(f)
+        delta = bonus if met else (0.0 if met is None else penalty)
+        total += delta
+        details.append({"rule": name, "keyword": m.group(0), "met": met, "delta": delta})
+    return total, details
 
 
 # ---------------------------------------------------------------- compile + score
@@ -181,8 +286,9 @@ def rerank(scored: list[dict]) -> list[int]:
 
 def best_of_n_for_row(row: dict, completions: list[str], *, target: int = 600, compiler_dir=None, workdir: Path | None = None,
                       reference_profile: list[float] | None = None, workers: int = 1,
-                      compile_fn: Callable[..., dict] = compile_candidate) -> dict:
-    """Compile + score every completion for one row; returns {id, best, best_index, candidates: [...]}."""
+                      compile_fn: Callable[..., dict] = compile_candidate, keyword_weight: float = 1.0) -> dict:
+    """Compile + score every completion for one row; returns {id, best, best_index, candidates: [...]}.
+    `keyword_weight` scales the description-keyword term added to every usable candidate's score (0 disables)."""
     g = row_geometry(row)
     tmp = None
     if workdir is None:
@@ -194,6 +300,11 @@ def best_of_n_for_row(row: dict, completions: list[str], *, target: int = 600, c
             i, text = i_text
             r = compile_fn(text, row, f"{rid}-c{i}", Path(workdir), target=target, compiler_dir=compiler_dir)
             sc = score_candidate(r, g["footprint_m"], g["height_m"], reference_profile)
+            kw, kw_details = keyword_bonus(row.get("prompt") or "", text) if keyword_weight else (0.0, [])
+            sc["keyword_bonus"] = keyword_weight * kw
+            sc["keywords"] = kw_details
+            if sc["score"] != NEG_INF:
+                sc["score"] += sc["keyword_bonus"]
             return {"index": i, "kind": r["kind"], "compiled": r["compiled"], "valid": r["valid"], "pieces": r["pieces"],
                     "validator_score": r["score"], "errors": r["errors"][:5], **sc, "completion": text}
         items = list(enumerate(completions))
@@ -221,7 +332,7 @@ def to_json(res: dict) -> str:
 # ---------------------------------------------------------------- sampling
 
 def sample_completions(model, tok, prompts: list[str], n: int = 8, temperature: float = 0.8, top_p: float = 0.95,
-                       max_new_tokens: int = 512, batch_size: int = 4, prompt_fn: Callable = prompt_text) -> list[list[str]]:
+                       max_new_tokens: int = 512, batch_size: int = 2, prompt_fn: Callable = prompt_text) -> list[list[str]]:
     """N sampled completions per prompt, batched with left padding (prompt-major order from num_return_sequences)."""
     import torch
 
@@ -255,9 +366,11 @@ def main(argv=None) -> int:
     p.add_argument("--temperature", type=float, default=0.8)
     p.add_argument("--top-p", type=float, default=0.95)
     p.add_argument("--max-new-tokens", type=int, default=512)
-    p.add_argument("--batch-size", type=int, default=4, help="prompts per generate call (each returns N sequences)")
+    p.add_argument("--batch-size", type=int, default=2, help="prompts per generate call (each returns N sequences; default 2)")
     p.add_argument("--target", type=int, default=600, help="compile piece budget (default 600)")
     p.add_argument("--workers", type=int, default=1, help="parallel compiles (default 1)")
+    p.add_argument("--keyword-weight", type=float, default=1.0,
+                   help="scale of the description-keyword rerank term (+0.15 met / -0.3 unmet per keyword; default 1.0, 0 disables)")
     p.add_argument("--device", default="auto")
     p.add_argument("--dtype", default="auto")
     p.add_argument("--compiler-dir", default=None)
@@ -276,7 +389,8 @@ def main(argv=None) -> int:
     results = []
     with out.open("w") as fh:
         for r, comps in zip(rows, gens):
-            res = best_of_n_for_row(r, comps, target=a.target, compiler_dir=a.compiler_dir, workers=a.workers)
+            res = best_of_n_for_row(r, comps, target=a.target, compiler_dir=a.compiler_dir, workers=a.workers,
+                                    keyword_weight=a.keyword_weight)
             fh.write(to_json(res) + "\n")
             results.append(res)
             b = res["best"] or {}
@@ -289,6 +403,7 @@ def main(argv=None) -> int:
         pp.write_text("".join(json.dumps({"id": r["id"], "completion": (r["best"] or {}).get("completion", "")}) + "\n" for r in results))
     n = max(1, len(results))
     print(json.dumps({"n": len(results), "samples_per_prompt": a.n, "temperature": a.temperature, "top_p": a.top_p,
+                      "keyword_weight": a.keyword_weight,
                       "best_valid_rate": round(sum(r["best_valid"] for r in results) / n, 3)}))
     return 0
 

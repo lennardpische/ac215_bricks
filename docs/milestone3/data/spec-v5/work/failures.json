@@ -1,0 +1,3215 @@
+[
+ {
+  "id": "real-432-park#p0",
+  "split": "train",
+  "shape_iou": 0.807,
+  "aspect_err": 8.7,
+  "errors": null
+ },
+ {
+  "id": "aug-cctv-05",
+  "split": "train",
+  "shape_iou": 0.817,
+  "aspect_err": 9.6,
+  "errors": null
+ },
+ {
+  "id": "aug-cctv-14",
+  "split": "train",
+  "shape_iou": 0.762,
+  "aspect_err": -0.4,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-08",
+  "split": "train",
+  "shape_iou": 0.333,
+  "aspect_err": 108.6,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-09",
+  "split": "train",
+  "shape_iou": 0.691,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-citic-13",
+  "split": "train",
+  "shape_iou": 0.967,
+  "aspect_err": -35.9,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-02",
+  "split": "train",
+  "shape_iou": 0.426,
+  "aspect_err": -6.9,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-05",
+  "split": "train",
+  "shape_iou": 0.385,
+  "aspect_err": 197.7,
+  "errors": null
+ },
+ {
+  "id": "aug-burj-07",
+  "split": "train",
+  "shape_iou": 0.654,
+  "aspect_err": -39.0,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-00",
+  "split": "train",
+  "shape_iou": 0.664,
+  "aspect_err": 4.9,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-01",
+  "split": "train",
+  "shape_iou": 0.738,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-03",
+  "split": "train",
+  "shape_iou": 0.815,
+  "aspect_err": 6.3,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-05",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": -13.0,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-06",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": -0.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-07",
+  "split": "train",
+  "shape_iou": 0.81,
+  "aspect_err": -10.4,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-08",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": -1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-10",
+  "split": "train",
+  "shape_iou": 0.694,
+  "aspect_err": 1.3,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-11",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": 1.4,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-12",
+  "split": "train",
+  "shape_iou": 0.6,
+  "aspect_err": 7.7,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-13",
+  "split": "train",
+  "shape_iou": 0.694,
+  "aspect_err": -7.2,
+  "errors": null
+ },
+ {
+  "id": "aug-petronas-14",
+  "split": "train",
+  "shape_iou": 0.78,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug-taipei-02",
+  "split": "train",
+  "shape_iou": 0.835,
+  "aspect_err": 19.2,
+  "errors": null
+ },
+ {
+  "id": "aug-one-wtc-00",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": -7.5,
+  "errors": null
+ },
+ {
+  "id": "aug-one-wtc-10",
+  "split": "train",
+  "shape_iou": 0.714,
+  "aspect_err": -51.0,
+  "errors": null
+ },
+ {
+  "id": "aug-shard-14",
+  "split": "train",
+  "shape_iou": 0.818,
+  "aspect_err": -49.7,
+  "errors": null
+ },
+ {
+  "id": "aug-cn-tower-00",
+  "split": "train",
+  "shape_iou": 0.735,
+  "aspect_err": -7.2,
+  "errors": null
+ },
+ {
+  "id": "aug-cn-tower-07",
+  "split": "train",
+  "shape_iou": 0.679,
+  "aspect_err": -13.7,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-00",
+  "split": "train",
+  "shape_iou": 0.917,
+  "aspect_err": -40.6,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-01",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": 13.1,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-07",
+  "split": "train",
+  "shape_iou": 0.738,
+  "aspect_err": -5.4,
+  "errors": null
+ },
+ {
+  "id": "aug-432-park-08",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": 5.1,
+  "errors": null
+ },
+ {
+  "id": "aug-woolworth-01",
+  "split": "train",
+  "shape_iou": 0.707,
+  "aspect_err": 2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-woolworth-13",
+  "split": "train",
+  "shape_iou": 0.754,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "aug-seagram-02",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-rockefeller-02",
+  "split": "train",
+  "shape_iou": 0.748,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-04",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 4.6,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-07",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-09",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 5.2,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-10",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-un-hq-12",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": 13.5,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-04",
+  "split": "train",
+  "shape_iou": 0.446,
+  "aspect_err": -3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-05",
+  "split": "train",
+  "shape_iou": 0.659,
+  "aspect_err": -7.6,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-07",
+  "split": "train",
+  "shape_iou": 0.774,
+  "aspect_err": -2.7,
+  "errors": null
+ },
+ {
+  "id": "aug-john-hancock-chicago-09",
+  "split": "train",
+  "shape_iou": 0.828,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "aug-aon-center-chicago-13",
+  "split": "train",
+  "shape_iou": 0.507,
+  "aspect_err": -1.9,
+  "errors": null
+ },
+ {
+  "id": "aug-aon-center-chicago-14",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": -31.9,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-02",
+  "split": "train",
+  "shape_iou": 0.819,
+  "aspect_err": 5.0,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-03",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-04",
+  "split": "train",
+  "shape_iou": 0.815,
+  "aspect_err": -55.3,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-08",
+  "split": "train",
+  "shape_iou": 0.816,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-trump-chicago-14",
+  "split": "train",
+  "shape_iou": 0.746,
+  "aspect_err": 10.8,
+  "errors": null
+ },
+ {
+  "id": "aug-tribune-tower-00",
+  "split": "train",
+  "shape_iou": 0.849,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "aug-hancock-boston-04",
+  "split": "train",
+  "shape_iou": 0.6,
+  "aspect_err": 2.2,
+  "errors": null
+ },
+ {
+  "id": "aug-hancock-boston-07",
+  "split": "train",
+  "shape_iou": 0.683,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug-prudential-boston-09",
+  "split": "train",
+  "shape_iou": 0.648,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug-prudential-boston-13",
+  "split": "train",
+  "shape_iou": 0.641,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-03",
+  "split": "train",
+  "shape_iou": 0.746,
+  "aspect_err": -2.3,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-08",
+  "split": "train",
+  "shape_iou": 0.657,
+  "aspect_err": -2.6,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-09",
+  "split": "train",
+  "shape_iou": 0.718,
+  "aspect_err": -6.7,
+  "errors": null
+ },
+ {
+  "id": "aug-space-needle-14",
+  "split": "train",
+  "shape_iou": 0.601,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-01",
+  "split": "train",
+  "shape_iou": 0.623,
+  "aspect_err": -8.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-02",
+  "split": "train",
+  "shape_iou": 0.827,
+  "aspect_err": -7.0,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-12",
+  "split": "train",
+  "shape_iou": 0.683,
+  "aspect_err": -4.6,
+  "errors": null
+ },
+ {
+  "id": "aug-us-bank-tower-13",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": -15.3,
+  "errors": null
+ },
+ {
+  "id": "aug-comcast-center-03",
+  "split": "train",
+  "shape_iou": 0.871,
+  "aspect_err": -53.4,
+  "errors": null
+ },
+ {
+  "id": "aug-comcast-center-12",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": -1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-bank-of-america-plaza-05",
+  "split": "train",
+  "shape_iou": 0.7,
+  "aspect_err": 1.2,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-latino-03",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": 777.4,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-04",
+  "split": "train",
+  "shape_iou": 0.692,
+  "aspect_err": 7.8,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-11",
+  "split": "train",
+  "shape_iou": 0.541,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-torre-reforma-12",
+  "split": "train",
+  "shape_iou": 0.647,
+  "aspect_err": 19.9,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-04",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": 15.1,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-07",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": 0.6,
+  "errors": null
+ },
+ {
+  "id": "aug-gran-torre-11",
+  "split": "train",
+  "shape_iou": 0.622,
+  "aspect_err": -56.2,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-02",
+  "split": "train",
+  "shape_iou": 0.744,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-08",
+  "split": "train",
+  "shape_iou": 0.689,
+  "aspect_err": -1.9,
+  "errors": null
+ },
+ {
+  "id": "aug-copan-12",
+  "split": "train",
+  "shape_iou": 0.389,
+  "aspect_err": -2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-giza-05",
+  "split": "train",
+  "shape_iou": 0.942,
+  "aspect_err": 23.0,
+  "errors": null
+ },
+ {
+  "id": "aug-arc-04",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-arc-08",
+  "split": "train",
+  "shape_iou": 0.831,
+  "aspect_err": -4.2,
+  "errors": null
+ },
+ {
+  "id": "aug-parthenon-00",
+  "split": "train",
+  "shape_iou": 0.561,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "aug-parthenon-13",
+  "split": "train",
+  "shape_iou": 0.624,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "aug-big-ben-12",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-big-ben-13",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 11.8,
+  "errors": null
+ },
+ {
+  "id": "aug-lotus-temple-08",
+  "split": "train",
+  "shape_iou": 0.764,
+  "aspect_err": -9.4,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-01",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": 12.1,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-03",
+  "split": "train",
+  "shape_iou": 0.805,
+  "aspect_err": 10.6,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-08",
+  "split": "train",
+  "shape_iou": 0.805,
+  "aspect_err": 9.5,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-09",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": 5.3,
+  "errors": null
+ },
+ {
+  "id": "aug-eiffel-11",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-notre-dame-06",
+  "split": "train",
+  "shape_iou": 0.834,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug-sagrada-06",
+  "split": "train",
+  "shape_iou": 0.68,
+  "aspect_err": 12.9,
+  "errors": null
+ },
+ {
+  "id": "aug-sagrada-13",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-peters-04",
+  "split": "train",
+  "shape_iou": 0.765,
+  "aspect_err": 18.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-peters-07",
+  "split": "train",
+  "shape_iou": 0.67,
+  "aspect_err": 24.3,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-01",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-09",
+  "split": "train",
+  "shape_iou": 0.605,
+  "aspect_err": 11.4,
+  "errors": null
+ },
+ {
+  "id": "aug-cologne-10",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-hassan-ii-09",
+  "split": "train",
+  "shape_iou": 0.602,
+  "aspect_err": -15.7,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-01",
+  "split": "train",
+  "shape_iou": 0.739,
+  "aspect_err": 1.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-02",
+  "split": "train",
+  "shape_iou": 0.844,
+  "aspect_err": 5.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-04",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": 3.4,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-08",
+  "split": "train",
+  "shape_iou": 0.814,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-basils-12",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 3.2,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-00",
+  "split": "train",
+  "shape_iou": 0.753,
+  "aspect_err": 5.9,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-03",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-04",
+  "split": "train",
+  "shape_iou": 0.446,
+  "aspect_err": 23.8,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-05",
+  "split": "train",
+  "shape_iou": 0.8,
+  "aspect_err": 5.0,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-06",
+  "split": "train",
+  "shape_iou": 0.497,
+  "aspect_err": 32.9,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-bilbao-07",
+  "split": "train",
+  "shape_iou": 0.524,
+  "aspect_err": 2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-ny-01",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug-guggenheim-ny-07",
+  "split": "train",
+  "shape_iou": 0.846,
+  "aspect_err": 10.5,
+  "errors": null
+ },
+ {
+  "id": "aug-pompidou-07",
+  "split": "train",
+  "shape_iou": 0.759,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "aug-pompidou-10",
+  "split": "train",
+  "shape_iou": 0.828,
+  "aspect_err": 3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-00",
+  "split": "train",
+  "shape_iou": 0.811,
+  "aspect_err": 4.5,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-02",
+  "split": "train",
+  "shape_iou": 0.822,
+  "aspect_err": 10.1,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-04",
+  "split": "train",
+  "shape_iou": 0.794,
+  "aspect_err": 7.0,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-05",
+  "split": "train",
+  "shape_iou": 0.627,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-06",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": -3.2,
+  "errors": null
+ },
+ {
+  "id": "aug-fallingwater-09",
+  "split": "train",
+  "shape_iou": 0.781,
+  "aspect_err": 12.0,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-02",
+  "split": "train",
+  "shape_iou": 0.733,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-04",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-08",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": -3.9,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-09",
+  "split": "train",
+  "shape_iou": 0.841,
+  "aspect_err": 1.5,
+  "errors": null
+ },
+ {
+  "id": "aug-villa-savoye-10",
+  "split": "train",
+  "shape_iou": 0.835,
+  "aspect_err": 11.3,
+  "errors": null
+ },
+ {
+  "id": "aug-robie-04",
+  "split": "train",
+  "shape_iou": 0.475,
+  "aspect_err": -2.8,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-04",
+  "split": "train",
+  "shape_iou": 0.612,
+  "aspect_err": 3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-06",
+  "split": "train",
+  "shape_iou": 0.619,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-09",
+  "split": "train",
+  "shape_iou": 0.896,
+  "aspect_err": 34.5,
+  "errors": null
+ },
+ {
+  "id": "aug-colosseum-13",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 861.5,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-02",
+  "split": "train",
+  "shape_iou": 0.908,
+  "aspect_err": 21.5,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-03",
+  "split": "train",
+  "shape_iou": 0.969,
+  "aspect_err": 43.2,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-06",
+  "split": "train",
+  "shape_iou": 0.97,
+  "aspect_err": 29.6,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-07",
+  "split": "train",
+  "shape_iou": 0.342,
+  "aspect_err": -13.1,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-11",
+  "split": "train",
+  "shape_iou": 1.0,
+  "aspect_err": 672.1,
+  "errors": null
+ },
+ {
+  "id": "aug-birds-nest-12",
+  "split": "train",
+  "shape_iou": 0.938,
+  "aspect_err": 27.1,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-00",
+  "split": "train",
+  "shape_iou": 0.929,
+  "aspect_err": 66.7,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-01",
+  "split": "train",
+  "shape_iou": 0.931,
+  "aspect_err": 25.0,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-05",
+  "split": "train",
+  "shape_iou": 0.948,
+  "aspect_err": 29.0,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-09",
+  "split": "train",
+  "shape_iou": 0.806,
+  "aspect_err": 20.7,
+  "errors": null
+ },
+ {
+  "id": "aug-harvard-stadium-13",
+  "split": "train",
+  "shape_iou": 0.596,
+  "aspect_err": 2.9,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-02",
+  "split": "train",
+  "shape_iou": 0.772,
+  "aspect_err": 20.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-03",
+  "split": "train",
+  "shape_iou": 0.476,
+  "aspect_err": 15.3,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-06",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-07",
+  "split": "train",
+  "shape_iou": 0.842,
+  "aspect_err": -2.7,
+  "errors": null
+ },
+ {
+  "id": "aug-us-capitol-09",
+  "split": "train",
+  "shape_iou": 0.811,
+  "aspect_err": 9.2,
+  "errors": null
+ },
+ {
+  "id": "aug-reichstag-09",
+  "split": "train",
+  "shape_iou": 0.796,
+  "aspect_err": -8.0,
+  "errors": null
+ },
+ {
+  "id": "aug-reichstag-13",
+  "split": "train",
+  "shape_iou": 0.633,
+  "aspect_err": -11.5,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-03",
+  "split": "train",
+  "shape_iou": 0.726,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-06",
+  "split": "train",
+  "shape_iou": 0.672,
+  "aspect_err": 10.8,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-07",
+  "split": "train",
+  "shape_iou": 0.782,
+  "aspect_err": -4.5,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-08",
+  "split": "train",
+  "shape_iou": 0.731,
+  "aspect_err": -11.6,
+  "errors": null
+ },
+ {
+  "id": "aug-grand-central-11",
+  "split": "train",
+  "shape_iou": 0.726,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-02",
+  "split": "train",
+  "shape_iou": 0.859,
+  "aspect_err": 31.0,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-07",
+  "split": "train",
+  "shape_iou": 0.46,
+  "aspect_err": 27.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-09",
+  "split": "train",
+  "shape_iou": 0.941,
+  "aspect_err": 24.8,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-11",
+  "split": "train",
+  "shape_iou": 0.419,
+  "aspect_err": 14.1,
+  "errors": null
+ },
+ {
+  "id": "aug-st-pancras-12",
+  "split": "train",
+  "shape_iou": 0.621,
+  "aspect_err": -17.5,
+  "errors": null
+ },
+ {
+  "id": "aug-stata-12",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 7.3,
+  "errors": null
+ },
+ {
+  "id": "aug-memorial-hall-01",
+  "split": "train",
+  "shape_iou": 0.737,
+  "aspect_err": 4.0,
+  "errors": null
+ },
+ {
+  "id": "aug-memorial-hall-12",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-03",
+  "split": "train",
+  "shape_iou": 0.804,
+  "aspect_err": -5.6,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-04",
+  "split": "train",
+  "shape_iou": 0.83,
+  "aspect_err": 2.4,
+  "errors": null
+ },
+ {
+  "id": "aug-sather-11",
+  "split": "train",
+  "shape_iou": 0.829,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-05",
+  "split": "train",
+  "shape_iou": 0.789,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-06",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "aug-nassau-hall-13",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 10.0,
+  "errors": null
+ },
+ {
+  "id": "aug-patneff-11",
+  "split": "train",
+  "shape_iou": 0.529,
+  "aspect_err": -3.9,
+  "errors": null
+ },
+ {
+  "id": "aug-cathedral-of-learning-14",
+  "split": "train",
+  "shape_iou": 0.658,
+  "aspect_err": 2.5,
+  "errors": null
+ },
+ {
+  "id": "aug-lowell-house-14",
+  "split": "train",
+  "shape_iou": 0.646,
+  "aspect_err": -10.6,
+  "errors": null
+ },
+ {
+  "id": "aug-aqua-chicago-09",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": -6.0,
+  "errors": null
+ },
+ {
+  "id": "aug-colpatria-08",
+  "split": "train",
+  "shape_iou": 0.667,
+  "aspect_err": 553.6,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-10",
+  "split": "train",
+  "shape_iou": 0.414,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-11",
+  "split": "train",
+  "shape_iou": 0.518,
+  "aspect_err": -4.8,
+  "errors": null
+ },
+ {
+  "id": "aug-palacio-salvo-13",
+  "split": "train",
+  "shape_iou": 0.759,
+  "aspect_err": -2.2,
+  "errors": null
+ },
+ {
+  "id": "aug-walkie-talkie-04",
+  "split": "train",
+  "shape_iou": 0.819,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "aug-walkie-talkie-05",
+  "split": "train",
+  "shape_iou": 0.764,
+  "aspect_err": -13.4,
+  "errors": null
+ },
+ {
+  "id": "aug-lloyds-02",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug-lloyds-08",
+  "split": "train",
+  "shape_iou": 0.849,
+  "aspect_err": 8.8,
+  "errors": null
+ },
+ {
+  "id": "aug-heron-tower-00",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": -6.6,
+  "errors": null
+ },
+ {
+  "id": "aug-heron-tower-13",
+  "split": "train",
+  "shape_iou": 0.972,
+  "aspect_err": -26.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0000",
+  "split": "train",
+  "shape_iou": 0.635,
+  "aspect_err": -10.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0021",
+  "split": "train",
+  "shape_iou": 0.841,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0032",
+  "split": "train",
+  "shape_iou": 0.768,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0040",
+  "split": "train",
+  "shape_iou": 0.685,
+  "aspect_err": 8.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0050",
+  "split": "train",
+  "shape_iou": 0.774,
+  "aspect_err": -5.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0061",
+  "split": "train",
+  "shape_iou": 0.708,
+  "aspect_err": -6.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0062",
+  "split": "train",
+  "shape_iou": 0.837,
+  "aspect_err": -5.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0066",
+  "split": "train",
+  "shape_iou": 0.748,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0071",
+  "split": "train",
+  "shape_iou": 0.647,
+  "aspect_err": -6.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0076",
+  "split": "train",
+  "shape_iou": 0.807,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0077",
+  "split": "train",
+  "shape_iou": 0.754,
+  "aspect_err": 10.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0090",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0099",
+  "split": "train",
+  "shape_iou": 0.722,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0106",
+  "split": "train",
+  "shape_iou": 0.821,
+  "aspect_err": -0.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0107",
+  "split": "train",
+  "shape_iou": 0.745,
+  "aspect_err": 18.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0114",
+  "split": "train",
+  "shape_iou": 0.75,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0119",
+  "split": "train",
+  "shape_iou": 0.848,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0120",
+  "split": "train",
+  "shape_iou": 0.75,
+  "aspect_err": -8.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0126",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0128",
+  "split": "train",
+  "shape_iou": 0.987,
+  "aspect_err": -28.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0136",
+  "split": "train",
+  "shape_iou": 0.663,
+  "aspect_err": -17.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0145",
+  "split": "train",
+  "shape_iou": 0.844,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0147",
+  "split": "train",
+  "shape_iou": 0.551,
+  "aspect_err": -11.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0162",
+  "split": "train",
+  "shape_iou": 0.688,
+  "aspect_err": -9.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0165",
+  "split": "train",
+  "shape_iou": 0.818,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0166",
+  "split": "train",
+  "shape_iou": 0.711,
+  "aspect_err": 0.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0168",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 11.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0173",
+  "split": "train",
+  "shape_iou": 0.61,
+  "aspect_err": -3.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0178",
+  "split": "train",
+  "shape_iou": 0.604,
+  "aspect_err": -9.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0183",
+  "split": "train",
+  "shape_iou": 0.836,
+  "aspect_err": 9.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0186",
+  "split": "train",
+  "shape_iou": 0.667,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0190",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0193",
+  "split": "train",
+  "shape_iou": 0.832,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0194",
+  "split": "train",
+  "shape_iou": 0.767,
+  "aspect_err": 7.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0198",
+  "split": "train",
+  "shape_iou": 0.508,
+  "aspect_err": -9.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0204",
+  "split": "train",
+  "shape_iou": 0.826,
+  "aspect_err": -10.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0207",
+  "split": "train",
+  "shape_iou": 0.77,
+  "aspect_err": 27.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0208",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": 1.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0210",
+  "split": "train",
+  "shape_iou": 0.795,
+  "aspect_err": -25.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0217",
+  "split": "train",
+  "shape_iou": 0.583,
+  "aspect_err": 1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0222",
+  "split": "train",
+  "shape_iou": 0.622,
+  "aspect_err": -6.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0224",
+  "split": "train",
+  "shape_iou": 0.706,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0230",
+  "split": "train",
+  "shape_iou": 0.776,
+  "aspect_err": 0.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0234",
+  "split": "train",
+  "shape_iou": 0.658,
+  "aspect_err": -10.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0242",
+  "split": "train",
+  "shape_iou": 0.802,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0247",
+  "split": "train",
+  "shape_iou": 0.705,
+  "aspect_err": -5.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0250",
+  "split": "train",
+  "shape_iou": 0.825,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0251",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": 6.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0256",
+  "split": "train",
+  "shape_iou": 0.833,
+  "aspect_err": 12.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0260",
+  "split": "train",
+  "shape_iou": 0.714,
+  "aspect_err": 6.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0263",
+  "split": "train",
+  "shape_iou": 0.837,
+  "aspect_err": 4.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0265",
+  "split": "train",
+  "shape_iou": 0.81,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0268",
+  "split": "train",
+  "shape_iou": 0.753,
+  "aspect_err": -4.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0273",
+  "split": "train",
+  "shape_iou": 0.481,
+  "aspect_err": 0.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0280",
+  "split": "train",
+  "shape_iou": 0.84,
+  "aspect_err": -2.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0290",
+  "split": "train",
+  "shape_iou": 0.747,
+  "aspect_err": 12.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0295",
+  "split": "train",
+  "shape_iou": 0.82,
+  "aspect_err": 34.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0299",
+  "split": "train",
+  "shape_iou": 0.767,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0304",
+  "split": "train",
+  "shape_iou": 0.781,
+  "aspect_err": 1.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0305",
+  "split": "train",
+  "shape_iou": 0.5,
+  "aspect_err": -4.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0307",
+  "split": "train",
+  "shape_iou": 0.747,
+  "aspect_err": -7.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0309",
+  "split": "train",
+  "shape_iou": 0.744,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0317",
+  "split": "train",
+  "shape_iou": 0.617,
+  "aspect_err": -21.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0343",
+  "split": "train",
+  "shape_iou": 0.574,
+  "aspect_err": -8.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0345",
+  "split": "train",
+  "shape_iou": 0.732,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0376",
+  "split": "train",
+  "shape_iou": 0.557,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0388",
+  "split": "train",
+  "shape_iou": 0.773,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0392",
+  "split": "train",
+  "shape_iou": 0.624,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0395",
+  "split": "train",
+  "shape_iou": 0.829,
+  "aspect_err": 12.4,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0396",
+  "split": "train",
+  "shape_iou": 0.812,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0397",
+  "split": "train",
+  "shape_iou": 0.809,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0400",
+  "split": "train",
+  "shape_iou": 0.707,
+  "aspect_err": -6.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0408",
+  "split": "train",
+  "shape_iou": 0.847,
+  "aspect_err": -7.0,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0413",
+  "split": "train",
+  "shape_iou": 0.797,
+  "aspect_err": -5.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0414",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": 302.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-train-0417",
+  "split": "train",
+  "shape_iou": 0.706,
+  "aspect_err": 4.4,
+  "errors": null
+ },
+ {
+  "id": "real-burj-al-arab#p0",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": 113.9,
+  "errors": null
+ },
+ {
+  "id": "real-cayan#p0",
+  "split": "train",
+  "shape_iou": 0.75,
+  "aspect_err": -9.1,
+  "errors": null
+ },
+ {
+  "id": "real-oriental-pearl#p0",
+  "split": "train",
+  "shape_iou": 0.289,
+  "aspect_err": 92.6,
+  "errors": null
+ },
+ {
+  "id": "real-skytree#p0",
+  "split": "train",
+  "shape_iou": 0.839,
+  "aspect_err": -7.0,
+  "errors": null
+ },
+ {
+  "id": "real-kenyatta#p0",
+  "split": "train",
+  "shape_iou": 0.771,
+  "aspect_err": -0.2,
+  "errors": null
+ },
+ {
+  "id": "real-berlin-cathedral#p0",
+  "split": "train",
+  "shape_iou": 0.845,
+  "aspect_err": 4.3,
+  "errors": null
+ },
+ {
+  "id": "real-salt-cathedral#p0",
+  "split": "train",
+  "shape_iou": 0.706,
+  "aspect_err": 38.3,
+  "errors": null
+ },
+ {
+  "id": "real-st-pauls-melbourne#p0",
+  "split": "train",
+  "shape_iou": 0.83,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "real-kunsthaus-graz#p0",
+  "split": "train",
+  "shape_iou": 0.701,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "real-soumaya#p0",
+  "split": "train",
+  "shape_iou": 0.815,
+  "aspect_err": 12.8,
+  "errors": null
+ },
+ {
+  "id": "real-louvre-abu-dhabi#p0",
+  "split": "train",
+  "shape_iou": 0.877,
+  "aspect_err": 43.0,
+  "errors": null
+ },
+ {
+  "id": "real-jefferson-memorial#p0",
+  "split": "train",
+  "shape_iou": 0.966,
+  "aspect_err": 31.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-011-hungarian-parliament",
+  "split": "train",
+  "shape_iou": 0.24,
+  "aspect_err": 5.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-016-louvre",
+  "split": "train",
+  "shape_iou": 0.43,
+  "aspect_err": 7.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-033-motherland-calls",
+  "split": "train",
+  "shape_iou": 0.545,
+  "aspect_err": 13.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-045-yasuda",
+  "split": "train",
+  "shape_iou": 0.545,
+  "aspect_err": 3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-047-supreme-court",
+  "split": "train",
+  "shape_iou": 0.525,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-048-low-library",
+  "split": "train",
+  "shape_iou": 0.584,
+  "aspect_err": -0.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-049-kyoto-station",
+  "split": "train",
+  "shape_iou": 0.584,
+  "aspect_err": 6.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-055-whitney",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": -2.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-060-texas-capitol",
+  "split": "train",
+  "shape_iou": 0.52,
+  "aspect_err": 7.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-063-oriental-pearl",
+  "split": "train",
+  "shape_iou": 0.556,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-072-cologne",
+  "split": "train",
+  "shape_iou": 0.553,
+  "aspect_err": 3.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-082-notre-dame-main",
+  "split": "train",
+  "shape_iou": 0.349,
+  "aspect_err": 5.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-089-low-library",
+  "split": "train",
+  "shape_iou": 0.434,
+  "aspect_err": -0.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-094-christ-saviour",
+  "split": "train",
+  "shape_iou": 0.536,
+  "aspect_err": 7.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-106-csmt",
+  "split": "train",
+  "shape_iou": 0.446,
+  "aspect_err": 13.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-107-hancock-boston",
+  "split": "train",
+  "shape_iou": 0.533,
+  "aspect_err": 8.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twin-111-shanghai",
+  "split": "train",
+  "shape_iou": 0.427,
+  "aspect_err": 3.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-006-paddington",
+  "split": "train",
+  "shape_iou": 0.524,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-008-hermitage",
+  "split": "train",
+  "shape_iou": 0.588,
+  "aspect_err": 5.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-013-stade-de-france",
+  "split": "train",
+  "shape_iou": 0.55,
+  "aspect_err": 3.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-015-mezquita",
+  "split": "train",
+  "shape_iou": 0.598,
+  "aspect_err": 8.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-021-kyoto-station",
+  "split": "train",
+  "shape_iou": 0.325,
+  "aspect_err": 66.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-026-olympiaturm",
+  "split": "train",
+  "shape_iou": 0.423,
+  "aspect_err": -4.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-028-salt-cathedral",
+  "split": "train",
+  "shape_iou": 0.489,
+  "aspect_err": 12.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-032-grande-arche",
+  "split": "train",
+  "shape_iou": 0.544,
+  "aspect_err": 14.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-038-pena-palace",
+  "split": "train",
+  "shape_iou": 0.441,
+  "aspect_err": 11.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-039-n-seoul-tower",
+  "split": "train",
+  "shape_iou": 0.423,
+  "aspect_err": 7.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-054-leipzig-hbf",
+  "split": "train",
+  "shape_iou": 0.53,
+  "aspect_err": 8.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-057-leeum",
+  "split": "train",
+  "shape_iou": 0.569,
+  "aspect_err": 1.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-059-walkie-talkie",
+  "split": "train",
+  "shape_iou": 0.489,
+  "aspect_err": -2.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-066-cathedral-st-john",
+  "split": "train",
+  "shape_iou": 0.571,
+  "aspect_err": 12.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-070-ut-tower",
+  "split": "train",
+  "shape_iou": 0.486,
+  "aspect_err": 9.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-079-british-museum",
+  "split": "train",
+  "shape_iou": 0.493,
+  "aspect_err": 6.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-084-palace-of-culture",
+  "split": "train",
+  "shape_iou": 0.502,
+  "aspect_err": 5.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-090-versailles",
+  "split": "train",
+  "shape_iou": 0.53,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-105-coit-tower",
+  "split": "train",
+  "shape_iou": 0.546,
+  "aspect_err": 11.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-triple-106-fisher-fine-arts",
+  "split": "train",
+  "shape_iou": 0.565,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-002-jewish-museum-berlin",
+  "split": "train",
+  "shape_iou": 0.495,
+  "aspect_err": 1.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-004-leeum",
+  "split": "train",
+  "shape_iou": 0.25,
+  "aspect_err": 4.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-007-cathedral-st-john",
+  "split": "train",
+  "shape_iou": 0.507,
+  "aspect_err": -1.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-008-paddington",
+  "split": "train",
+  "shape_iou": 0.48,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-014-musee-orsay",
+  "split": "train",
+  "shape_iou": 0.545,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-020-versailles",
+  "split": "train",
+  "shape_iou": 0.211,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-022-amsterdam-centraal",
+  "split": "train",
+  "shape_iou": 0.512,
+  "aspect_err": -1.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-031-st-pauls-melbourne",
+  "split": "train",
+  "shape_iou": 0.55,
+  "aspect_err": 4.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-033-st-basils",
+  "split": "train",
+  "shape_iou": 0.476,
+  "aspect_err": -5.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-044-amsterdam-centraal",
+  "split": "train",
+  "shape_iou": 0.254,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-047-kunsthaus-graz",
+  "split": "train",
+  "shape_iou": 0.597,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-048-burj",
+  "split": "train",
+  "shape_iou": 0.358,
+  "aspect_err": 3.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-049-cnt-21st",
+  "split": "train",
+  "shape_iou": 0.492,
+  "aspect_err": -5.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-051-memorial-hall",
+  "split": "train",
+  "shape_iou": 0.592,
+  "aspect_err": -0.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-054-hermitage",
+  "split": "train",
+  "shape_iou": 0.587,
+  "aspect_err": -3.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-060-south-station",
+  "split": "train",
+  "shape_iou": 0.143,
+  "aspect_err": 1.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-063-allianz-arena",
+  "split": "train",
+  "shape_iou": 0.277,
+  "aspect_err": -2.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-065-oriental-pearl",
+  "split": "train",
+  "shape_iou": 0.323,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-068-st-basils",
+  "split": "train",
+  "shape_iou": 0.482,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-070-chartres",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-071-matthias",
+  "split": "train",
+  "shape_iou": 0.593,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-075-notre-dame",
+  "split": "train",
+  "shape_iou": 0.561,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-078-grande-arche",
+  "split": "train",
+  "shape_iou": 0.141,
+  "aspect_err": 7.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-083-eliot-house",
+  "split": "train",
+  "shape_iou": 0.247,
+  "aspect_err": -0.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-086-simmons-hall",
+  "split": "train",
+  "shape_iou": 0.538,
+  "aspect_err": 1.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-088-wills-memorial",
+  "split": "train",
+  "shape_iou": 0.393,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-095-eureka",
+  "split": "train",
+  "shape_iou": 0.542,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-097-st-pauls-melbourne",
+  "split": "train",
+  "shape_iou": 0.542,
+  "aspect_err": 0.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-099-texas-capitol",
+  "split": "train",
+  "shape_iou": 0.174,
+  "aspect_err": 0.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-101-us-bank-tower",
+  "split": "train",
+  "shape_iou": 0.388,
+  "aspect_err": -3.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-106-milan-cathedral",
+  "split": "train",
+  "shape_iou": 0.417,
+  "aspect_err": 2.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-108-massachusetts-state-house",
+  "split": "train",
+  "shape_iou": 0.578,
+  "aspect_err": -0.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-109-princeton-chapel",
+  "split": "train",
+  "shape_iou": 0.557,
+  "aspect_err": -1.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-110-westminster-abbey",
+  "split": "train",
+  "shape_iou": 0.568,
+  "aspect_err": -1.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-114-grand-central",
+  "split": "train",
+  "shape_iou": 0.582,
+  "aspect_err": -2.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-121-cayan",
+  "split": "train",
+  "shape_iou": 0.522,
+  "aspect_err": -4.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-123-wrigley",
+  "split": "train",
+  "shape_iou": 0.329,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-124-burj-al-arab",
+  "split": "train",
+  "shape_iou": 0.588,
+  "aspect_err": -2.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-126-st-basils",
+  "split": "train",
+  "shape_iou": 0.566,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-127-messeturm",
+  "split": "train",
+  "shape_iou": 0.583,
+  "aspect_err": -11.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-128-abeno-harukas",
+  "split": "train",
+  "shape_iou": 0.574,
+  "aspect_err": 2.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-130-tour-montparnasse",
+  "split": "train",
+  "shape_iou": 0.594,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-132-british-museum",
+  "split": "train",
+  "shape_iou": 0.13,
+  "aspect_err": 1.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-140-un-hq",
+  "split": "train",
+  "shape_iou": 0.504,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-142-butler-library",
+  "split": "train",
+  "shape_iou": 0.585,
+  "aspect_err": 1.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-143-unicredit-tower",
+  "split": "train",
+  "shape_iou": 0.558,
+  "aspect_err": -2.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-144-csmt",
+  "split": "train",
+  "shape_iou": 0.384,
+  "aspect_err": 1.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-146-cayan",
+  "split": "train",
+  "shape_iou": 0.576,
+  "aspect_err": 1.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-147-sterling-library",
+  "split": "train",
+  "shape_iou": 0.534,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-148-palazzo-vecchio",
+  "split": "train",
+  "shape_iou": 0.598,
+  "aspect_err": -0.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-quad-149-citic",
+  "split": "train",
+  "shape_iou": 0.414,
+  "aspect_err": -5.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-003-broad",
+  "split": "train",
+  "shape_iou": 0.557,
+  "aspect_err": -30.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-004-birds-nest",
+  "split": "train",
+  "shape_iou": 0.725,
+  "aspect_err": -43.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-008-bunker-hill",
+  "split": "train",
+  "shape_iou": 0.543,
+  "aspect_err": -51.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-011-penn-station-30th",
+  "split": "train",
+  "shape_iou": 0.632,
+  "aspect_err": -41.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-012-union-station-la",
+  "split": "train",
+  "shape_iou": 0.589,
+  "aspect_err": -12.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-021-petronas",
+  "split": "train",
+  "shape_iou": 0.549,
+  "aspect_err": -17.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-030-rockefeller",
+  "split": "train",
+  "shape_iou": 0.528,
+  "aspect_err": -15.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-036-royal-albert-hall",
+  "split": "train",
+  "shape_iou": 0.7,
+  "aspect_err": -40.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-039-padrao",
+  "split": "train",
+  "shape_iou": 0.575,
+  "aspect_err": -31.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-041-csmt",
+  "split": "train",
+  "shape_iou": 0.547,
+  "aspect_err": 18.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-044-copan",
+  "split": "train",
+  "shape_iou": 0.547,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-046-st-pancras",
+  "split": "train",
+  "shape_iou": 0.477,
+  "aspect_err": -21.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-047-kunsthaus-graz",
+  "split": "train",
+  "shape_iou": 0.583,
+  "aspect_err": -7.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-049-birds-nest",
+  "split": "train",
+  "shape_iou": 0.713,
+  "aspect_err": -47.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-053-kyoto-station",
+  "split": "train",
+  "shape_iou": 0.515,
+  "aspect_err": -1.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-055-casa-rosada",
+  "split": "train",
+  "shape_iou": 0.639,
+  "aspect_err": -43.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-067-hallgrimskirkja",
+  "split": "train",
+  "shape_iou": 0.45,
+  "aspect_err": -35.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-074-stahl-house",
+  "split": "train",
+  "shape_iou": 0.374,
+  "aspect_err": -69.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-078-rashtrapati-bhavan",
+  "split": "train",
+  "shape_iou": 0.492,
+  "aspect_err": -25.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-083-kenyatta",
+  "split": "train",
+  "shape_iou": 0.464,
+  "aspect_err": -22.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-095-nelsons-column",
+  "split": "train",
+  "shape_iou": 0.56,
+  "aspect_err": -43.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-097-hearst",
+  "split": "train",
+  "shape_iou": 0.663,
+  "aspect_err": -44.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-099-mode-gakuen",
+  "split": "train",
+  "shape_iou": 0.682,
+  "aspect_err": -44.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-111-cadet-chapel",
+  "split": "train",
+  "shape_iou": 0.466,
+  "aspect_err": -4.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-114-ponte-city",
+  "split": "train",
+  "shape_iou": 0.453,
+  "aspect_err": -32.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-lean-118-national-cathedral",
+  "split": "train",
+  "shape_iou": 0.554,
+  "aspect_err": -16.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_arch-109-hungarian-parliament",
+  "split": "train",
+  "shape_iou": 0.388,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-007-wrigley",
+  "split": "train",
+  "shape_iou": 0.21,
+  "aspect_err": -2.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-008-harvard-stadium",
+  "split": "train",
+  "shape_iou": 0.158,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-010-abeno-harukas",
+  "split": "train",
+  "shape_iou": 0.285,
+  "aspect_err": -0.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-012-harvard-stadium",
+  "split": "train",
+  "shape_iou": 0.221,
+  "aspect_err": 2.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-031-burj-al-arab",
+  "split": "train",
+  "shape_iou": 0.399,
+  "aspect_err": 14.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-032-comcast-center",
+  "split": "train",
+  "shape_iou": 0.341,
+  "aspect_err": 0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-034-geisel",
+  "split": "train",
+  "shape_iou": 0.538,
+  "aspect_err": -2.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-036-hassan-ii",
+  "split": "train",
+  "shape_iou": 0.262,
+  "aspect_err": -3.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-040-prado",
+  "split": "train",
+  "shape_iou": 0.568,
+  "aspect_err": -1.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-053-milan-cathedral",
+  "split": "train",
+  "shape_iou": 0.392,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-056-allianz-arena",
+  "split": "train",
+  "shape_iou": 0.327,
+  "aspect_err": -5.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-058-old-college-edinburgh",
+  "split": "train",
+  "shape_iou": 0.224,
+  "aspect_err": -0.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-061-leeum",
+  "split": "train",
+  "shape_iou": 0.255,
+  "aspect_err": -1.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-066-giza",
+  "split": "train",
+  "shape_iou": 0.148,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-068-boston-public-library",
+  "split": "train",
+  "shape_iou": 0.156,
+  "aspect_err": -1.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-071-national-cathedral",
+  "split": "train",
+  "shape_iou": 0.26,
+  "aspect_err": 3.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-074-cnt-21st",
+  "split": "train",
+  "shape_iou": 0.155,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-077-leeum",
+  "split": "train",
+  "shape_iou": 0.204,
+  "aspect_err": -1.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-084-yoyogi",
+  "split": "train",
+  "shape_iou": 0.206,
+  "aspect_err": 16.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-104-stata",
+  "split": "train",
+  "shape_iou": 0.482,
+  "aspect_err": -1.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-105-japan-national-stadium",
+  "split": "train",
+  "shape_iou": 0.251,
+  "aspect_err": 1.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-115-landmark-81",
+  "split": "train",
+  "shape_iou": 0.418,
+  "aspect_err": 2.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-118-japan-national-stadium",
+  "split": "train",
+  "shape_iou": 0.524,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-124-kyoto-station",
+  "split": "train",
+  "shape_iou": 0.524,
+  "aspect_err": 2.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-132-eiffel",
+  "split": "train",
+  "shape_iou": 0.237,
+  "aspect_err": 1.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-133-st-peters",
+  "split": "train",
+  "shape_iou": 0.303,
+  "aspect_err": -2.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-gate_diag-138-union-station-toronto",
+  "split": "train",
+  "shape_iou": 0.278,
+  "aspect_err": 3.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-ogive-075-ponte-city",
+  "split": "train",
+  "shape_iou": 0.517,
+  "aspect_err": 3.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-002-st-patricks-ny",
+  "split": "train",
+  "shape_iou": 0.555,
+  "aspect_err": -3.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-016-st-pancras",
+  "split": "train",
+  "shape_iou": 0.414,
+  "aspect_err": 19.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-019-hungarian-parliament",
+  "split": "train",
+  "shape_iou": 0.571,
+  "aspect_err": -0.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-021-petronas",
+  "split": "train",
+  "shape_iou": 0.356,
+  "aspect_err": 1.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-026-union-buildings",
+  "split": "train",
+  "shape_iou": 0.338,
+  "aspect_err": 12.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-030-kavanagh",
+  "split": "train",
+  "shape_iou": 0.599,
+  "aspect_err": -4.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-037-south-station",
+  "split": "train",
+  "shape_iou": 0.504,
+  "aspect_err": 4.5,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-038-rockefeller",
+  "split": "train",
+  "shape_iou": 0.512,
+  "aspect_err": 7.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-039-fallingwater",
+  "split": "train",
+  "shape_iou": 0.544,
+  "aspect_err": -4.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-048-union-station-toronto",
+  "split": "train",
+  "shape_iou": 0.59,
+  "aspect_err": 11.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-051-nelsons-column",
+  "split": "train",
+  "shape_iou": 0.498,
+  "aspect_err": -0.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-054-woolworth",
+  "split": "train",
+  "shape_iou": 0.578,
+  "aspect_err": -3.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-057-massachusetts-state-house",
+  "split": "train",
+  "shape_iou": 0.505,
+  "aspect_err": 0.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-060-rockefeller",
+  "split": "train",
+  "shape_iou": 0.528,
+  "aspect_err": 8.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-064-eliot-house",
+  "split": "train",
+  "shape_iou": 0.366,
+  "aspect_err": 2.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-068-us-capitol",
+  "split": "train",
+  "shape_iou": 0.535,
+  "aspect_err": -3.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-079-esb",
+  "split": "train",
+  "shape_iou": 0.544,
+  "aspect_err": 9.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-080-jewish-museum-berlin",
+  "split": "train",
+  "shape_iou": 0.496,
+  "aspect_err": -3.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-095-rockefeller",
+  "split": "train",
+  "shape_iou": 0.502,
+  "aspect_err": 7.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-098-kunsthaus-graz",
+  "split": "train",
+  "shape_iou": 0.599,
+  "aspect_err": -6.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-102-notre-dame",
+  "split": "train",
+  "shape_iou": 0.547,
+  "aspect_err": -3.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-105-texas-capitol",
+  "split": "train",
+  "shape_iou": 0.534,
+  "aspect_err": 6.1,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-106-copan",
+  "split": "train",
+  "shape_iou": 0.409,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-115-met",
+  "split": "train",
+  "shape_iou": 0.581,
+  "aspect_err": 5.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-118-wills-memorial",
+  "split": "train",
+  "shape_iou": 0.443,
+  "aspect_err": 2.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-shell-121-guggenheim-bilbao",
+  "split": "train",
+  "shape_iou": 0.486,
+  "aspect_err": 0.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-002-kyoto-station",
+  "split": "train",
+  "shape_iou": 0.415,
+  "aspect_err": 16.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-004-rashtrapati-bhavan",
+  "split": "train",
+  "shape_iou": 0.514,
+  "aspect_err": 17.6,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-013-petronas",
+  "split": "train",
+  "shape_iou": 0.5,
+  "aspect_err": -3.3,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-019-aldar-hq",
+  "split": "train",
+  "shape_iou": 0.531,
+  "aspect_err": 23.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-020-national-cathedral",
+  "split": "train",
+  "shape_iou": 0.462,
+  "aspect_err": 13.0,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-024-leeum",
+  "split": "train",
+  "shape_iou": 0.488,
+  "aspect_err": 39.9,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-027-prado",
+  "split": "train",
+  "shape_iou": 0.481,
+  "aspect_err": 39.4,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-044-un-hq",
+  "split": "train",
+  "shape_iou": 0.522,
+  "aspect_err": 9.2,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-045-guggenheim-bilbao",
+  "split": "train",
+  "shape_iou": 0.452,
+  "aspect_err": 28.7,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-046-palace-of-culture",
+  "split": "train",
+  "shape_iou": 0.515,
+  "aspect_err": 20.8,
+  "errors": null
+ },
+ {
+  "id": "aug2-twist-056-neuschwanstein",
+  "split": "train",
+  "shape_iou": 0.555,
+  "aspect_err": 13.6,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0009",
+  "split": "val",
+  "shape_iou": 0.77,
+  "aspect_err": -1.8,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0020",
+  "split": "val",
+  "shape_iou": 0.796,
+  "aspect_err": 4.3,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0028",
+  "split": "val",
+  "shape_iou": 0.588,
+  "aspect_err": 2.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0033",
+  "split": "val",
+  "shape_iou": 0.843,
+  "aspect_err": 7.5,
+  "errors": null
+ },
+ {
+  "id": "pv3-val-0039",
+  "split": "val",
+  "shape_iou": 0.847,
+  "aspect_err": 13.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0004",
+  "split": "test",
+  "shape_iou": 0.767,
+  "aspect_err": -1.7,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0025",
+  "split": "test",
+  "shape_iou": 0.8,
+  "aspect_err": 601.9,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0034",
+  "split": "test",
+  "shape_iou": 0.592,
+  "aspect_err": -17.1,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0036",
+  "split": "test",
+  "shape_iou": 0.761,
+  "aspect_err": -19.2,
+  "errors": null
+ },
+ {
+  "id": "pv3-test-0037",
+  "split": "test",
+  "shape_iou": 0.788,
+  "aspect_err": -9.3,
+  "errors": null
+ }
+]
