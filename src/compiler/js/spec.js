@@ -172,10 +172,16 @@ function maxInset(P) {
 }
 
 // ---------------------------------------------------------------- schema
-// v1 fields, then the v2 additions (masses, bridges, lean, openings; shell / ogive roofs). Every v1 spec is a v2 spec
-// and expands identically.
+// v1 fields, then the v2 additions (masses, bridges, lean, openings; shell / ogive roofs), then the v3 style fields
+// (facade, setting, crown: read only by spec_studio.js; the massing expander ignores them). Every v1 spec is a v2 spec
+// and expands identically; every v2 spec is a v3 spec.
 const SPEC_FIELDS = ["tiers", "roof", "twist_deg", "taper_top", "courtyard_inset_m", "towers", "colours", "bands_every_m",
-  "lean_deg", "lean_dir_deg", "openings", "masses", "bridges"];
+  "lean_deg", "lean_dir_deg", "openings", "masses", "bridges", "facade", "setting", "crown"];
+const FACADE_FIELDS = ["windows", "bays_m", "material"];
+const FACADE_WINDOWS = ["grid", "tall", "arched", "ribbon", "none"];
+const FACADE_MATERIALS = ["brick", "stone", "glass", "concrete", "metal"];
+const SETTINGS = ["plaza", "park", "street", "none"];
+const CROWNS = ["none", "lantern", "clock", "finial", "crenellation"];
 const TIER_FIELDS = ["top_m", "inset_m", "scale"];
 const ROOF_FIELDS = ["type", "height_m", "scale", "count", "dir_deg"];
 const ROOF_TYPES = ["flat", "pyramid", "hip", "dome", "spire", "cone", "shell", "ogive"];
@@ -188,7 +194,7 @@ const FACES = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 const OPENING_KINDS = ["arch", "rect"];
 const BRIDGE_FIELDS = ["from", "to", "at_m", "height_m", "width_m", "extend_m"];
 const SUGGEST = { colors: "colours", color: "colours", tier: "tiers", levels: "tiers", twist: "twist_deg", taper: "taper_top",
-  courtyard: "courtyard_inset_m", bands: "bands_every_m", top: "top_m", height: "height_m", inset: "inset_m", radius: "r_m", r: "r_m",
+  courtyard: "courtyard_inset_m", bands: "bands_every_m", style: "facade", windows: "facade", material: "facade", site: "setting", top: "top_m", height: "height_m", inset: "inset_m", radius: "r_m", r: "r_m",
   lean: "lean_deg", tilt: "lean_deg", lean_dir: "lean_dir_deg", arches: "openings", mass: "masses", towers_: "masses",
   bridge: "bridges", skybridge: "bridges", width: "width_m", shape: "type", n: "count", dir: "dir_deg" };
 const MAX_TIERS = 12, MAX_TOWERS = 8, MAX_POINTS = 256, MAX_MASSES = 6, MAX_BRIDGES = 4, MAX_OPENINGS = 4, MAX_OPENING_COUNT = 12;
@@ -292,6 +298,20 @@ function validateSpec(raw) {
   const hasMasses = Array.isArray(s.masses) && s.masses.length > 0;
   validateBody(s, "", errors, out, !hasMasses);
   const be = numField(s, "bands_every_m", "spec", errors, { min: 0 }); if (be !== undefined) out.bands_every_m = be;
+  // v3 style fields (optional; null = let the studio converter choose)
+  out.style = { facade: { windows: null, bays_m: null, material: null }, setting: null, crown: null };
+  if ("facade" in s) {
+    const f = s.facade;
+    if (!isObj(f)) errors.push(`spec.facade must be an object {windows: ${FACADE_WINDOWS.join("|")}, bays_m, material: ${FACADE_MATERIALS.join("|")}}`);
+    else {
+      unknownFields(f, FACADE_FIELDS, "facade", errors);
+      if ("windows" in f) { if (!FACADE_WINDOWS.includes(f.windows)) errors.push(`facade.windows must be one of ${FACADE_WINDOWS.join(", ")}, got ${JSON.stringify(f.windows)}`); else out.style.facade.windows = f.windows; }
+      if ("material" in f) { if (!FACADE_MATERIALS.includes(f.material)) errors.push(`facade.material must be one of ${FACADE_MATERIALS.join(", ")}, got ${JSON.stringify(f.material)}`); else out.style.facade.material = f.material; }
+      const bm = numField(f, "bays_m", "facade", errors, { min: 1, max: 60 }); if (bm !== undefined) out.style.facade.bays_m = bm;
+    }
+  }
+  if ("setting" in s) { if (!SETTINGS.includes(s.setting)) errors.push(`spec.setting must be one of ${SETTINGS.join(", ")}, got ${JSON.stringify(s.setting)}`); else out.style.setting = s.setting; }
+  if ("crown" in s) { if (!CROWNS.includes(s.crown)) errors.push(`spec.crown must be one of ${CROWNS.join(", ")}, got ${JSON.stringify(s.crown)}`); else out.style.crown = s.crown; }
   if (be !== undefined && be > 0 && be < 1) errors.push(`spec.bands_every_m must be 0 (none) or >= 1 m, got ${be}`);
 
   if ("towers" in s) {
@@ -754,7 +774,8 @@ function expand(input) {
 }
 
 module.exports = { expand, validateSpec, validateInput, insetPolygon, maxInset, cleanPolygon, signedArea, area, centroid, bbox,
-  inPoly, colourCode, COLOURS, ROOF_TYPES, SPEC_FIELDS, stripFences, principalAxis };
+  inPoly, colourCode, COLOURS, ROOF_TYPES, SPEC_FIELDS, stripFences, principalAxis,
+  FACADE_WINDOWS, FACADE_MATERIALS, SETTINGS, CROWNS };
 
 if (require.main === module) {
   const fs = require("node:fs");

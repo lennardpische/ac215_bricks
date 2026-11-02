@@ -271,11 +271,9 @@ def test_all_schema_errors_are_listed_at_once(tmp_path):
         assert needle in r.stderr, r.stderr
 
 
-def test_bad_footprint_and_engine_combination(tmp_path):
+def test_bad_footprint_and_missing_file(tmp_path):
     r = compile_spec(tmp_path, "flat", {"tiers": [{"top_m": 10}]}, [[0, 0], [10, 0], [20, 0]], 10, expect_ok=False)
     assert r.returncode != 0 and "zero area" in r.stderr
-    r = run(tmp_path, "pipeline", "--engine", "studio", "--spec-input", str(EXAMPLE), "--run-id", "x")
-    assert r.returncode != 0 and "--spec-input" in r.stderr
     r = run(tmp_path, "pipeline", "--spec-input", str(tmp_path / "nope.json"))
     assert r.returncode != 0 and "not found" in r.stderr
 

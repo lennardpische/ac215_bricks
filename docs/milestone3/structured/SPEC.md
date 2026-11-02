@@ -147,6 +147,29 @@ Brandenburg Gate, Eiffel, Pisa, Gherkin, CCTV, Arc de Triomphe). Example (Petron
 - Known limit (visual review): `shell` still reads as a white heap at 600 pieces (Sydney Opera House stays out of
   the teacher set); `lean` shows as a few one-stud steps on small towers at 600 pieces.
 
+## BrickSpec v3 style fields (optional; every v2 spec is a v3 spec)
+
+Read only by the Brick Studio converter (`src/compiler/js/spec_studio.js`, `compiler pipeline --engine studio
+--spec-input FILE`, docs/milestone3/studio-conv/README.md). The massing expander validates them and otherwise
+ignores them (same model with or without). Absent fields are inferred from the colours and the height.
+
+```json
+{"facade": {"windows": "tall", "bays_m": 9, "material": "stone"}, "setting": "street", "crown": "finial"}
+```
+
+- `facade.windows`: `grid` (punched windows, 2 plates of glass per 4-plate storey) | `tall` (continuous recessed
+  strips between piers, spandrel every storey: ESB) | `arched` (tall narrow recesses with a keystone course) |
+  `ribbon` (flush glass bands with a spandrel every storey: curtain walls, Petronas) | `none` (solid masonry:
+  monuments, obelisks). Default: glass walls ribbon; stone under 80 m or under 25 m across none; >= 100 m tall; else grid.
+- `facade.bays_m` (1..60): pier spacing in metres (default 3 studs at any scale).
+- `facade.material`: `brick` (masonry-profile bricks, white sills) | `stone` (tan reads as warmtan) | `glass` |
+  `concrete` | `metal` (silver spandrels). Default from the wall colour.
+- `setting`: `plaza` | `park` | `street` | `none`. Default: street for towers >= 100 m, park for low or very large
+  footprints, else plaza.
+- `crown`: `none` | `lantern` (lit drum + dome on the top deck) | `clock` (clock faces on the top tier) | `finial`
+  (gold finial on the highest point; default for pointed / domed roofs) | `crenellation` (merlons round the top deck).
+- Errors are listed with the rest (`facade.windows must be one of ...`, `unknown field "bay"`, `spec.setting must be one of ...`).
+
 ## Scoring (shape first)
 
 `src/model-evaluation` (report.md and compare.md list these in this order):
