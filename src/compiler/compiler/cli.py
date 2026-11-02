@@ -7,6 +7,7 @@
     compiler pipeline --buildings ...          # compile + validate + export + metrics.csv
     compiler pipeline --engine studio --buildings memorial-hall   # engine 2: Brick Studio (studio/programs/<key>.js)
     compiler pipeline --spec-input esb.json [--target 600] --run-id R   # BrickSpec v1 + real footprint (js/spec.js)
+    compiler pipeline --engine studio --spec-input esb.json --run-id R  # the same BrickSpec built by Brick Studio (js/spec_studio.js)
 
 Files land under $DATA_DIR/outputs/<run-id>/<building>/ (model.json, validation.json, <b>.ldr, <b>-parts.csv)
 and $DATA_DIR/outputs/<run-id>/metrics.csv.
@@ -73,9 +74,8 @@ def main(argv=None) -> int:
 
     cmd = [node, str(JS_ENTRY), args.command, "--run-id", args.run_id, "--data-dir", args.data_dir]
     if getattr(args, "spec_input", None):
-        if args.engine != "massing":
-            print("compiler: --spec-input builds a massing program; it cannot be combined with --engine studio", file=sys.stderr)
-            return 2
+        # --engine massing: js/spec.js expands it into a massing program; --engine studio: js/spec_studio.js converts it
+        # into a Brick Studio design program (docs/milestone3/studio-conv/README.md)
         cmd += ["--spec-input", args.spec_input]
     elif getattr(args, "program", None):
         cmd += ["--program", args.program]

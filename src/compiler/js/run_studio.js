@@ -34,6 +34,7 @@ function loadFile(abs, fallbackKey) {
 // --program FILE registers the file under its file name (like the massing engine); --buildings resolves keys in programs/
 // (compile and pipeline) or in the run's output folders (validate and export, which only need model.json)
 function resolve(a) {
+  if (a.specInput) return [loadSpecInput(a)];
   if (a.program) {
     const abs = path.resolve(a.program);
     if (!fs.existsSync(abs)) fail(`program file not found: ${abs}`);
@@ -47,6 +48,25 @@ function resolve(a) {
   const unknown = a.command === "validate" || a.command === "export" ? [] : keys.filter(k => !all.includes(k));
   if (unknown.length) fail(`unknown studio program(s): ${unknown.join(", ")}. Known (src/compiler/studio/programs/): ${all.join(", ") || "none"}`, 2);
   return keys;
+}
+
+// --spec-input FILE: a BrickSpec input {name, height_m, footprint_m, spec} converted by spec_studio.js into a studio
+// program (written next to the outputs as program.js, with the conversion summary in brickspec-studio.json)
+function loadSpecInput(a) {
+  const SS = require("./spec_studio.js");
+  const abs = path.resolve(a.specInput);
+  if (!fs.existsSync(abs)) fail(`spec input not found: ${abs}`);
+  let input;
+  try { input = JSON.parse(fs.readFileSync(abs, "utf8")); } catch (e) { fail(`spec input ${abs} is not valid JSON: ${e.message}`); }
+  const key = path.basename(abs).replace(/\.json$/i, "").replace(/\.spec$/i, "");
+  const r = SS.convert(input, { key });
+  if (r.errors.length) fail(`BrickSpec errors in ${path.basename(abs)}:\n  ${r.errors.join("\n  ")}`);
+  for (const w of r.warnings) console.log(`  ${key}: warning: ${w}`);
+  write(path.join(outDir(a, key), "program.js"), r.source);
+  const { brickspec, ...info } = r.info;
+  write(path.join(outDir(a, key), "brickspec-studio.json"), JSON.stringify({ input: { name: input.name, city: input.city, height_m: input.height_m, footprint_m: input.footprint_m }, warnings: r.warnings, ...info, spec: brickspec.spec }, null, 2));
+  loaded.set(key, Object.assign({}, r.program, { key }));
+  return key;
 }
 
 function program(key) {
