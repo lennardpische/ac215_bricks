@@ -1,0 +1,502 @@
+{
+ "pisa": {
+  "tiers": [
+   {
+    "top_m": 48,
+    "scale": 1
+   },
+   {
+    "top_m": 56,
+    "scale": 0.75
+   }
+  ],
+  "lean_deg": 5.5,
+  "lean_dir_deg": 180,
+  "colours": {
+   "wall": "white",
+   "trim": "white",
+   "roof": "white",
+   "base": "lightgray"
+  }
+ },
+ "petronas": {
+  "tiers": [
+   {
+    "top_m": 12,
+    "scale": 1
+   }
+  ],
+  "masses": [
+   {
+    "part": [
+     0,
+     0.42
+    ],
+    "tiers": [
+     {
+      "top_m": 175,
+      "scale": 0.9
+     },
+     {
+      "top_m": 260,
+      "scale": 0.8
+     },
+     {
+      "top_m": 330,
+      "scale": 0.68
+     },
+     {
+      "top_m": 375,
+      "scale": 0.55
+     },
+     {
+      "top_m": 400,
+      "scale": 0.4
+     }
+    ],
+    "roof": {
+     "type": "spire",
+     "height_m": 52,
+     "scale": 0.3
+    }
+   },
+   {
+    "part": [
+     0.58,
+     1
+    ],
+    "tiers": [
+     {
+      "top_m": 175,
+      "scale": 0.9
+     },
+     {
+      "top_m": 260,
+      "scale": 0.8
+     },
+     {
+      "top_m": 330,
+      "scale": 0.68
+     },
+     {
+      "top_m": 375,
+      "scale": 0.55
+     },
+     {
+      "top_m": 400,
+      "scale": 0.4
+     }
+    ],
+    "roof": {
+     "type": "spire",
+     "height_m": 52,
+     "scale": 0.3
+    }
+   }
+  ],
+  "bridges": [
+   {
+    "from": 0,
+    "to": 1,
+    "at_m": 170,
+    "height_m": 9,
+    "width_m": 6
+   }
+  ],
+  "colours": {
+   "wall": "lightgray",
+   "trim": "white",
+   "roof": "lightgray",
+   "base": "darkgray",
+   "glass": "transclear"
+  }
+ },
+ "marina-bay-sands": {
+  "masses": [
+   {
+    "part": [
+     0,
+     0.22
+    ],
+    "tiers": [
+     {
+      "top_m": 190,
+      "scale": 1
+     }
+    ]
+   },
+   {
+    "part": [
+     0.39,
+     0.61
+    ],
+    "tiers": [
+     {
+      "top_m": 190,
+      "scale": 1
+     }
+    ]
+   },
+   {
+    "part": [
+     0.78,
+     1
+    ],
+    "tiers": [
+     {
+      "top_m": 190,
+      "scale": 1
+     }
+    ]
+   }
+  ],
+  "bridges": [
+   {
+    "from": 0,
+    "to": 2,
+    "at_m": 190,
+    "height_m": 7,
+    "width_m": 30,
+    "extend_m": 25
+   }
+  ],
+  "colours": {
+   "wall": "transclear",
+   "trim": "lightgray",
+   "roof": "darkgray",
+   "base": "darkgray",
+   "glass": "transclear"
+  }
+ },
+ "eiffel": {
+  "tiers": [
+   {
+    "top_m": 57,
+    "scale": 1
+   },
+   {
+    "top_m": 115,
+    "scale": 0.45
+   },
+   {
+    "top_m": 276,
+    "scale": 0.2
+   }
+  ],
+  "taper_top": 0.6,
+  "roof": {
+   "type": "spire",
+   "height_m": 54,
+   "scale": 0.5
+  },
+  "openings": [
+   {
+    "face": "ne",
+    "count": 1,
+    "width_m": 70,
+    "height_m": 50
+   },
+   {
+    "face": "nw",
+    "count": 1,
+    "width_m": 70,
+    "height_m": 50
+   }
+  ],
+  "colours": {
+   "wall": "reddishbrown",
+   "trim": "darktan",
+   "roof": "reddishbrown",
+   "base": "darkgray"
+  }
+ },
+ "gherkin": {
+  "tiers": [
+   {
+    "top_m": 20,
+    "scale": 0.82
+   },
+   {
+    "top_m": 40,
+    "scale": 0.94
+   },
+   {
+    "top_m": 60,
+    "scale": 1
+   }
+  ],
+  "roof": {
+   "type": "ogive",
+   "height_m": 120
+  },
+  "colours": {
+   "wall": "mediumblue",
+   "trim": "darkblue",
+   "roof": "mediumblue",
+   "base": "lightgray",
+   "glass": "transclear"
+  },
+  "bands_every_m": 16
+ },
+ "big-ben": {
+  "tiers": [
+   {
+    "top_m": 3,
+    "scale": 1
+   },
+   {
+    "top_m": 55,
+    "scale": 0.8
+   },
+   {
+    "top_m": 64,
+    "scale": 0.92
+   },
+   {
+    "top_m": 73,
+    "scale": 0.78
+   }
+  ],
+  "roof": {
+   "type": "spire",
+   "height_m": 23,
+   "scale": 0.75
+  },
+  "colours": {
+   "wall": "tan",
+   "trim": "pearlgold",
+   "roof": "darkgray",
+   "base": "tan",
+   "glass": "transblack"
+  }
+ },
+ "flatiron": {
+  "tiers": [
+   {
+    "top_m": 8,
+    "scale": 1
+   },
+   {
+    "top_m": 78,
+    "scale": 0.96
+   },
+   {
+    "top_m": 82,
+    "scale": 1
+   },
+   {
+    "top_m": 88,
+    "scale": 0.92
+   }
+  ],
+  "colours": {
+   "wall": "tan",
+   "trim": "white",
+   "roof": "darkgray",
+   "base": "darktan",
+   "glass": "transblack"
+  },
+  "bands_every_m": 12
+ },
+ "st-basils": {
+  "tiers": [
+   {
+    "top_m": 10,
+    "scale": 1
+   },
+   {
+    "top_m": 28,
+    "scale": 0.32
+   }
+  ],
+  "roof": {
+   "type": "cone",
+   "height_m": 34,
+   "scale": 0.9
+  },
+  "towers": [
+   {
+    "u": 0.5,
+    "v": 0.14,
+    "r_m": 5,
+    "height_m": 31,
+    "roof": "dome"
+   },
+   {
+    "u": 0.5,
+    "v": 0.86,
+    "r_m": 5,
+    "height_m": 31,
+    "roof": "dome"
+   },
+   {
+    "u": 0.14,
+    "v": 0.5,
+    "r_m": 5,
+    "height_m": 31,
+    "roof": "dome"
+   },
+   {
+    "u": 0.86,
+    "v": 0.5,
+    "r_m": 5,
+    "height_m": 31,
+    "roof": "dome"
+   },
+   {
+    "u": 0.27,
+    "v": 0.27,
+    "r_m": 3.5,
+    "height_m": 23.5,
+    "roof": "dome"
+   },
+   {
+    "u": 0.73,
+    "v": 0.27,
+    "r_m": 3.5,
+    "height_m": 23.5,
+    "roof": "dome"
+   },
+   {
+    "u": 0.27,
+    "v": 0.73,
+    "r_m": 3.5,
+    "height_m": 23.5,
+    "roof": "dome"
+   },
+   {
+    "u": 0.73,
+    "v": 0.73,
+    "r_m": 3.5,
+    "height_m": 23.5,
+    "roof": "dome"
+   }
+  ],
+  "colours": {
+   "wall": "red",
+   "trim": "white",
+   "roof": "green",
+   "base": "darkred",
+   "glass": "transblack"
+  }
+ },
+ "arc": {
+  "tiers": [
+   {
+    "top_m": 40,
+    "scale": 1
+   },
+   {
+    "top_m": 50,
+    "scale": 0.96
+   }
+  ],
+  "openings": [
+   {
+    "face": "e",
+    "count": 1,
+    "width_m": 15,
+    "height_m": 29
+   },
+   {
+    "face": "n",
+    "count": 1,
+    "width_m": 8,
+    "height_m": 19
+   }
+  ],
+  "colours": {
+   "wall": "tan",
+   "trim": "white",
+   "roof": "tan",
+   "base": "darktan"
+  },
+  "bands_every_m": 10
+ },
+ "cctv": {
+  "masses": [
+   {
+    "rect": [
+     0,
+     0.45,
+     0.4,
+     1
+    ],
+    "tiers": [
+     {
+      "top_m": 245,
+      "scale": 1
+     }
+    ],
+    "lean_deg": 4,
+    "lean_dir_deg": 0
+   },
+   {
+    "rect": [
+     0.6,
+     0,
+     1,
+     0.55
+    ],
+    "tiers": [
+     {
+      "top_m": 245,
+      "scale": 1
+     }
+    ],
+    "lean_deg": 4,
+    "lean_dir_deg": 270
+   }
+  ],
+  "bridges": [
+   {
+    "from": 0,
+    "to": 1,
+    "at_m": 0,
+    "height_m": 50,
+    "width_m": 60
+   },
+   {
+    "from": 0,
+    "to": 1,
+    "at_m": 175,
+    "height_m": 70,
+    "width_m": 60
+   }
+  ],
+  "colours": {
+   "wall": "darkgray",
+   "trim": "black",
+   "roof": "darkgray",
+   "base": "darkgray",
+   "glass": "transblack"
+  }
+ },
+ "brandenburg": {
+  "tiers": [
+   {
+    "top_m": 20,
+    "scale": 1
+   },
+   {
+    "top_m": 26,
+    "inset_m": 2
+   }
+  ],
+  "openings": [
+   {
+    "face": "e",
+    "count": 5,
+    "width_m": 4.5,
+    "height_m": 13,
+    "kind": "rect"
+   }
+  ],
+  "colours": {
+   "wall": "tan",
+   "trim": "white",
+   "roof": "darktan",
+   "base": "tan"
+  }
+ }
+}

@@ -6,6 +6,7 @@ import csv
 import json
 import os
 import re
+import signal
 import statistics
 import subprocess
 import sys
@@ -25,6 +26,8 @@ FIELDS = [
     # appended (shape-first evaluation, BrickSpec): readers of the older columns keep working
     "nonempty", "silhouette_error", "input_kind",
 ]
+
+COMPILE_TIMEOUT_S = 120  # per compile; a hung compile is killed (with its process group) and counted as failed
 
 
 def compiler_command() -> list[str]:
@@ -48,7 +51,9 @@ def program_key(path: str | Path) -> str:
 
 
 def run_compiler(*, program: str | None, building: str | None, engine: str, target: int, version: str | None,
-                 run_id: str, data_dir: Path, timeout: int = 900) -> subprocess.CompletedProcess:
+                 run_id: str, data_dir: Path, timeout: float | None = COMPILE_TIMEOUT_S) -> subprocess.CompletedProcess:
+    """Run one `compiler pipeline`. Raises subprocess.TimeoutExpired after `timeout` s (None / <= 0: no limit),
+    having killed the whole process group (the Python CLI's node child included), so nothing is left running."""
     cmd = compiler_command() + ["--data-dir", str(data_dir), "pipeline"]
     # PLAN.md: --engine defaults to massing. Only pass it when not massing, so this also runs against the
     # M2 compiler (which has no --engine flag) for model-0 baselines.
@@ -61,7 +66,35 @@ def run_compiler(*, program: str | None, building: str | None, engine: str, targ
     cmd += ["--target", str(target), "--run-id", run_id]
     if version is not None:
         cmd += ["--version", str(version)]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return run_killable(cmd, timeout)
+
+
+def run_killable(cmd: list[str], timeout: float | None) -> subprocess.CompletedProcess:
+    """subprocess.run with a timeout that kills the child's whole process group (its own session), not just the
+    direct child: `python -m compiler.cli` runs node underneath, which subprocess.run(timeout=) would orphan."""
+    timeout = timeout if timeout and timeout > 0 else None
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          start_new_session=(os.name == "posix")) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_group(proc)
+            proc.communicate()
+            raise
+        except BaseException:
+            _kill_group(proc)
+            raise
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except (ProcessLookupError, PermissionError):
+        proc.kill()
 
 
 def compiler_error(text: str) -> str | None:
@@ -191,11 +224,14 @@ def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_p
              out: str, version: str | None = None, run_id: str | None = None, data_dir: str | None = None,
              label: str | None = None, wandb: bool = False, charts: bool = True, notes: str | None = None,
              spec_keys: dict[str, str] | None = None, reference_programs: str | None = None,
-             reference_profiles: dict[str, list[float]] | None = None, extra_specs: list[dict] | None = None) -> dict:
+             reference_profiles: dict[str, list[float]] | None = None, extra_specs: list[dict] | None = None,
+             compile_timeout: float | None = COMPILE_TIMEOUT_S) -> dict:
     """Compile and score every program. A folder may hold massing programs (*.js) and BrickSpec inputs (*.json,
     {name, height_m, footprint_m, spec}; expanded by the compiler's js/spec.js). Silhouette error needs a reference
     massing per key: `reference_programs` (a folder with the same keys, compiled once) or `reference_profiles`.
-    `extra_specs` adds ground-truth entries (e.g. footprint/height carried in dataset rows) after the spec file's."""
+    `extra_specs` adds ground-truth entries (e.g. footprint/height carried in dataset rows) after the spec file's.
+    `compile_timeout` (s, default 120; None/0 = no limit): a compile that runs longer is killed and the item counts as
+    not compiled / not valid, with error "compile timeout after N s"; evaluation goes on with the next item."""
     out_dir = Path(out)
     out_dir.mkdir(parents=True, exist_ok=True)
     data = Path(data_dir) if data_dir else out_dir / "compiler-data"
@@ -216,7 +252,7 @@ def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_p
     ref_profiles = dict(reference_profiles or {})
     if reference_programs:
         ref_profiles.update(compile_profiles(reference_programs, engine=engine, target=target, version=version,
-                                             run_id=f"{run_id}-ref", data_dir=data))
+                                             run_id=f"{run_id}-ref", data_dir=data, timeout=compile_timeout))
     rows = []
     for key, program, building in jobs:
         t0 = time.time()
@@ -227,14 +263,15 @@ def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_p
             (bdir / stale).unlink(missing_ok=True)
         try:
             r = run_compiler(program=program, building=building, engine=engine, target=target, version=version,
-                             run_id=run_id, data_dir=data)
+                             run_id=run_id, data_dir=data, timeout=compile_timeout)
             if r.returncode != 0:
                 err = compiler_error(r.stderr or r.stdout) or f"exit {r.returncode}"
         except subprocess.TimeoutExpired:
-            err = "compiler timed out"
-        if (bdir / "model.json").exists():
+            err = f"compile timeout after {compile_timeout:g} s"
+        timed_out = err is not None and err.startswith("compile timeout")
+        if not timed_out and (bdir / "model.json").exists():
             model = json.loads((bdir / "model.json").read_text())
-        if (bdir / "validation.json").exists():
+        if not timed_out and (bdir / "validation.json").exists():
             validation = json.loads((bdir / "validation.json").read_text())
         name = re.sub(r"\s+1:\d+\s*$", "", model.get("name", "")) if model else None
         spec = find_spec(specs, (spec_keys or {}).get(key, key), name)
@@ -278,15 +315,16 @@ def evaluate(*, programs: str | None, buildings: str | None, engine: str, spec_p
 
 
 def compile_profiles(folder: str | Path, *, engine: str, target: int, version: str | None, run_id: str,
-                     data_dir: Path) -> dict[str, list[float]]:
+                     data_dir: Path, timeout: float | None = COMPILE_TIMEOUT_S) -> dict[str, list[float]]:
     """Compile every program / BrickSpec input in `folder` and return {key: silhouette profile} (reference massings)."""
     out = {}
     for f in sorted(p for p in Path(folder).iterdir() if p.suffix in (".js", ".json")):
         key = program_key(f)
         try:
             run_compiler(program=str(f.resolve()), building=None, engine=engine, target=target, version=version,
-                         run_id=run_id, data_dir=data_dir)
+                         run_id=run_id, data_dir=data_dir, timeout=timeout)
         except subprocess.TimeoutExpired:
+            print(f"  reference {key}: compile timeout after {timeout:g} s (no silhouette reference)", flush=True)
             continue
         mp = data_dir / "outputs" / run_id / key / "model.json"
         if mp.exists():

@@ -7,7 +7,8 @@
     model-evaluation compare  --a REPORT_A --b REPORT_B [--c REPORT_C] [--labels a,b,c] --out DIR
     model-evaluation export-programs --buildings all --out DIR  # wrap built-in massing.js entries as program files
 
-evaluate writes REPORT_DIR/metrics.json, per_building.csv, report.md and PNG charts. --wandb logs the aggregate
+Each compile is limited by --compile-timeout SECONDS (default 120; 0 = none); a hung compile is killed with its
+process group and counted as failed. evaluate writes REPORT_DIR/metrics.json, per_building.csv, report.md and PNG charts. --wandb logs the aggregate
 and the table to W&B (project $WANDB_PROJECT or brickedup; WANDB_MODE defaults to offline, no key needed).
 """
 
@@ -51,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--no-silhouette", action="store_true", help="pipeline mode: do not compile the gold completions "
                    "as silhouette references (faster)")
     e.add_argument("--notes", help="markdown file appended to report.md (caveats for this run)")
+    e.add_argument("--compile-timeout", type=float, default=120, metavar="SECONDS",
+                   help="per-compile limit (default 120 s; 0 = none): a compile that hangs is killed and that item "
+                        "counts as failed (\"compile timeout after N s\"); evaluation continues")
 
     c = sub.add_parser("compare", help="side-by-side table and bar charts of 2-3 reports")
     c.add_argument("--a", required=True, help="report folder (or metrics.json) A, e.g. model 0")
@@ -102,7 +106,8 @@ def main(argv=None) -> int:
             return evaluate_dataset(data_dir=args.data_dir or os.environ.get("DATA_DIR", "./data"), dataset=args.dataset,
                                     run_name=args.run_name, split=args.split, engine=args.engine, target=args.target,
                                     spec=args.spec, reference=args.reference, limit=args.limit, wandb=args.wandb,
-                                    charts=not args.no_charts, silhouette=not args.no_silhouette)
+                                    charts=not args.no_charts, silhouette=not args.no_silhouette,
+                                    compile_timeout=args.compile_timeout)
         if not args.out:
             print("model-evaluation: evaluate needs --out REPORT_DIR", file=sys.stderr)
             return 2
@@ -115,7 +120,7 @@ def main(argv=None) -> int:
         res = evaluate(programs=args.programs, buildings=buildings, engine=args.engine, spec_path=args.spec,
                        target=args.target, out=args.out, version=args.version, run_id=args.run_id,
                        data_dir=args.data_dir, label=args.label, wandb=args.wandb, charts=not args.no_charts, notes=args.notes,
-                       reference_programs=args.reference_programs)
+                       reference_programs=args.reference_programs, compile_timeout=args.compile_timeout)
         return 0 if res["aggregate"]["n_compiled"] > 0 else 1
     if args.command == "compare":
         from .compare import compare

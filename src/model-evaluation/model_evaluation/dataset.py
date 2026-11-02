@@ -102,7 +102,8 @@ def safe_key(s: str) -> str:
 
 def evaluate_dataset(*, data_dir: str, dataset: str, run_name: str, split: str = "test", engine: str = "massing",
                      target: int = 1500, spec: str | None = None, reference: bool = False, limit: int | None = None,
-                     wandb: bool = False, charts: bool = True, silhouette: bool = True) -> int:
+                     wandb: bool = False, charts: bool = True, silhouette: bool = True,
+                     compile_timeout: float | None = 120) -> int:
     D = Path(data_dir)
     split_file = D / "processed" / "train" / dataset / f"{split}.jsonl"
     if not split_file.exists():
@@ -161,7 +162,8 @@ def evaluate_dataset(*, data_dir: str, dataset: str, run_name: str, split: str =
     res = evaluate(programs=str(progs), buildings=None, engine=engine, spec_path=str(spec_path) if spec_path else None,
                    target=target, out=str(out), run_id=f"eval-{safe_key(run_name)}-{split}", data_dir=str(D),
                    label=f"{run_name} ({split})", wandb=wandb, charts=charts, spec_keys=spec_keys,
-                   reference_programs=str(refs) if use_refs else None, extra_specs=extra)
+                   reference_programs=str(refs) if use_refs else None, extra_specs=extra,
+                   compile_timeout=compile_timeout)
     a = res["aggregate"]
     n, valid = a["n_programs"], sum(1 for r in res["per_building"] if r["valid"])
     summary = {
