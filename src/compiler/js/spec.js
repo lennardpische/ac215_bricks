@@ -80,7 +80,7 @@ function cleanPolygon(P) {
   for (const p of P) { const q = Q[Q.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) Q.push([p[0], p[1]]); }
   while (Q.length > 1 && Math.hypot(Q[0][0] - Q[Q.length - 1][0], Q[0][1] - Q[Q.length - 1][1]) <= 1e-6) Q.pop();
   let changed = true;
-  while (changed && Q.length > 3) {
+  for (let guard = Q.length; changed && Q.length > 3 && guard > 0; guard--) {   // each pass drops a vertex: at most n passes
     changed = false;
     for (let i = 0; i < Q.length; i++) {
       const a = Q[(i - 1 + Q.length) % Q.length], b = Q[i], c = Q[(i + 1) % Q.length];
@@ -683,6 +683,21 @@ function expand(input) {
     for (const t of towers) if ((t.roof === "spire" || t.roof === "cone") && y >= t.h && y < t.h + t.rh && inCell(fx - t.cx, fz - t.cz, mps / 2)) return true;
     return false;
   };
+  // Ground support: openings can cut away every bit of the base (e.g. two diagonal arches on a star whose arms lie
+  // on the diagonals), leaving the whole building floating. The compiler then drops every brick as unsupported, at
+  // every scale, and its scale search used to grind on to the finest grid (an apparent hang). Reject that here.
+  if (spec.openings.length || spec.masses.some(m => m.openings && m.openings.length)) {
+    const step = Math.max(0.1, Math.min(site.width, site.depth) / 160), cellA = step * step;
+    let ground = 0;
+    for (let x = step / 2; x < site.width; x += step) for (let z = step / 2; z < site.depth; z += step) {
+      if (solidFor(0)(x, z, 0.05)) ground += cellA;
+    }
+    if (ground < Math.max(1, 0.002 * area(F)))
+      errors.push(`openings cut away the whole base (${+ground.toFixed(2)} m² left standing at ground level of a ${+area(F).toFixed(1)} m² footprint): ` +
+        `the building has no legs to stand on; use narrower or fewer openings, or faces that leave piers on the footprint`);
+  }
+  if (errors.length) return { entry: null, errors, warnings, info: null };
+
   // roof colour region: each body's roof above its tiers, and tower roofs
   const isRoof = (x, z, y) => {
     const fx = x - shift[0], fz = z - shift[1];

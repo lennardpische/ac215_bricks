@@ -956,6 +956,10 @@
       const model = compile(opts.building, MAX * Math.pow(ratio, i), opts.palette, opts.version, { symmetry: opts.symmetry });
       consider(model, i);
       if (model.bricks.length > target * 2.2) break;
+      // Nothing buildable (e.g. a massing that never touches the ground: every cell is dropped as unsupported):
+      // finer scales only make the empty search slower (the last steps take minutes), so stop with an error.
+      if (model.bricks.length === 0 && model.droppedCells > 20 * target)
+        throw new Error(`${opts.building}: no brick can be placed at any scale (${model.droppedCells} unsupported cells dropped at ${(MAX * Math.pow(ratio, i)).toFixed(2)} m/stud); does the massing reach the ground?`);
     }
     const lo = MAX * Math.pow(ratio, bestIdx + 1), hi = MAX * Math.pow(ratio, bestIdx - 1);
     for (let j = 1; j < 12; j++) consider(compile(opts.building, lo + (hi - lo) * j / 12, opts.palette, opts.version, { symmetry: opts.symmetry }), bestIdx);
