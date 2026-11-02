@@ -105,7 +105,8 @@ def main(argv=None) -> int:
             v, _, err = compile_keep(prog, f"student-{b['key']}", Path(td))
         if not err and not v.get("valid"):
             err = "; ".join(v.get("errors") or [])[-300:]
-        rows.append({"key": b["key"], "name": b["name"], "prompt": pr, "completion": prog,
+        rows.append({"id": f"student-r0-{b['key']}", "key": b["key"], "name": b["name"], "prompt": pr, "completion": prog,
+                     "meta": {"building_key": b["key"], "engine": "massing", "source": "student"},
                      "compiled": bool(v.get("compiled")), "valid": bool(v.get("valid")), "score": v.get("score"),
                      "pieces": v.get("pieces"), "error": "" if v.get("valid") else err})
         print(f"[student] {b['key']} valid={rows[-1]['valid']} score={rows[-1]['score']}", file=sys.stderr, flush=True)

@@ -68,3 +68,10 @@ def test_collator_pads():
 def test_extract_program():
     assert extract_program("Sure!\n```js\nmodule.exports = 1;\n```\nbye") == "module.exports = 1;\n"
     assert extract_program("blah module.exports = 2;") == "module.exports = 2;\n"
+
+
+def test_brickspec_prompts_get_brickspec_system():
+    from trainer.data import SYSTEM_PROMPT, SYSTEM_PROMPT_BRICKSPEC, messages_for
+
+    assert messages_for("Building: X\nWrite the BrickSpec JSON.")[0]["content"] == SYSTEM_PROMPT_BRICKSPEC
+    assert messages_for("Stepped tower, 90 m")[0]["content"] == SYSTEM_PROMPT

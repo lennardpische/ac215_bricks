@@ -1,0 +1,25 @@
+{
+  "base": "v1",
+  "base_train": 1337,
+  "extras": [
+    {
+      "path": "$SCRATCH/kd/out/train.jsonl",
+      "rows": 244,
+      "weight": 3,
+      "added": 732,
+      "kinds": {
+        "teacher": 201,
+        "correction": 43
+      },
+      "buildings": 67,
+      "sha256": "ba0d4430cec16e98c346808a72e7e395245242bb5dbe7188ce9f1a9433a34860",
+      "leakage": {
+        "held_out_keys": 306,
+        "leaked_keys": [],
+        "leaked_prompts": []
+      }
+    }
+  ],
+  "out": "v2",
+  "train_rows": 2069
+}

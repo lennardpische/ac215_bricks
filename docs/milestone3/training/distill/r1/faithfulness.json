@@ -1,0 +1,1718 @@
+{
+  "table": {
+    "reference (gold)": {
+      "heldout_real_building": {
+        "n": 20,
+        "valid_nonempty": 20,
+        "ref_shape_iou": {
+          "n": 20,
+          "mean": 1.0,
+          "median": 1.0
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 20,
+          "mean": 0.0,
+          "median": 0.0
+        },
+        "spec_shape_iou": {
+          "n": 13,
+          "mean": 0.741,
+          "median": 0.828
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 13,
+          "mean": 31.246,
+          "median": 26.7
+        }
+      },
+      "heldout_family": {
+        "n": 10,
+        "valid_nonempty": 10,
+        "ref_shape_iou": {
+          "n": 10,
+          "mean": 1.0,
+          "median": 1.0
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 10,
+          "mean": 0.0,
+          "median": 0.0
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "heldout_building": {
+        "n": 10,
+        "valid_nonempty": 10,
+        "ref_shape_iou": {
+          "n": 10,
+          "mean": 1.0,
+          "median": 1.0
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 10,
+          "mean": 0.0,
+          "median": 0.0
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "ALL": {
+        "n": 40,
+        "valid_nonempty": 40,
+        "ref_shape_iou": {
+          "n": 40,
+          "mean": 1.0,
+          "median": 1.0
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 40,
+          "mean": 0.0,
+          "median": 0.0
+        },
+        "spec_shape_iou": {
+          "n": 13,
+          "mean": 0.741,
+          "median": 0.828
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 13,
+          "mean": 31.246,
+          "median": 26.7
+        }
+      }
+    },
+    "SmolLM2-135M FT (v1)": {
+      "heldout_real_building": {
+        "n": 20,
+        "valid_nonempty": 7,
+        "ref_shape_iou": {
+          "n": 7,
+          "mean": 0.822,
+          "median": 0.855
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 7,
+          "mean": 322.557,
+          "median": 86.0
+        },
+        "spec_shape_iou": {
+          "n": 5,
+          "mean": 0.754,
+          "median": 0.791
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 5,
+          "mean": 420.84,
+          "median": 191.3
+        }
+      },
+      "heldout_family": {
+        "n": 10,
+        "valid_nonempty": 2,
+        "ref_shape_iou": {
+          "n": 2,
+          "mean": 0.838,
+          "median": 0.838
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 2,
+          "mean": 3.95,
+          "median": 3.95
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "heldout_building": {
+        "n": 10,
+        "valid_nonempty": 3,
+        "ref_shape_iou": {
+          "n": 3,
+          "mean": 0.942,
+          "median": 0.95
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 3,
+          "mean": 42.733,
+          "median": 20.0
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "ALL": {
+        "n": 40,
+        "valid_nonempty": 12,
+        "ref_shape_iou": {
+          "n": 12,
+          "mean": 0.855,
+          "median": 0.929
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 12,
+          "mean": 199.5,
+          "median": 76.5
+        },
+        "spec_shape_iou": {
+          "n": 5,
+          "mean": 0.754,
+          "median": 0.791
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 5,
+          "mean": 420.84,
+          "median": 191.3
+        }
+      }
+    },
+    "Qwen r0 (v1)": {
+      "heldout_real_building": {
+        "n": 20,
+        "valid_nonempty": 8,
+        "ref_shape_iou": {
+          "n": 8,
+          "mean": 0.852,
+          "median": 0.949
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 8,
+          "mean": 99.338,
+          "median": 67.9
+        },
+        "spec_shape_iou": {
+          "n": 5,
+          "mean": 0.741,
+          "median": 0.765
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 5,
+          "mean": 66.92,
+          "median": 71.6
+        }
+      },
+      "heldout_family": {
+        "n": 10,
+        "valid_nonempty": 9,
+        "ref_shape_iou": {
+          "n": 9,
+          "mean": 0.797,
+          "median": 0.845
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 9,
+          "mean": 17.222,
+          "median": 3.0
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "heldout_building": {
+        "n": 10,
+        "valid_nonempty": 6,
+        "ref_shape_iou": {
+          "n": 6,
+          "mean": 0.814,
+          "median": 0.917
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 6,
+          "mean": 37.133,
+          "median": 6.95
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "ALL": {
+        "n": 40,
+        "valid_nonempty": 23,
+        "ref_shape_iou": {
+          "n": 23,
+          "mean": 0.821,
+          "median": 0.875
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 23,
+          "mean": 50.978,
+          "median": 15.2
+        },
+        "spec_shape_iou": {
+          "n": 5,
+          "mean": 0.741,
+          "median": 0.765
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 5,
+          "mean": 66.92,
+          "median": 71.6
+        }
+      }
+    },
+    "Qwen r1 (v2: v1 + distill)": {
+      "heldout_real_building": {
+        "n": 20,
+        "valid_nonempty": 14,
+        "ref_shape_iou": {
+          "n": 14,
+          "mean": 0.722,
+          "median": 0.793
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 14,
+          "mean": 72.7,
+          "median": 55.2
+        },
+        "spec_shape_iou": {
+          "n": 10,
+          "mean": 0.673,
+          "median": 0.699
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 10,
+          "mean": 59.0,
+          "median": 54.75
+        }
+      },
+      "heldout_family": {
+        "n": 10,
+        "valid_nonempty": 8,
+        "ref_shape_iou": {
+          "n": 8,
+          "mean": 0.55,
+          "median": 0.544
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 8,
+          "mean": 18.413,
+          "median": 9.15
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "heldout_building": {
+        "n": 10,
+        "valid_nonempty": 9,
+        "ref_shape_iou": {
+          "n": 9,
+          "mean": 0.711,
+          "median": 0.67
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 9,
+          "mean": 50.3,
+          "median": 41.7
+        },
+        "spec_shape_iou": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 0,
+          "mean": null,
+          "median": null
+        }
+      },
+      "ALL": {
+        "n": 40,
+        "valid_nonempty": 31,
+        "ref_shape_iou": {
+          "n": 31,
+          "mean": 0.675,
+          "median": 0.67
+        },
+        "ref_abs_aspect_err_pct": {
+          "n": 31,
+          "mean": 52.187,
+          "median": 41.7
+        },
+        "spec_shape_iou": {
+          "n": 10,
+          "mean": 0.673,
+          "median": 0.699
+        },
+        "spec_abs_aspect_err_pct": {
+          "n": 10,
+          "mean": 59.0,
+          "median": 54.75
+        }
+      }
+    }
+  },
+  "per_row": {
+    "turning-torso#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 615,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 549,
+        "ref_shape_iou": 0.833,
+        "ref_aspect_err_pct": -22.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "gherkin#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 1.0,
+        "spec_aspect_err_pct": 10.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 618,
+        "ref_shape_iou": 0.855,
+        "ref_aspect_err_pct": -71.8,
+        "spec_shape_iou": 0.791,
+        "spec_aspect_err_pct": -68.8,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 573,
+        "ref_shape_iou": 0.768,
+        "ref_aspect_err_pct": 102.0,
+        "spec_shape_iou": 0.747,
+        "spec_aspect_err_pct": 123.4,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "pisa#p0": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.806,
+        "spec_aspect_err_pct": -16.1,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 0.819,
+        "ref_aspect_err_pct": 1.6,
+        "spec_shape_iou": 0.73,
+        "spec_aspect_err_pct": -14.7,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "pantheon#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 605,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 596,
+        "ref_shape_iou": 0.525,
+        "ref_aspect_err_pct": 433.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 611,
+        "ref_shape_iou": 0.694,
+        "ref_aspect_err_pct": 148.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "bank-of-china#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 614,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 554,
+        "ref_shape_iou": 0.9,
+        "ref_aspect_err_pct": 16.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 606,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -54.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "pantheon#p0": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 605,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "turning-torso#p0": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 615,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 601,
+        "ref_shape_iou": 0.373,
+        "ref_aspect_err_pct": -67.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "brandenburg-gate#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.501,
+        "spec_aspect_err_pct": -46.8,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 605,
+        "ref_shape_iou": 0.365,
+        "ref_aspect_err_pct": -18.1,
+        "spec_shape_iou": 0.668,
+        "spec_aspect_err_pct": -56.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "chrysler#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.533,
+        "spec_aspect_err_pct": 26.7,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 609,
+        "ref_shape_iou": 0.875,
+        "ref_aspect_err_pct": -79.9,
+        "spec_shape_iou": 0.576,
+        "spec_aspect_err_pct": -74.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 597,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -34.7,
+        "spec_shape_iou": 0.529,
+        "spec_aspect_err_pct": -17.2,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "taj-mahal#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.869,
+        "spec_aspect_err_pct": 21.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 604,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 140.1,
+        "spec_shape_iou": 0.83,
+        "spec_aspect_err_pct": 191.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 606,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 22.8,
+        "spec_shape_iou": 0.848,
+        "spec_aspect_err_pct": 49.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 636,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -81.2,
+        "spec_shape_iou": 0.883,
+        "spec_aspect_err_pct": -77.2,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "brandenburg-gate#p0": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.501,
+        "spec_aspect_err_pct": -46.8,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 601,
+        "ref_shape_iou": 0.267,
+        "ref_aspect_err_pct": 665.5,
+        "spec_shape_iou": 0.463,
+        "spec_aspect_err_pct": 307.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "turning-torso#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 615,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 593,
+        "ref_shape_iou": 0.802,
+        "ref_aspect_err_pct": -86.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "taj-mahal#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.869,
+        "spec_aspect_err_pct": 21.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "taj-mahal#p0": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.869,
+        "spec_aspect_err_pct": 21.3,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 601,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 1190.8,
+        "spec_shape_iou": 0.92,
+        "spec_aspect_err_pct": 1466.4,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 0.997,
+        "ref_aspect_err_pct": -55.9,
+        "spec_shape_iou": 0.884,
+        "spec_aspect_err_pct": -46.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 0.997,
+        "ref_aspect_err_pct": -55.9,
+        "spec_shape_iou": 0.884,
+        "spec_aspect_err_pct": -46.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "brandenburg-gate#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.501,
+        "spec_aspect_err_pct": -46.8,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 606,
+        "ref_shape_iou": 0.266,
+        "ref_aspect_err_pct": 340.3,
+        "spec_shape_iou": 0.462,
+        "spec_aspect_err_pct": 134.1,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "willis#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 545,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.828,
+        "spec_aspect_err_pct": 55.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 606,
+        "ref_shape_iou": 0.522,
+        "ref_aspect_err_pct": -95.5,
+        "spec_shape_iou": 0.631,
+        "spec_aspect_err_pct": -93.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 601,
+        "ref_shape_iou": 0.653,
+        "ref_aspect_err_pct": -0.8,
+        "spec_shape_iou": 0.782,
+        "spec_aspect_err_pct": 54.4,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "willis#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 545,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.828,
+        "spec_aspect_err_pct": 55.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 596,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -81.2,
+        "spec_shape_iou": 0.765,
+        "spec_aspect_err_pct": -70.7,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 596,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -81.8,
+        "spec_shape_iou": 0.765,
+        "spec_aspect_err_pct": -71.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 603,
+        "ref_shape_iou": 0.43,
+        "ref_aspect_err_pct": -42.7,
+        "spec_shape_iou": 0.516,
+        "spec_aspect_err_pct": -10.9,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "gherkin#p1": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 613,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 1.0,
+        "spec_aspect_err_pct": 10.6,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "bank-of-china#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 614,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 567,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -9.0,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 0.84,
+        "ref_aspect_err_pct": 5.5,
+        "split_reason": "heldout_real_building",
+        "has_spec": false
+      }
+    },
+    "chrysler#p2": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "spec_shape_iou": 0.533,
+        "spec_aspect_err_pct": 26.7,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 565,
+        "ref_shape_iou": 0.902,
+        "ref_aspect_err_pct": -64.6,
+        "spec_shape_iou": 0.529,
+        "spec_aspect_err_pct": -55.1,
+        "split_reason": "heldout_real_building",
+        "has_spec": true
+      }
+    },
+    "proc-arch-0095": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 576,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 583,
+        "ref_shape_iou": 0.709,
+        "ref_aspect_err_pct": 3.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 572,
+        "ref_shape_iou": 0.505,
+        "ref_aspect_err_pct": 52.8,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0091": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 582,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 594,
+        "ref_shape_iou": 0.933,
+        "ref_aspect_err_pct": -6.3,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 0.829,
+        "ref_aspect_err_pct": -1.3,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "ref_shape_iou": 0.829,
+        "ref_aspect_err_pct": -1.3,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0088": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 627,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 0.94,
+        "ref_aspect_err_pct": -1.3,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 617,
+        "ref_shape_iou": 0.632,
+        "ref_aspect_err_pct": -10.7,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0052": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 642,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 593,
+        "ref_shape_iou": 0.845,
+        "ref_aspect_err_pct": -46.7,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0068": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 607,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 0.872,
+        "ref_aspect_err_pct": -45.6,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 616,
+        "ref_shape_iou": 0.396,
+        "ref_aspect_err_pct": -7.6,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0057": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 596,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 608,
+        "ref_shape_iou": 0.743,
+        "ref_aspect_err_pct": -1.6,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 636,
+        "ref_shape_iou": 0.727,
+        "ref_aspect_err_pct": -3.1,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0027": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 583,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 597,
+        "ref_shape_iou": 0.897,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 598,
+        "ref_shape_iou": 0.867,
+        "ref_aspect_err_pct": 3.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0017": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 621,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 566,
+        "ref_shape_iou": 0.555,
+        "ref_aspect_err_pct": 2.6,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 603,
+        "ref_shape_iou": 0.53,
+        "ref_aspect_err_pct": 46.7,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0104": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 593,
+        "ref_shape_iou": 0.647,
+        "ref_aspect_err_pct": -47.6,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 594,
+        "ref_shape_iou": 0.189,
+        "ref_aspect_err_pct": -17.7,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-arch-0098": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 544,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 602,
+        "ref_shape_iou": 0.879,
+        "ref_aspect_err_pct": -6.9,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 0.557,
+        "ref_aspect_err_pct": -5.7,
+        "split_reason": "heldout_family",
+        "has_spec": false
+      }
+    },
+    "proc-obelisk-0026": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 561,
+        "ref_shape_iou": 0.926,
+        "ref_aspect_err_pct": -6.7,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 598,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -0.8,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -0.8,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-lean-0073": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 609,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 597,
+        "ref_shape_iou": 0.874,
+        "ref_aspect_err_pct": 11.7,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 585,
+        "ref_shape_iou": 0.62,
+        "ref_aspect_err_pct": 60.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-profiled-0033": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 574,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 599,
+        "ref_shape_iou": 0.67,
+        "ref_aspect_err_pct": -41.7,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-lean-0025": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 620,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 607,
+        "ref_shape_iou": 0.621,
+        "ref_aspect_err_pct": -82.4,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-profiled-0015": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 541,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 578,
+        "ref_shape_iou": 0.803,
+        "ref_aspect_err_pct": -5.8,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-profiled-0003": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 600,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-twin-0025": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 598,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 630,
+        "ref_shape_iou": 0.329,
+        "ref_aspect_err_pct": 191.4,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 630,
+        "ref_shape_iou": 0.329,
+        "ref_aspect_err_pct": 191.4,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-lean-0092": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 603,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": false,
+        "pieces": 0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 595,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -1.5,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 612,
+        "ref_shape_iou": 0.981,
+        "ref_aspect_err_pct": -6.7,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-zigg-0017": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 597,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 650,
+        "ref_shape_iou": 0.951,
+        "ref_aspect_err_pct": 20.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 580,
+        "ref_shape_iou": 0.96,
+        "ref_aspect_err_pct": -2.2,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 597,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": -4.8,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    },
+    "proc-dome-0075": {
+      "reference (gold)": {
+        "valid": true,
+        "pieces": 598,
+        "ref_shape_iou": 1.0,
+        "ref_aspect_err_pct": 0.0,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "SmolLM2-135M FT (v1)": {
+        "valid": true,
+        "pieces": 646,
+        "ref_shape_iou": 0.95,
+        "ref_aspect_err_pct": 101.5,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r0 (v1)": {
+        "valid": true,
+        "pieces": 539,
+        "ref_shape_iou": 0.723,
+        "ref_aspect_err_pct": 15.2,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      },
+      "Qwen r1 (v2: v1 + distill)": {
+        "valid": true,
+        "pieces": 594,
+        "ref_shape_iou": 0.377,
+        "ref_aspect_err_pct": -59.1,
+        "split_reason": "heldout_building",
+        "has_spec": false
+      }
+    }
+  }
+}

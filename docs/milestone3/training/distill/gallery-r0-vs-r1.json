@@ -1,0 +1,122 @@
+[
+  {
+    "id": "gherkin#p2",
+    "Qwen r0 (v1)": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "TypeError: p.width is not a function"
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 94,
+      "pieces": 573,
+      "error": ""
+    }
+  },
+  {
+    "id": "pisa#p0",
+    "Qwen r0 (v1)": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "SyntaxError: Invalid or unexpected token"
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 93,
+      "pieces": 602,
+      "error": ""
+    }
+  },
+  {
+    "id": "chrysler#p2",
+    "Qwen r0 (v1)": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "TypeError: p.width is not a function"
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 96,
+      "pieces": 565,
+      "error": ""
+    }
+  },
+  {
+    "id": "willis#p1",
+    "Qwen r0 (v1)": {
+      "valid": true,
+      "score": 97,
+      "pieces": 606,
+      "error": ""
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 98,
+      "pieces": 601,
+      "error": ""
+    }
+  },
+  {
+    "id": "taj-mahal#p2",
+    "Qwen r0 (v1)": {
+      "valid": true,
+      "score": 95,
+      "pieces": 606,
+      "error": ""
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 98,
+      "pieces": 636,
+      "error": ""
+    }
+  },
+  {
+    "id": "bank-of-china#p1",
+    "Qwen r0 (v1)": {
+      "valid": true,
+      "score": 95,
+      "pieces": 554,
+      "error": ""
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 95,
+      "pieces": 606,
+      "error": ""
+    }
+  },
+  {
+    "id": "brandenburg-gate#p2",
+    "Qwen r0 (v1)": {
+      "valid": false,
+      "score": 0,
+      "pieces": 0,
+      "error": "SyntaxError: Invalid destructuring assignment target"
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 97,
+      "pieces": 605,
+      "error": ""
+    }
+  },
+  {
+    "id": "proc-arch-0104",
+    "Qwen r0 (v1)": {
+      "valid": true,
+      "score": 97,
+      "pieces": 593,
+      "error": ""
+    },
+    "Qwen r1 (v2, distilled)": {
+      "valid": true,
+      "score": 97,
+      "pieces": 594,
+      "error": ""
+    }
+  }
+]
