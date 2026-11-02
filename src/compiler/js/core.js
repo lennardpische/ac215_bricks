@@ -144,9 +144,13 @@
     let shapes = candidateShapes(kind, Math.floor(p / 3));
     if (opts.axis) shapes = shapes.filter(s => (opts.axis === "x" ? s.w >= s.d : s.d >= s.w)); // technic: holes along axis
 
+    // `remaining` only shrinks, so the first remaining cell in `coords` order only moves forward: a cursor keeps
+    // the origin search linear overall (a fresh find() per part was quadratic in the layer's cell count).
+    let cursor = 0;
     while (remaining.size) {
-      const origin = coords.find(([x, z]) => remaining.has(key(x, z)));
-      if (!origin) break;
+      while (cursor < coords.length && !remaining.has(key(coords[cursor][0], coords[cursor][1]))) cursor++;
+      if (cursor >= coords.length) break;
+      const origin = coords[cursor];
       const [ox, oz] = origin;
       let chosen = null;
       for (const shape of shapes) {

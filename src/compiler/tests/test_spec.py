@@ -352,3 +352,28 @@ def test_v2_schema_errors(tmp_path, spec, needle):
     r = compile_spec(tmp_path, "bad", spec, RECT, 60, expect_ok=False)
     assert r.returncode != 0
     assert needle in r.stderr, r.stderr
+
+
+# Nelson's Column's star footprint (spec-v5 aug2-gate_diag-081-nelsons-column): its four arms lie on the diagonals,
+# so two diagonal arches through the middle cut away the whole base. That used to leave a floating body whose bricks
+# were all dropped at every scale, and the scale search ground on to the finest grid (compile timeout in the gate).
+NELSON = [[1.5, 5.5], [0, 8], [5, 11], [8.5, 23.5], [6, 28.5], [8.5, 29.5], [11, 25], [23, 21.5], [28.5, 24.5], [30, 22],
+          [24.5, 19], [21.5, 6.5], [24.5, 1.5], [22, 0], [19, 5.5], [6.5, 8.5]]
+
+
+def diag_gate(top, w, h, faces=("ne", "se")):
+    return {"tiers": [{"top_m": top, "inset_m": 0}],
+            "openings": [{"face": f, "count": 1, "width_m": w, "height_m": h, "kind": "arch"} for f in faces]}
+
+
+def test_v2_diagonal_arches_that_cut_away_the_base_fail_fast(tmp_path):
+    f = tmp_path / "nelson.spec.json"
+    f.write_text(json.dumps({"name": "nelson", "height_m": 32.3, "footprint_m": NELSON, "spec": diag_gate(32.3, 13.6, 18.5)}))
+    r = subprocess.run([sys.executable, "-m", "compiler.cli", "--data-dir", str(tmp_path), "pipeline", "--spec-input", str(f),
+                        "--target", "600", "--run-id", "t"], capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0
+    assert "openings cut away the whole base" in r.stderr, r.stderr
+
+
+def test_v2_diagonal_arches_on_a_star_that_leave_legs_still_compile(tmp_path):
+    compile_v2(tmp_path, "nelson-ok", diag_gate(22, 10.7, 11.1, ("sw", "nw")), NELSON, 22)
