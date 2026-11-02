@@ -1,0 +1,462 @@
+{
+  "washington": {
+    "v2 teacher reference": {
+      "id": "real-washington#p0",
+      "valid": true,
+      "pieces": 597,
+      "shape_iou": 1.0,
+      "aspect_err_pct": -6.8,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-washington#p0",
+      "valid": true,
+      "pieces": 587,
+      "shape_iou": 1.0,
+      "aspect_err_pct": -0.3,
+      "silhouette_err": 0.352,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 1.0
+    },
+    "r4 single-shot": {
+      "id": "real-washington#p0",
+      "valid": true,
+      "pieces": 603,
+      "shape_iou": 1.0,
+      "aspect_err_pct": 12.6,
+      "silhouette_err": 0.23,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 1.0
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-washington#p0",
+      "valid": true,
+      "pieces": 587,
+      "shape_iou": 1.0,
+      "aspect_err_pct": -0.3,
+      "silhouette_err": 0.352,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 1.0
+    }
+  },
+  "flatiron": {
+    "v2 teacher reference": {
+      "id": "real-flatiron#p0",
+      "valid": true,
+      "pieces": 616,
+      "shape_iou": 0.869,
+      "aspect_err_pct": -1.9,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-flatiron#p1",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 0.968,
+      "aspect_err_pct": 4.1,
+      "silhouette_err": 0.474,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.967
+    },
+    "r4 single-shot": {
+      "id": "real-flatiron#p0",
+      "valid": true,
+      "pieces": 595,
+      "shape_iou": 0.968,
+      "aspect_err_pct": 0.2,
+      "silhouette_err": 0.073,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.945
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-flatiron#p0",
+      "valid": true,
+      "pieces": 595,
+      "shape_iou": 0.968,
+      "aspect_err_pct": 0.2,
+      "silhouette_err": 0.073,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.967
+    }
+  },
+  "transamerica": {
+    "v2 teacher reference": {
+      "id": "real-transamerica#p0",
+      "valid": true,
+      "pieces": 611,
+      "shape_iou": 0.937,
+      "aspect_err_pct": 5.0,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-transamerica#p2",
+      "valid": true,
+      "pieces": 581,
+      "shape_iou": 0.994,
+      "aspect_err_pct": -0.0,
+      "silhouette_err": 0.159,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.959
+    },
+    "r4 single-shot": {
+      "id": "real-transamerica#p1",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 0.98,
+      "aspect_err_pct": -0.3,
+      "silhouette_err": 0.168,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.942
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-transamerica#p1",
+      "valid": true,
+      "pieces": 602,
+      "shape_iou": 0.98,
+      "aspect_err_pct": -0.3,
+      "silhouette_err": 0.231,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.96
+    }
+  },
+  "hagia-sophia": {
+    "v2 teacher reference": {
+      "id": "real-hagia-sophia#p0",
+      "valid": true,
+      "pieces": 594,
+      "shape_iou": 0.884,
+      "aspect_err_pct": 6.3,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-hagia-sophia#p2",
+      "valid": true,
+      "pieces": 609,
+      "shape_iou": 0.895,
+      "aspect_err_pct": 1.8,
+      "silhouette_err": 0.059,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.851
+    },
+    "r4 single-shot": {
+      "id": "real-hagia-sophia#p0",
+      "valid": true,
+      "pieces": 593,
+      "shape_iou": 0.871,
+      "aspect_err_pct": -1.6,
+      "silhouette_err": 0.257,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.844
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-hagia-sophia#p2",
+      "valid": true,
+      "pieces": 638,
+      "shape_iou": 0.894,
+      "aspect_err_pct": -0.9,
+      "silhouette_err": 0.138,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.87
+    }
+  },
+  "willis": {
+    "v2 teacher reference": {
+      "id": "real-willis#p0",
+      "valid": true,
+      "pieces": 604,
+      "shape_iou": 0.983,
+      "aspect_err_pct": -0.5,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-willis#p1",
+      "valid": true,
+      "pieces": 603,
+      "shape_iou": 0.993,
+      "aspect_err_pct": -5.6,
+      "silhouette_err": 0.336,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.982
+    },
+    "r4 single-shot": {
+      "id": "real-willis#p2",
+      "valid": true,
+      "pieces": 610,
+      "shape_iou": 0.95,
+      "aspect_err_pct": 107.5,
+      "silhouette_err": 0.167,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.919
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-willis#p2",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 1.0,
+      "aspect_err_pct": -0.6,
+      "silhouette_err": 0.238,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.964
+    }
+  },
+  "chrysler": {
+    "v2 teacher reference": {
+      "id": "real-chrysler#p0",
+      "valid": true,
+      "pieces": 598,
+      "shape_iou": 0.833,
+      "aspect_err_pct": 8.8,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-chrysler#p2",
+      "valid": true,
+      "pieces": 602,
+      "shape_iou": 0.989,
+      "aspect_err_pct": -0.5,
+      "silhouette_err": 0.219,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.958
+    },
+    "r4 single-shot": {
+      "id": "real-chrysler#p1",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 0.918,
+      "aspect_err_pct": 5.3,
+      "silhouette_err": 0.153,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.889
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-chrysler#p0",
+      "valid": true,
+      "pieces": 602,
+      "shape_iou": 0.958,
+      "aspect_err_pct": -2.8,
+      "silhouette_err": 0.241,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.93
+    }
+  },
+  "gherkin": {
+    "v2 teacher reference": {
+      "id": "real-gherkin#p0",
+      "valid": true,
+      "pieces": 591,
+      "shape_iou": 0.907,
+      "aspect_err_pct": -4.9,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-gherkin#p0",
+      "valid": true,
+      "pieces": 608,
+      "shape_iou": 0.966,
+      "aspect_err_pct": -1.3,
+      "silhouette_err": 0.33,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.962
+    },
+    "r4 single-shot": {
+      "id": "real-gherkin#p0",
+      "valid": true,
+      "pieces": 598,
+      "shape_iou": 0.946,
+      "aspect_err_pct": -4.8,
+      "silhouette_err": 0.279,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.903
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-gherkin#p0",
+      "valid": true,
+      "pieces": 650,
+      "shape_iou": 0.96,
+      "aspect_err_pct": -1.8,
+      "silhouette_err": 0.515,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.932
+    }
+  },
+  "pisa": {
+    "v2 teacher reference": {
+      "id": "real-pisa#p0",
+      "valid": true,
+      "pieces": 597,
+      "shape_iou": 0.903,
+      "aspect_err_pct": -18.4,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-pisa#p2",
+      "valid": true,
+      "pieces": 568,
+      "shape_iou": 0.967,
+      "aspect_err_pct": -0.4,
+      "silhouette_err": 0.36,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.952
+    },
+    "r4 single-shot": {
+      "id": "real-pisa#p2",
+      "valid": true,
+      "pieces": 586,
+      "shape_iou": 0.927,
+      "aspect_err_pct": 2.8,
+      "silhouette_err": 0.223,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.89
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-pisa#p0",
+      "valid": true,
+      "pieces": 586,
+      "shape_iou": 0.97,
+      "aspect_err_pct": -0.2,
+      "silhouette_err": 0.161,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.959
+    }
+  },
+  "brandenburg-gate": {
+    "v2 teacher reference": {
+      "id": "real-brandenburg#p0",
+      "valid": true,
+      "pieces": 602,
+      "shape_iou": 0.968,
+      "aspect_err_pct": -1.5,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-brandenburg#p1",
+      "valid": true,
+      "pieces": 595,
+      "shape_iou": 0.978,
+      "aspect_err_pct": 0.1,
+      "silhouette_err": 0.508,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.969
+    },
+    "r4 single-shot": {
+      "id": "real-brandenburg#p0",
+      "valid": true,
+      "pieces": 601,
+      "shape_iou": 0.975,
+      "aspect_err_pct": -0.9,
+      "silhouette_err": 0.435,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.956
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-brandenburg#p0",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 0.975,
+      "aspect_err_pct": -0.9,
+      "silhouette_err": 0.335,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.963
+    }
+  },
+  "taj-mahal": {
+    "v2 teacher reference": {
+      "id": "real-taj-mahal#p0",
+      "valid": true,
+      "pieces": 597,
+      "shape_iou": 0.977,
+      "aspect_err_pct": -0.9,
+      "silhouette_err": null
+    },
+    "r3 best-of-8": {
+      "id": "real-taj-mahal#p0",
+      "valid": true,
+      "pieces": 615,
+      "shape_iou": 0.985,
+      "aspect_err_pct": -0.5,
+      "silhouette_err": 0.194,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.985
+    },
+    "r4 single-shot": {
+      "id": "real-taj-mahal#p0",
+      "valid": true,
+      "pieces": 600,
+      "shape_iou": 0.977,
+      "aspect_err_pct": -0.9,
+      "silhouette_err": 0.159,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.967
+    },
+    "r4 best-of-8 (keyword rerank)": {
+      "id": "real-taj-mahal#p0",
+      "valid": true,
+      "pieces": 602,
+      "shape_iou": 0.985,
+      "aspect_err_pct": -1.4,
+      "silhouette_err": 0.27,
+      "error": "",
+      "n_outputs": 3,
+      "n_valid": 3,
+      "mean_shape_iou_all": 0.969
+    }
+  }
+}
