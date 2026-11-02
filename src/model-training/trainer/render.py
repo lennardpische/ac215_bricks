@@ -35,6 +35,8 @@ def ldraw_colors(path: Path = COLORS_JS) -> dict[int, str]:
 
 def _shade(hexc: str, f: float) -> tuple:
     r, g, b = (int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    if min(r, g, b) > 0.9:          # white / trans-clear: keep it visible on a white page
+        r, g, b = r * 0.9, g * 0.9, b * 0.92
     return (r * f, g * f, b * f)
 
 
