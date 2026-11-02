@@ -1,0 +1,13 @@
+{
+  "data_version": "spec-v5",
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "dtype": "bf16",
+  "max_length": 912,
+  "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05,
+  "max_steps": 330, "max_train_minutes": 90, "batch_size": 1, "grad_accum": 8,
+  "gradient_checkpointing": true,
+  "learning_rate": 2e-4, "warmup_ratio": 0.05, "lr_scheduler": "cosine",
+  "logging_steps": 10, "eval_steps": 75,
+  "n_samples": 0,
+  "run_name": "qwen35-08b-spec-v5-e1", "target_modules": "all-linear"
+}

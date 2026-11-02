@@ -1,0 +1,13 @@
+{
+  "data_version": "spec-v5-f50",
+  "base_model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "dtype": "bf16",
+  "max_length": 912,
+  "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05,
+  "max_steps": 300, "max_train_minutes": 90, "batch_size": 1, "grad_accum": 8,
+  "gradient_checkpointing": true,
+  "learning_rate": 2e-4, "warmup_ratio": 0.05, "lr_scheduler": "cosine",
+  "logging_steps": 10, "eval_steps": 75,
+  "n_samples": 0,
+  "run_name": "qwen05-spec-v5-f50"
+}
