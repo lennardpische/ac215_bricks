@@ -19,6 +19,7 @@ import subprocess
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -40,6 +41,10 @@ program source you send, or (when enabled) from a building name via the LLM gene
 
 app = FastAPI(title="BrickedUp", version="1.0.0", description=DESCRIPTION)
 app.add_middleware(obs.ObservabilityMiddleware)
+# The frontend is a separate service (src/frontend-app), so the browser calls this API from another origin. Only the
+# origins in ALLOWED_ORIGINS may; added last so it runs first and answers preflight (OPTIONS) requests itself.
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins(), allow_methods=["GET", "POST"],
+                   allow_headers=["Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 ERRORS = {code: {"model": ErrorResponse, "description": text} for code, text in {

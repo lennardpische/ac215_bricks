@@ -16,6 +16,8 @@ GENERATOR_TIMEOUT   seconds one generator run may take (default 900)
 LOG_FORMAT          json (default; Cloud Logging structured logs) or text (for reading on a laptop)
 LOG_LEVEL           INFO (default), DEBUG, WARNING, ...
 GOOGLE_CLOUD_PROJECT  when set, trace ids are written in Cloud Logging's projects/<p>/traces/<id> form
+ALLOWED_ORIGINS     comma-separated browser origins allowed to call the API (CORS): the frontend's address, e.g.
+                    http://localhost:3000 locally, its Cloud Run URL in the cloud. Default http://localhost:3000
 """
 
 import os
@@ -80,6 +82,11 @@ def log_format() -> str:
 
 def log_level() -> str:
     return os.environ.get("LOG_LEVEL", "INFO").upper()
+
+
+def allowed_origins() -> list[str]:
+    raw = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000")
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
 
 
 def gcp_project() -> str | None:
