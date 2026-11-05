@@ -262,10 +262,16 @@ def train(cfg: TrainConfig) -> dict:
             if not aborted["reason"] and self._swap_exceeded(state):
                 raise MemoryError(aborted["reason"])
 
+    # transformers 5 removed warmup_ratio; compute the same number of warmup steps ourselves
+    import math
+
+    total_steps = cfg.max_steps if cfg.max_steps > 0 else math.ceil(
+        math.ceil(len(train_enc) / cfg.batch_size) / cfg.grad_accum * cfg.epochs)
+    warmup_steps = int(math.ceil(cfg.warmup_ratio * total_steps))
     targs = TrainingArguments(
         output_dir=str(out / "checkpoints"), run_name=cfg.run_name, num_train_epochs=cfg.epochs, max_steps=cfg.max_steps,
         per_device_train_batch_size=cfg.batch_size, per_device_eval_batch_size=cfg.batch_size,
-        gradient_accumulation_steps=cfg.grad_accum, learning_rate=cfg.learning_rate, warmup_ratio=cfg.warmup_ratio,
+        gradient_accumulation_steps=cfg.grad_accum, learning_rate=cfg.learning_rate, warmup_steps=warmup_steps,
         weight_decay=cfg.weight_decay, lr_scheduler_type=cfg.lr_scheduler, logging_steps=cfg.logging_steps,
         eval_strategy="steps" if val_enc else "no", eval_steps=cfg.eval_steps, save_strategy="no",
         bf16=device == "cuda" and torch.cuda.is_bf16_supported(), report_to=["wandb"] if use_wandb else [],
