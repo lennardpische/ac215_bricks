@@ -1,8 +1,9 @@
-// React wrapper around the 3D stage: creates it once for its <div>, and hands it each new scene to show.
+// React wrapper around the 3D stage: creates it once for its <div>, hands it each new scene to show, and moves the
+// scene to the player's step.
 import { useEffect, useRef } from "react";
 import { BrickStage } from "../viewer/scene.js";
 
-export default function Viewer({ scene, message }) {
+export default function Viewer({ scene, step, message }) {
   const holder = useRef(null);
   const stage = useRef(null);
 
@@ -14,9 +15,18 @@ export default function Viewer({ scene, message }) {
 
   useEffect(() => {
     if (!stage.current) return;
-    if (scene) stage.current.show(scene.object, scene.box);
-    else stage.current.clear();
+    if (scene) {
+      stage.current.show(scene.object, scene.box);
+      stage.current.onFrame = scene.tick;
+    } else {
+      stage.current.clear();
+      stage.current.onFrame = null;
+    }
   }, [scene]);
+
+  useEffect(() => {
+    if (scene && step != null) scene.setStep(step);
+  }, [scene, step]);
 
   return (
     <div className="viewer" ref={holder}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getFile, getHealth, getModels, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
+import BuildPlayer from "./components/BuildPlayer.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
@@ -13,6 +14,8 @@ export default function App() {
   const [choice, setChoice] = useState({ engine: "studio", building: "", target: 1500 });
   const [result, setResult] = useState(null);
   const [scene, setScene] = useState(null);
+  const [model, setModel] = useState(null);      // the studio model.json, for the build player
+  const [step, setStep] = useState(null);         // build player position: steps done (scene.total = finished)
   const [buildError, setBuildError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,13 +34,20 @@ export default function App() {
     setBusy(true);
     setBuildError(null);
     setScene(null);
+    setModel(null);
     try {
       const body = { engine: choice.engine, building: choice.building };
       if (choice.engine === "massing") body.target = choice.target;
       const summary = await predict(body);
       setResult(summary);
       // The summary has the scores; the parts themselves are in model.json (a few MB for a studio landmark).
-      if (summary.engine === "studio") setScene(buildStudio(await getFile(summary.files.model)));
+      if (summary.engine === "studio") {
+        const json = await getFile(summary.files.model);
+        const built = buildStudio(json);
+        setModel(json);
+        setStep(built.total);           // open on the finished model; the player rebuilds it from step 0
+        setScene(built);
+      }
     } catch (err) {
       setBuildError(err);
     } finally {
@@ -72,7 +82,8 @@ export default function App() {
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}
-          <Viewer scene={scene} message={message} />
+          <Viewer scene={scene} step={step} message={message} />
+          {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
         </section>
         {result && !busy && <Summary result={result} />}
       </main>
