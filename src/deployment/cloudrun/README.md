@@ -1,13 +1,15 @@
 # api-service on Cloud Run
 
 > **Status: deployed, not yet public (Lenny, 5 Nov 2026).** `deploy.sh setup` and `deploy.sh all` ran from an
-> Editor account on `ac215-bricks`. Cloud Build built `api-service:485ce2e` (build 91508444, 9 min 44 s) and
+> Editor account on `ac215-bricks`. Cloud Build built `api-service:485ce2e` (regional build `759fc6a5`, 15:02 local; the trainer image for Vertex was a separate global build, `91508444`) and
 > `brickedup-api` revision `brickedup-api-00001-rx6` is serving at
 > https://brickedup-api-ht7p3a5zja-uc.a.run.app. `/health` answers 200 with an identity token
 > (`curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" <url>/health`). Anonymous calls get 403
 > because the `allUsers` invoker binding needs a role Editor does not have (Owner or Run Admin); until that is
-> granted, use the token or `gcloud run services proxy`. Still to do here: public access, canary/rollback run,
-> `deploy.sh monitoring`. Screenshots: `docs/milestone3/screenshots/`.
+> granted, use the token or `gcloud run services proxy`. Live evidence: `evidence/m3-cloudrun-live.txt` (service, revisions, 403 anonymous / 200 with token, `/docs`
+> 200) and `evidence/m3-cloudrun-predict.txt` (`POST /api/v1/predict` washington: 1,455 pieces, score 95, valid, 15 s
+> cold). Monitoring objects are created by `../monitoring/create.sh` (Editor is enough; the uptime check waits for
+> public access). Still to do here: public access, canary/rollback run. Screenshots: `docs/milestone3/screenshots/`.
 
 | File | What it is |
 |---|---|
