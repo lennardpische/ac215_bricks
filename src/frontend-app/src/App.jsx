@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { getHealth, getModels, predict } from "./api.js";
+import { getFile, getHealth, getModels, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
+import Viewer from "./components/Viewer.jsx";
+import { buildStudio } from "./viewer/studio.js";
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -10,6 +12,7 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [choice, setChoice] = useState({ engine: "studio", building: "", target: 1500 });
   const [result, setResult] = useState(null);
+  const [scene, setScene] = useState(null);
   const [buildError, setBuildError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,16 +30,25 @@ export default function App() {
   async function build() {
     setBusy(true);
     setBuildError(null);
+    setScene(null);
     try {
       const body = { engine: choice.engine, building: choice.building };
       if (choice.engine === "massing") body.target = choice.target;
-      setResult(await predict(body));
+      const summary = await predict(body);
+      setResult(summary);
+      // The summary has the scores; the parts themselves are in model.json (a few MB for a studio landmark).
+      if (summary.engine === "studio") setScene(buildStudio(await getFile(summary.files.model)));
     } catch (err) {
       setBuildError(err);
     } finally {
       setBusy(false);
     }
   }
+
+  let message = null;
+  if (busy) message = "Building… (a studio landmark takes a few seconds the first time)";
+  else if (!result && !buildError) message = "Pick a building and press Build.";
+  else if (result && !scene && result.engine !== "studio") message = "The 3D view for massing models comes next.";
 
   return (
     <div className="app">
@@ -53,15 +65,14 @@ export default function App() {
                   onBuild={build} />
         )}
         <section className="panel stage">
-          {busy && <p className="muted">Building… (a studio landmark takes a few seconds the first time)</p>}
+          {result && !busy && <h2 className="model-title">{result.name}</h2>}
           {buildError && (
             <div className="error">
               <p>{buildError.message}</p>
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}
-          {!busy && !buildError && result && <h2 className="model-title">{result.name}</h2>}
-          {!busy && !buildError && !result && <p className="muted">Pick a building and press Build.</p>}
+          <Viewer scene={scene} message={message} />
         </section>
         {result && !busy && <Summary result={result} />}
       </main>
