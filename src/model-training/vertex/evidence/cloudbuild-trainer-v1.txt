@@ -1,0 +1,629 @@
+----------------------------- REMOTE BUILD OUTPUT ------------------------------
+starting build "91508444-05cd-4705-ac5a-b951dbadfd12" using release legacy
+
+FETCHSOURCE
+Fetching storage object: gs://ac215-bricks_cloudbuild/source/1793909382.308238-f9c1adca5f45439f98ae269be177e77c.tgz#1793909405927796
+Copying gs://ac215-bricks_cloudbuild/source/1793909382.308238-f9c1adca5f45439f98ae269be177e77c.tgz#1793909405927796...
+/ [0 files][    0.0 B/ 11.4 MiB]                                                / [1 files][ 11.4 MiB/ 11.4 MiB]                                                
+Operation completed over 1 objects/11.4 MiB.                                     
+BUILD
+Already have image (with digest): gcr.io/cloud-builders/docker
+Sending build context to Docker daemon  41.16MB
+Step 1/15 : FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+12.4.1-runtime-ubuntu22.04: Pulling from nvidia/cuda
+3c645031de29: Pulling fs layer
+0d6448aff889: Pulling fs layer
+0a7674e3e8fe: Pulling fs layer
+b71b637b97c5: Pulling fs layer
+56dc85502937: Pulling fs layer
+ec6d5f6c9ed9: Pulling fs layer
+47b8539d532f: Pulling fs layer
+fd9cc1ad8dee: Pulling fs layer
+83525caeeb35: Pulling fs layer
+fd9cc1ad8dee: Waiting
+83525caeeb35: Waiting
+47b8539d532f: Waiting
+b71b637b97c5: Verifying Checksum
+b71b637b97c5: Download complete
+56dc85502937: Verifying Checksum
+56dc85502937: Download complete
+0d6448aff889: Verifying Checksum
+0d6448aff889: Download complete
+3c645031de29: Verifying Checksum
+3c645031de29: Download complete
+fd9cc1ad8dee: Verifying Checksum
+fd9cc1ad8dee: Download complete
+0a7674e3e8fe: Verifying Checksum
+0a7674e3e8fe: Download complete
+47b8539d532f: Verifying Checksum
+47b8539d532f: Download complete
+83525caeeb35: Download complete
+3c645031de29: Pull complete
+0d6448aff889: Pull complete
+0a7674e3e8fe: Pull complete
+b71b637b97c5: Pull complete
+56dc85502937: Pull complete
+ec6d5f6c9ed9: Verifying Checksum
+ec6d5f6c9ed9: Download complete
+ec6d5f6c9ed9: Pull complete
+47b8539d532f: Pull complete
+fd9cc1ad8dee: Pull complete
+83525caeeb35: Pull complete
+Digest: sha256:517da2300c184c9999ec203c2665244bdebd3578d12fcc7065e83667932643d9
+Status: Downloaded newer image for nvidia/cuda:12.4.1-runtime-ubuntu22.04
+ ---> a112cf8dd3c2
+Step 2/15 : ENV DEBIAN_FRONTEND=noninteractive     PYTHONUNBUFFERED=1     UV_COMPILE_BYTECODE=1     UV_LINK_MODE=copy     UV_PYTHON_INSTALL_DIR=/opt/python     HF_HOME=/tmp/hf     DATA_DIR=/gcs/brickedup-data/data     COMPILER_DIR=/app/compiler
+ ---> Running in 7b16d3c268cf
+Removing intermediate container 7b16d3c268cf
+ ---> 1b6ac3e51e34
+Step 3/15 : RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash -     && apt-get install -y --no-install-recommends nodejs     && rm -rf /var/lib/apt/lists/*
+ ---> Running in e23413c1fbac
+Get:1 https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64  InRelease [1578 B]
+Get:2 http://security.ubuntu.com/ubuntu jammy-security InRelease [129 kB]
+Get:3 https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64  Packages [3201 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy InRelease [270 kB]
+Get:5 http://security.ubuntu.com/ubuntu jammy-security/multiverse amd64 Packages [96.8 kB]
+Get:6 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages [4469 kB]
+Get:7 http://security.ubuntu.com/ubuntu jammy-security/restricted amd64 Packages [8002 kB]
+Get:8 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [128 kB]
+Get:9 http://security.ubuntu.com/ubuntu jammy-security/universe amd64 Packages [1328 kB]
+Get:10 http://archive.ubuntu.com/ubuntu jammy-backports InRelease [127 kB]
+Get:11 http://archive.ubuntu.com/ubuntu jammy/universe amd64 Packages [17.5 MB]
+Get:12 http://archive.ubuntu.com/ubuntu jammy/main amd64 Packages [1792 kB]
+Get:13 http://archive.ubuntu.com/ubuntu jammy/restricted amd64 Packages [164 kB]
+Get:14 http://archive.ubuntu.com/ubuntu jammy/multiverse amd64 Packages [266 kB]
+Get:15 http://archive.ubuntu.com/ubuntu jammy-updates/multiverse amd64 Packages [104 kB]
+Get:16 http://archive.ubuntu.com/ubuntu jammy-updates/universe amd64 Packages [1631 kB]
+Get:17 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages [4796 kB]
+Get:18 http://archive.ubuntu.com/ubuntu jammy-updates/restricted amd64 Packages [8289 kB]
+Get:19 http://archive.ubuntu.com/ubuntu jammy-backports/main amd64 Packages [82.9 kB]
+Get:20 http://archive.ubuntu.com/ubuntu jammy-backports/universe amd64 Packages [35.6 kB]
+Fetched 52.4 MB in 4s (14.2 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  libbrotli1 libcurl4 libnghttp2-14 libpsl5 librtmp1 libssh-4
+Recommended packages:
+  publicsuffix
+The following NEW packages will be installed:
+  curl libbrotli1 libcurl4 libnghttp2-14 libpsl5 librtmp1 libssh-4
+The following packages will be upgraded:
+  ca-certificates
+1 upgraded, 7 newly installed, 0 to remove and 74 not upgraded.
+Need to get 1325 kB of archives.
+After this operation, 2976 kB of additional disk space will be used.
+Get:1 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 ca-certificates all 20260816ubuntu0.22.04.2 [140 kB]
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libnghttp2-14 amd64 1.43.0-1ubuntu0.4 [76.9 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy/main amd64 libpsl5 amd64 0.21.0-1.2build2 [58.4 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libbrotli1 amd64 1.0.9-2ubuntu0.1 [315 kB]
+Get:5 http://archive.ubuntu.com/ubuntu jammy/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2build4 [58.2 kB]
+Get:6 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libssh-4 amd64 0.9.6-2ubuntu0.22.04.8 [189 kB]
+Get:7 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libcurl4 amd64 7.81.0-1ubuntu1.30 [293 kB]
+Get:8 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 curl amd64 7.81.0-1ubuntu1.30 [194 kB]
+[91mdebconf: delaying package configuration, since apt-utils is not installed
+[0mFetched 1325 kB in 1s (943 kB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5316 files and directories currently installed.)
+Preparing to unpack .../0-ca-certificates_20260816ubuntu0.22.04.2_all.deb ...
+Unpacking ca-certificates (20260816ubuntu0.22.04.2) over (20230311ubuntu0.22.04.1) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../1-libnghttp2-14_1.43.0-1ubuntu0.4_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.43.0-1ubuntu0.4) ...
+Selecting previously unselected package libpsl5:amd64.
+Preparing to unpack .../2-libpsl5_0.21.0-1.2build2_amd64.deb ...
+Unpacking libpsl5:amd64 (0.21.0-1.2build2) ...
+Selecting previously unselected package libbrotli1:amd64.
+Preparing to unpack .../3-libbrotli1_1.0.9-2ubuntu0.1_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.0.9-2ubuntu0.1) ...
+Selecting previously unselected package librtmp1:amd64.
+Preparing to unpack .../4-librtmp1_2.4+20151223.gitfa8646d.1-2build4_amd64.deb ...
+Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2build4) ...
+Selecting previously unselected package libssh-4:amd64.
+Preparing to unpack .../5-libssh-4_0.9.6-2ubuntu0.22.04.8_amd64.deb ...
+Unpacking libssh-4:amd64 (0.9.6-2ubuntu0.22.04.8) ...
+Selecting previously unselected package libcurl4:amd64.
+Preparing to unpack .../6-libcurl4_7.81.0-1ubuntu1.30_amd64.deb ...
+Unpacking libcurl4:amd64 (7.81.0-1ubuntu1.30) ...
+Selecting previously unselected package curl.
+Preparing to unpack .../7-curl_7.81.0-1ubuntu1.30_amd64.deb ...
+Unpacking curl (7.81.0-1ubuntu1.30) ...
+Setting up libpsl5:amd64 (0.21.0-1.2build2) ...
+Setting up libbrotli1:amd64 (1.0.9-2ubuntu0.1) ...
+Setting up libnghttp2-14:amd64 (1.43.0-1ubuntu0.4) ...
+Setting up ca-certificates (20260816ubuntu0.22.04.2) ...
+Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2build4) ...
+Setting up libssh-4:amd64 (0.9.6-2ubuntu0.22.04.8) ...
+Setting up libcurl4:amd64 (7.81.0-1ubuntu1.30) ...
+Setting up curl (7.81.0-1ubuntu1.30) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.6) ...
+Processing triggers for ca-certificates (20260816ubuntu0.22.04.2) ...
+Updating certificates in /etc/ssl/certs...
+rehash: warning: skipping ca-certificates.crt,it does not contain exactly one certificate or CRL
+27 added, 44 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+[38;5;79m2026-11-05 20:11:41 - Installing pre-requisites[0m
+[91m
+WARNING: apt does not have a stable CLI interface. Use with caution in scripts.
+
+[0mHit:1 https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64  InRelease
+Hit:2 http://archive.ubuntu.com/ubuntu jammy InRelease
+Hit:3 http://security.ubuntu.com/ubuntu jammy-security InRelease
+Hit:4 http://archive.ubuntu.com/ubuntu jammy-updates InRelease
+Hit:5 http://archive.ubuntu.com/ubuntu jammy-backports InRelease
+Reading package lists...
+Building dependency tree...
+Reading state information...
+74 packages can be upgraded. Run 'apt list --upgradable' to see them.
+[91m
+WARNING: apt does not have a stable CLI interface. Use with caution in scripts.
+
+[0mReading package lists...
+Building dependency tree...
+Reading state information...
+ca-certificates is already the newest version (20260816ubuntu0.22.04.2).
+curl is already the newest version (7.81.0-1ubuntu1.30).
+The following additional packages will be installed:
+  dirmngr gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client gpg-wks-server
+  gpgconf gpgsm gpgv
+Suggested packages:
+  dbus-user-session libpam-systemd pinentry-gnome3 tor parcimonie xloadimage
+  scdaemon
+The following NEW packages will be installed:
+  apt-transport-https
+The following packages will be upgraded:
+  dirmngr gnupg gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client
+  gpg-wks-server gpgconf gpgsm gpgv
+11 upgraded, 1 newly installed, 0 to remove and 63 not upgraded.
+Need to get 2410 kB of archives.
+After this operation, 170 kB of additional disk space will be used.
+Get:1 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpg-wks-client amd64 2.2.27-3ubuntu2.5 [62.7 kB]
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 dirmngr amd64 2.2.27-3ubuntu2.5 [293 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpg-wks-server amd64 2.2.27-3ubuntu2.5 [57.6 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gnupg-utils amd64 2.2.27-3ubuntu2.5 [309 kB]
+Get:5 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpg-agent amd64 2.2.27-3ubuntu2.5 [209 kB]
+Get:6 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpg amd64 2.2.27-3ubuntu2.5 [519 kB]
+Get:7 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpgconf amd64 2.2.27-3ubuntu2.5 [94.3 kB]
+Get:8 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gnupg-l10n all 2.2.27-3ubuntu2.5 [54.5 kB]
+Get:9 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gnupg all 2.2.27-3ubuntu2.5 [315 kB]
+Get:10 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpgsm amd64 2.2.27-3ubuntu2.5 [197 kB]
+Get:11 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 gpgv amd64 2.2.27-3ubuntu2.5 [137 kB]
+Get:12 http://archive.ubuntu.com/ubuntu jammy-updates/universe amd64 apt-transport-https all 2.4.15ubuntu0.1 [163 kB]
+[91mdebconf: delaying package configuration, since apt-utils is not installed
+[0mFetched 2410 kB in 1s (1821 kB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5347 files and directories currently installed.)
+Preparing to unpack .../00-gpg-wks-client_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpg-wks-client (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../01-dirmngr_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking dirmngr (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../02-gpg-wks-server_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpg-wks-server (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../03-gnupg-utils_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gnupg-utils (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../04-gpg-agent_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpg-agent (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../05-gpg_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpg (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../06-gpgconf_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpgconf (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../07-gnupg-l10n_2.2.27-3ubuntu2.5_all.deb ...
+Unpacking gnupg-l10n (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../08-gnupg_2.2.27-3ubuntu2.5_all.deb ...
+Unpacking gnupg (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../09-gpgsm_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpgsm (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Preparing to unpack .../10-gpgv_2.2.27-3ubuntu2.5_amd64.deb ...
+Unpacking gpgv (2.2.27-3ubuntu2.5) over (2.2.27-3ubuntu2.1) ...
+Setting up gpgv (2.2.27-3ubuntu2.5) ...
+Selecting previously unselected package apt-transport-https.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5347 files and directories currently installed.)
+Preparing to unpack .../apt-transport-https_2.4.15ubuntu0.1_all.deb ...
+Unpacking apt-transport-https (2.4.15ubuntu0.1) ...
+Setting up apt-transport-https (2.4.15ubuntu0.1) ...
+Setting up gnupg-l10n (2.2.27-3ubuntu2.5) ...
+Setting up gpgconf (2.2.27-3ubuntu2.5) ...
+Setting up gpg (2.2.27-3ubuntu2.5) ...
+Setting up gnupg-utils (2.2.27-3ubuntu2.5) ...
+Setting up gpg-agent (2.2.27-3ubuntu2.5) ...
+Setting up gpgsm (2.2.27-3ubuntu2.5) ...
+Setting up dirmngr (2.2.27-3ubuntu2.5) ...
+Setting up gpg-wks-server (2.2.27-3ubuntu2.5) ...
+Setting up gpg-wks-client (2.2.27-3ubuntu2.5) ...
+Setting up gnupg (2.2.27-3ubuntu2.5) ...
+[91m
+WARNING: apt does not have a stable CLI interface. Use with caution in scripts.
+
+[0mGet:1 https://deb.nodesource.com/node_20.x nodistro InRelease [12.1 kB]
+Hit:2 https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64  InRelease
+Get:3 https://deb.nodesource.com/node_20.x nodistro/main amd64 Packages [14.7 kB]
+Hit:4 http://archive.ubuntu.com/ubuntu jammy InRelease
+Hit:5 http://security.ubuntu.com/ubuntu jammy-security InRelease
+Hit:6 http://archive.ubuntu.com/ubuntu jammy-updates InRelease
+Hit:7 http://archive.ubuntu.com/ubuntu jammy-backports InRelease
+Fetched 26.8 kB in 1s (39.7 kB/s)
+Reading package lists...
+Building dependency tree...
+Reading state information...
+63 packages can be upgraded. Run 'apt list --upgradable' to see them.
+[1;34m2026-11-05 20:11:51 - Repository configured successfully.[0m
+[38;5;79m2026-11-05 20:11:51 - To install Node.js, run: apt install nodejs -y[0m
+[38;5;79m2026-11-05 20:11:51 - You can use N|solid Runtime as a node.js alternative[0m
+[1;32m2026-11-05 20:11:51 - To install N|solid Runtime, run: apt install nsolid -y 
+[0m
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  libexpat1 libmpdec3 libpython3-stdlib libpython3.10-minimal
+  libpython3.10-stdlib media-types python3 python3-minimal python3.10
+  python3.10-minimal
+Suggested packages:
+  python3-doc python3-tk python3-venv python3.10-venv python3.10-doc binutils
+  binfmt-support
+The following NEW packages will be installed:
+  libexpat1 libmpdec3 libpython3-stdlib libpython3.10-minimal
+  libpython3.10-stdlib media-types nodejs python3 python3-minimal python3.10
+  python3.10-minimal
+0 upgraded, 11 newly installed, 0 to remove and 63 not upgraded.
+Need to get 37.9 MB of archives.
+After this operation, 218 MB of additional disk space will be used.
+Get:1 https://deb.nodesource.com/node_20.x nodistro/main amd64 nodejs amd64 20.20.2-1nodesource1 [32.2 MB]
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libpython3.10-minimal amd64 3.10.12-1~22.04.18 [817 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libexpat1 amd64 2.4.7-1ubuntu0.9 [96.9 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 python3.10-minimal amd64 3.10.12-1~22.04.18 [2277 kB]
+Get:5 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 python3-minimal amd64 3.10.6-1~22.04.1 [24.3 kB]
+Get:6 http://archive.ubuntu.com/ubuntu jammy/main amd64 media-types all 7.0.0 [25.5 kB]
+Get:7 http://archive.ubuntu.com/ubuntu jammy/main amd64 libmpdec3 amd64 2.5.1-2build2 [86.8 kB]
+Get:8 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libpython3.10-stdlib amd64 3.10.12-1~22.04.18 [1850 kB]
+Get:9 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 python3.10 amd64 3.10.12-1~22.04.18 [508 kB]
+Get:10 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libpython3-stdlib amd64 3.10.6-1~22.04.1 [6812 B]
+Get:11 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 python3 amd64 3.10.6-1~22.04.1 [22.8 kB]
+[91mdebconf: delaying package configuration, since apt-utils is not installed
+[0mFetched 37.9 MB in 2s (22.9 MB/s)
+Selecting previously unselected package libpython3.10-minimal:amd64.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5351 files and directories currently installed.)
+Preparing to unpack .../libpython3.10-minimal_3.10.12-1~22.04.18_amd64.deb ...
+Unpacking libpython3.10-minimal:amd64 (3.10.12-1~22.04.18) ...
+Selecting previously unselected package libexpat1:amd64.
+Preparing to unpack .../libexpat1_2.4.7-1ubuntu0.9_amd64.deb ...
+Unpacking libexpat1:amd64 (2.4.7-1ubuntu0.9) ...
+Selecting previously unselected package python3.10-minimal.
+Preparing to unpack .../python3.10-minimal_3.10.12-1~22.04.18_amd64.deb ...
+Unpacking python3.10-minimal (3.10.12-1~22.04.18) ...
+Setting up libpython3.10-minimal:amd64 (3.10.12-1~22.04.18) ...
+Setting up libexpat1:amd64 (2.4.7-1ubuntu0.9) ...
+Setting up python3.10-minimal (3.10.12-1~22.04.18) ...
+Selecting previously unselected package python3-minimal.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5655 files and directories currently installed.)
+Preparing to unpack .../0-python3-minimal_3.10.6-1~22.04.1_amd64.deb ...
+Unpacking python3-minimal (3.10.6-1~22.04.1) ...
+Selecting previously unselected package media-types.
+Preparing to unpack .../1-media-types_7.0.0_all.deb ...
+Unpacking media-types (7.0.0) ...
+Selecting previously unselected package libmpdec3:amd64.
+Preparing to unpack .../2-libmpdec3_2.5.1-2build2_amd64.deb ...
+Unpacking libmpdec3:amd64 (2.5.1-2build2) ...
+Selecting previously unselected package libpython3.10-stdlib:amd64.
+Preparing to unpack .../3-libpython3.10-stdlib_3.10.12-1~22.04.18_amd64.deb ...
+Unpacking libpython3.10-stdlib:amd64 (3.10.12-1~22.04.18) ...
+Selecting previously unselected package python3.10.
+Preparing to unpack .../4-python3.10_3.10.12-1~22.04.18_amd64.deb ...
+Unpacking python3.10 (3.10.12-1~22.04.18) ...
+Selecting previously unselected package libpython3-stdlib:amd64.
+Preparing to unpack .../5-libpython3-stdlib_3.10.6-1~22.04.1_amd64.deb ...
+Unpacking libpython3-stdlib:amd64 (3.10.6-1~22.04.1) ...
+Setting up python3-minimal (3.10.6-1~22.04.1) ...
+Selecting previously unselected package python3.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6057 files and directories currently installed.)
+Preparing to unpack .../python3_3.10.6-1~22.04.1_amd64.deb ...
+Unpacking python3 (3.10.6-1~22.04.1) ...
+Selecting previously unselected package nodejs.
+Preparing to unpack .../nodejs_20.20.2-1nodesource1_amd64.deb ...
+Unpacking nodejs (20.20.2-1nodesource1) ...
+Setting up media-types (7.0.0) ...
+Setting up libmpdec3:amd64 (2.5.1-2build2) ...
+Setting up libpython3.10-stdlib:amd64 (3.10.12-1~22.04.18) ...
+Setting up libpython3-stdlib:amd64 (3.10.6-1~22.04.1) ...
+Setting up python3.10 (3.10.12-1~22.04.18) ...
+Setting up python3 (3.10.6-1~22.04.1) ...
+Setting up nodejs (20.20.2-1nodesource1) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.6) ...
+Removing intermediate container e23413c1fbac
+ ---> ee1eae15d4b2
+Step 4/15 : COPY --from=ghcr.io/astral-sh/uv:0.10.0 /uv /uvx /usr/local/bin/
+0.10.0: Pulling from astral-sh/uv
+97ad00ce1b16: Pulling fs layer
+375a5f99f5fd: Pulling fs layer
+375a5f99f5fd: Verifying Checksum
+375a5f99f5fd: Download complete
+97ad00ce1b16: Verifying Checksum
+97ad00ce1b16: Download complete
+97ad00ce1b16: Pull complete
+375a5f99f5fd: Pull complete
+Digest: sha256:78a7ff97cd27b7124a5f3c2aefe146170793c56a1e03321dd31a289f6d82a04f
+Status: Downloaded newer image for ghcr.io/astral-sh/uv:0.10.0
+ ---> eaf9c9c4ae25
+Step 5/15 : WORKDIR /app/model-training
+ ---> Running in a1400aa90508
+Removing intermediate container a1400aa90508
+ ---> 45de92302a5e
+Step 6/15 : COPY model-training/pyproject.toml model-training/uv.lock ./
+ ---> 9d9d85706586
+Step 7/15 : RUN uv sync --frozen --no-dev --no-install-project --extra cuda --extra gcs
+ ---> Running in 3b003a84ac72
+[91mDownloading cpython-3.12.12-linux-x86_64-gnu (download) (32.3MiB)
+[0m[91m Downloaded cpython-3.12.12-linux-x86_64-gnu (download)
+[0m[91mUsing CPython 3.12.12
+Creating virtual environment at: .venv
+[0m[91mDownloading networkx (2.0MiB)
+[0m[91mDownloading pygments (1.2MiB)
+[0m[91mDownloading aiohttp (1.8MiB)
+[0m[91mDownloading hf-xet (4.1MiB)
+[0m[91mDownloading cuda-bindings (6.8MiB)
+[0m[91mDownloading nvidia-cuda-runtime (2.2MiB)
+[0m[91mDownloading matplotlib (9.4MiB)
+[0m[91mDownloading transformers (12.4MiB)
+[0m[91mDownloading numpy (16.0MiB)
+[0m[91mDownloading kiwisolver (1.4MiB)
+[0m[91mDownloading pandas (11.5MiB)
+[0m[91mDownloading nvidia-cuda-cccl (3.7MiB)
+[0m[91mDownloading nvidia-cublas (386.1MiB)
+[0m[91mDownloading cryptography (4.5MiB)
+[0m[91mDownloading pyarrow (51.4MiB)
+[0m[91mDownloading nvidia-cusparse (144.0MiB)
+[0m[91mDownloading sympy (6.0MiB)
+[0m[91mDownloading nvidia-cusparselt-cu13 (162.3MiB)
+[0m[91mDownloading triton (272.4MiB)
+[0m[91mDownloading pillow (6.8MiB)
+[0m[91mDownloading torch (514.2MiB)
+[0m[91mDownloading nvidia-nvshmem-cu13 (129.1MiB)
+[0m[91mDownloading nvidia-nccl-cu13 (206.0MiB)
+[0m[91mDownloading pydantic-core (2.1MiB)
+[0m[91mDownloading fonttools (5.2MiB)
+[0m[91mDownloading nvidia-cufile (1.3MiB)
+[0m[91mDownloading nvidia-nvjitlink (40.5MiB)
+[0m[91mDownloading nvidia-cuda-cupti (11.4MiB)
+[0m[91mDownloading nvidia-cuda-nvrtc (44.8MiB)
+[0m[91mDownloading nvidia-cufft (208.1MiB)
+[0m[91mDownloading nvidia-cusolver (217.4MiB)
+[0m[91mDownloading wandb (19.4MiB)
+[0m[91mDownloading nvidia-cudnn-cu13 (495.1MiB)
+[0m[91mDownloading bitsandbytes (41.1MiB)
+[0m[91m Downloaded nvidia-cufile
+[0m[91m Downloaded kiwisolver
+[0m[91m Downloaded aiohttp
+[0m[91m Downloaded pydantic-core
+[0m[91m Downloaded nvidia-cuda-runtime
+[0m[91m Downloaded pygments
+[0m[91m Downloaded networkx
+[0m[91m Downloaded hf-xet
+[0m[91m Downloaded cryptography
+[0m[91m Downloaded fonttools
+[0m[91m Downloaded sympy
+[0m[91m Downloaded cuda-bindings
+[0m[91m Downloaded pillow
+[0m[91m Downloaded nvidia-cuda-cccl
+[0m[91m Downloaded matplotlib
+[0m[91m Downloaded nvidia-cuda-cupti
+[0m[91m Downloaded transformers
+[0m[91m Downloaded pandas
+[0m[91m Downloaded numpy
+[0m[91m Downloaded wandb
+[0m[91m Downloaded nvidia-nvjitlink
+[0m[91m Downloaded bitsandbytes
+[0m[91m Downloaded nvidia-cuda-nvrtc
+[0m[91m Downloaded pyarrow
+[0m[91m Downloaded nvidia-nvshmem-cu13
+[0m[91m Downloaded nvidia-cusparse
+[0m[91m Downloaded nvidia-cusparselt-cu13
+[0m[91m Downloaded nvidia-nccl-cu13
+[0m[91m Downloaded nvidia-cufft
+[0m[91m Downloaded nvidia-cusolver
+[0m[91m Downloaded triton
+[0m[91m Downloaded nvidia-cublas
+[0m[91m Downloaded nvidia-cudnn-cu13
+[0m[91m Downloaded torch
+[0m[91mPrepared 114 packages in 41.27s
+[0m[91mInstalled 114 packages in 21.28s
+[0m[91mBytecode compiled 14402 files in 8.18s
+[0m[91m + accelerate==1.15.0
+ + aiohappyeyeballs==2.7.1
+ + aiohttp[0m[91m==3.14.5[0m[91m
+ + aiosignal==1.4.0
+ + annotated-doc==0.0.5
+ + annotated-types[0m[91m==0.8.0
+[0m[91m + anyio==4.16.0
+ + [0m[91mattrs==26.1.0[0m[91m
+ +[0m[91m bitsandbytes==0.50.2[0m[91m
+ + certifi==2026.10.[0m[91m23[0m[91m
+ [0m[91m+[0m[91m cffi==2.1.1[0m[91m
+ + [0m[91mcharset-normalizer==3.5.2[0m[91m
+ +[0m[91m click==8[0m[91m.5.0[0m[91m
+ + contourpy==1.4.0
+ + cryptography[0m[91m==50.0.2
+ + cuda-bindings[0m[91m==13.4.4[0m[91m
+[0m[91m +[0m[91m cuda-pathfinder[0m[91m==1.8.5
+ + cuda-toolkit==13.2.2
+ + cwevals[0m[91m==0.0.1b1
+ + cycler[0m[91m==0.12.1
+ + datasets==5.0[0m[91m.1
+ + dill[0m[91m==0.4.1[0m[91m
+ + distro==1[0m[91m.9.0
+ + filelock==4.2.6[0m[91m
+ + fonttools==[0m[91m4.68.0[0m[91m
+ + [0m[91mfrozenlist==1.8.0
+ +[0m[91m fsspec==2026.6.0
+ + google-api-core==[0m[91m2.43.2
+ [0m[91m+ [0m[91mgoogle-auth==2.62.0
+ + google-cloud-core[0m[91m==2.8.0
+ + google-cloud-storage==[0m[91m3.17.[0m[91m1
+ + google-crc32c==1.9.0
+ + [0m[91mgoogle-resumable-media==2.11[0m[91m.0
+[0m[91m + googleapis-common-protos==1[0m[91m.76.0
+ +[0m[91m h11==0.16.[0m[91m0
+ + hf-xet==1.8.0
+ + httpcore[0m[91m==1.0.9
+ + httpx==0.28[0m[91m.1
+ +[0m[91m huggingface-hub==1.33.0[0m[91m
+ + [0m[91midna==3[0m[91m.20
+[0m[91m +[0m[91m [0m[91mjinja2==3.1.6
+ + kiwisolver==1.5.1
+ + [0m[91mmarkdown-it-py==4.2.0
+ + markupsafe==3.0.4
+ + matplotlib==3.11.2
+ +[0m[91m mdurl==0.1.[0m[91m2
+ [0m[91m+[0m[91m mpmath[0m[91m==1.3.0
+ + [0m[91mmultidict==7.2.1
+ + multiprocess[0m[91m==0.70.19
+ [0m[91m+ networkx[0m[91m==3.7
+ + numpy==2.5.4
+ +[0m[91m nvidia-cublas==13[0m[91m.4[0m[91m.1.3
+ +[0m[91m nvidia-cuda-cccl==13[0m[91m.3.4.3.1
+ +[0m[91m nvidia-cuda-cupti==13.2.86
+ +[0m[91m nvidia-cuda-nvrtc[0m[91m==13.2.86
+ [0m[91m+ nvidia-cuda-runtime[0m[91m==13.2.86
+ + [0m[91mnvidia-cudnn-cu13==9.26.0.51
+ [0m[91m+ [0m[91mnvidia-cufft[0m[91m==12.2.0.57
+ + nvidia-cufile==1.17.[0m[91m1.22
+[0m[91m +[0m[91m nvidia-cusolver==12.2.0.11[0m[91m
+ + nvidia-cusparse[0m[91m==12.7.10.12
+ + nvidia-cusparselt-cu13[0m[91m==0.8.1
+[0m[91m + nvidia-nccl-cu13[0m[91m==2.30.7
+ + nvidia-nvjitlink[0m[91m==13.4.92
+ [0m[91m+ [0m[91mnvidia-nvshmem-cu13==3.7.[0m[91m2
+ + nvidia-nvtx[0m[91m==13.2.86
+[0m[91m +[0m[91m opentelemetry-api[0m[91m==1.45.2
+ + opentelemetry-exporter-http-transport==0.66[0m[91mb2
+ [0m[91m+[0m[91m opentelemetry-exporter-otlp-common[0m[91m==0.66b2
+ + opentelemetry-exporter-otlp-proto-common[0m[91m==1.45.2[0m[91m
+ + opentelemetry-exporter-otlp-proto-http==[0m[91m1.45.[0m[91m2[0m[91m
+[0m[91m + opentelemetry-proto==1[0m[91m.[0m[91m45.2[0m[91m
+ [0m[91m+[0m[91m opentelemetry-sdk[0m[91m==1.45.2[0m[91m
+ + opentelemetry-semantic-conventions==[0m[91m0.66b2
+ + [0m[91mpackaging==26[0m[91m.3
+ [0m[91m+ pandas[0m[91m==3.1.0[0m[91m
+ + [0m[91mpeft==0[0m[91m.21.2
+ + pillow==13[0m[91m.0.0
+ + platformdirs[0m[91m==4.14.2[0m[91m
+ +[0m[91m propcache[0m[91m==0.5.[0m[91m4
+ + proto-plus==1.29.[0m[91m0
+ [0m[91m+ protobuf==7.[0m[91m36.2
+ + psutil==7.2.2
+ + [0m[91mpyarrow==26.[0m[91m0.0
+ + pyasn1==[0m[91m0.6.5
+ + pyasn1-modules==[0m[91m0.4.2
+ + pycparser[0m[91m==3.12
+[0m[91m + [0m[91mpydantic==2.14.2
+ + pydantic-core[0m[91m==2.50.2[0m[91m
+ + [0m[91mpygments==2[0m[91m.21.0
+[0m[91m + pyparsing==3.3.[0m[91m3
+ + python-dateutil==2.9.0.post0
+ + pyyaml==6.0.3
+ + regex==2026.9.29
+ + requests==2.[0m[91m34.2
+ [0m[91m+ [0m[91mrich==15.0.[0m[91m0
+ + [0m[91msafetensors==0[0m[91m.8.[0m[91m0
+ [0m[91m+ [0m[91msetuptools[0m[91m==84.2.1
+ + shellingham==1.5.4
+ + six==1.17.0
+[0m[91m + sniffio==1.3.1
+[0m[91m +[0m[91m sympy==1.14.0
+ [0m[91m+ torch==2.15.0
+ + tqdm[0m[91m==4.70.[0m[91m1[0m[91m
+ [0m[91m+ [0m[91mtransformers[0m[91m==5.22.1
+ + triton[0m[91m==3.9.0
+ [0m[91m+ [0m[91mtyper==0.27.3
+ +[0m[91m typing-extensions==[0m[91m4.[0m[91m16.[0m[91m0
+[0m[91m [0m[91m+ [0m[91mtyping-inspection[0m[91m==0.[0m[91m4.[0m[91m4
+ + urllib3==2.8[0m[91m.0
+ + wandb[0m[91m==0[0m[91m.31.0[0m[91m
+ [0m[91m+ [0m[91mxxhash==4.0.2
+ + yarl[0m[91m==1.25.1
+[0mRemoving intermediate container 3b003a84ac72
+ ---> 5a49f9af5a87
+Step 8/15 : COPY model-training/trainer ./trainer
+ ---> 4cbc24f7ee02
+Step 9/15 : COPY model-training/configs ./configs
+ ---> bb43b1326634
+Step 10/15 : COPY model-training/data_builder ./data_builder
+ ---> bac9ebfa7c4f
+Step 11/15 : RUN uv sync --frozen --no-dev --extra cuda --extra gcs
+ ---> Running in aad4b34b95ff
+[91m   Building brickedup-model-training @ file:///app/model-training
+[0m[91m      Built brickedup-model-training @ file:///app/model-training
+[0m[91mPrepared 1 package in 844ms
+[0m[91mInstalled 1 package in 5ms
+[0m[91mBytecode compiled 14402 files in 1.56s
+ + brickedup-model-training==0.1.0 (from file:///app/model-training)
+[0mRemoving intermediate container aad4b34b95ff
+ ---> bd02f2c5d475
+Step 12/15 : COPY compiler/js /app/compiler/js
+ ---> 9a79eefd6fab
+Step 13/15 : ENV PATH="/app/model-training/.venv/bin:$PATH"
+ ---> Running in 6180d96752bb
+Removing intermediate container 6180d96752bb
+ ---> 9b229dfce82a
+Step 14/15 : ENTRYPOINT ["trainer"]
+ ---> Running in 43cd38dc6531
+Removing intermediate container 43cd38dc6531
+ ---> 45eccde44f28
+Step 15/15 : CMD ["--help"]
+ ---> Running in 3a09c7b40957
+Removing intermediate container 3a09c7b40957
+ ---> 72030929ece2
+Successfully built 72030929ece2
+Successfully tagged us-central1-docker.pkg.dev/ac215-bricks/brickedup/trainer:v1
+PUSH
+Pushing us-central1-docker.pkg.dev/ac215-bricks/brickedup/trainer:v1
+The push refers to repository [us-central1-docker.pkg.dev/ac215-bricks/brickedup/trainer]
+18f49c91deef: Preparing
+52735dfd736f: Preparing
+ded2565e3a38: Preparing
+0f5c4c0a2dde: Preparing
+7f94b49dec8c: Preparing
+e7164ae040b6: Preparing
+1fdc10f5e45d: Preparing
+2998b9e3be0f: Preparing
+9e20add69b75: Preparing
+f0da00bf53d1: Preparing
+2b4acda8678c: Preparing
+89fd878224a0: Preparing
+1b30dd39de27: Preparing
+1ffbbe19418f: Preparing
+809d3bb9c80f: Preparing
+46d54736d31f: Preparing
+efe2b79b53de: Preparing
+47654eeadbc5: Preparing
+e0a9f5911802: Preparing
+809d3bb9c80f: Waiting
+46d54736d31f: Waiting
+efe2b79b53de: Waiting
+2b4acda8678c: Waiting
+47654eeadbc5: Waiting
+e0a9f5911802: Waiting
+89fd878224a0: Waiting
+1b30dd39de27: Waiting
+1ffbbe19418f: Waiting
+0f5c4c0a2dde: Pushed
+7f94b49dec8c: Pushed
+2998b9e3be0f: Pushed
+ded2565e3a38: Pushed
+1fdc10f5e45d: Pushed
+18f49c91deef: Pushed
+52735dfd736f: Pushed
+2b4acda8678c: Pushed
+89fd878224a0: Pushed
+809d3bb9c80f: Pushed
+46d54736d31f: Pushed
+1b30dd39de27: Pushed
+47654eeadbc5: Pushed
+9e20add69b75: Pushed
+e0a9f5911802: Pushed
+efe2b79b53de: Pushed
+f0da00bf53d1: Pushed
+1ffbbe19418f: Pushed
+e7164ae040b6: Pushed
+v1: digest: sha256:07309dd591dd038a12ca5398d889e0307c0bd456a200e510aa30ec77530ed08d size: 4307
+DONE
+--------------------------------------------------------------------------------
