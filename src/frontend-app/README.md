@@ -1,13 +1,14 @@
 # frontend-app
 
 The BrickedUp web app. Pick a building and an engine, press **Build**, and see the model in 3D, built from the
-real LEGO part shapes, with the validator's verdict and the model's LDraw file and parts list to download. It's a React single-page app, built to static files and served by
+real LEGO part shapes, then watch it go together step by step. You also get the validator's verdict and the
+model's LDraw file and parts list to download. It's a React single-page app, built to static files and served by
 nginx in its own container. The browser then talks to `api-service` directly.
 
 Milestone 3 moved the page out of `api-service` (where Milestones 1–2 served a static page) into this separate
 service. That lets it be deployed and scaled on its own, as a second Cloud Run service.
 
-**In progress (M3):** the step-by-step build view, and the 3D view of massing (Model 0) models.
+**In progress (M3):** the 3D view of massing (Model 0) models, the render download, and tests.
 
 ## Run
 
@@ -52,6 +53,8 @@ The API calls are all in `src/api.js`:
 | `src/App.jsx` | page state: the catalogue, the current choice, the build result |
 | `src/viewer/scene.js` | the 3D stage: renderer, lights, orbit controls, camera framing, PNG snapshot |
 | `src/viewer/studio.js` | studio `model.json` → one InstancedMesh per (part type, colour), placed as parts.js defines |
+| `src/viewer/steps.js` | build steps: which parts each step places, the manual's sections, what a step places (no three.js) |
+| `src/components/BuildPlayer.jsx` | the step player: controls, scrubber, section name, the step's parts |
 | `src/viewer/parts.js` | Brick Studio's part catalogue, imported from `src/compiler/studio/engine` (one copy in git) |
 | `src/components/` | `Picker` (engine, building, budget), `Summary` (validator panel, downloads), `ApiStatus` |
 | `src/api.js`, `src/config.js` | the API client, and where the API's address comes from |
@@ -68,3 +71,18 @@ tiles and trees.
 A landmark has thousands of parts but only dozens of distinct (type, colour) pairs. Each pair becomes one
 `InstancedMesh`, which the GPU draws once per placement. Measured on a MacBook: CCTV (10,172 parts, 3.45M
 triangles, 106 draw calls) renders in about 11 ms per frame.
+
+## The step-by-step build
+
+Studio `model.json` lists the build in order: `steps[i]` names the parts step *i* places, and each step belongs to a
+section of the manual (`groups`: "Base and the Mall", "Shaft stage 1", ...). Every part is in exactly one step. The
+player's position is *k*, the number of steps done: 0 is the empty site, `steps.length` the finished model.
+
+- **Showing step *k* is cheap.** Inside every InstancedMesh the parts are sorted by step, so "everything placed
+  after *k* steps" is the first *n* instances. Each step change sets one count per mesh: about 5 ms on CCTV's 10,172 parts.
+- **The step just placed stands out.** Earlier steps are drawn darker. Stepping forward by one drops the new parts
+  in from two bricks above; jumps and scrubbing skip the animation.
+- **Controls:**
+  - start, previous/next section, previous/next step, play at 1, 4, 16 or 64 steps per second, finished model, and
+    a scrubber;
+  - keyboard: arrows step, shift+arrows jump a section, space plays.
