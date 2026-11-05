@@ -43,10 +43,10 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 | M3 requirement | Where | Proven here | Needs a teammate with GCP/W&B keys |
 |---|---|---|---|
 | Experiment tracking (W&B) | `src/model-training/trainer/train.py` | offline W&B run + loss curve from a real local LoRA run (`docs/milestone3/training/`) | `wandb login`, rerun, screenshot the run page |
-| Serverless training on Vertex AI | `src/model-training/vertex/` | job spec dry-run | build/push image, `submit_job.py`, screenshot |
-| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | image runs as Cloud Run would (uid 10001, `$PORT=8080`, healthy) | `deploy.sh setup && deploy.sh deploy`, curl the URL, screenshot |
+| Serverless training on Vertex AI | `src/model-training/vertex/` | trainer image built and pushed (Cloud Build, 16 min), data in the bucket, submit refused: GPU quota 0 (`vertex/README.md`) | quota increase (requested), then `submit_job.py`, screenshot |
+| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **deployed**: revision 00001 at https://brickedup-api-ht7p3a5zja-uc.a.run.app, `/health` 200 and a live predict with an identity token (`cloudrun/evidence/`) | Owner grants `allUsers` invoker (public `/docs`), canary/rollback run, screenshot |
 | ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | compiled; local dry-run log | `ml-workflow run --project ...`, screenshot of the DAG |
-| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | JSON logs and metrics captured locally | create log metrics, dashboard, alerts |
+| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | JSON logs and metrics captured locally; `monitoring/create.sh` creates channel, 6 log metrics, dashboard, alerts in one run | run `create.sh`, send traffic, screenshot the dashboard |
 | Working, documented, tested API | `src/api-service/docs/API.md`, `/docs` | 55 tests; curl evidence in `src/api-service/evidence/m3-*.txt` | - |
 
 ## Reproduce

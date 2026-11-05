@@ -1,8 +1,15 @@
 # Training on Vertex AI (serverless custom job)
 
-**Status: NOT RUN.** The dev Mac has no GCP credentials, so nothing on this page has been executed. The image
-has been written but not built; `submit_job.py --dry-run` is the only part exercised locally (it prints the job
-spec). A teammate with a GCP project runs the commands below unchanged.
+**Status: image built, job blocked on GPU quota (Lenny, 5 Nov 2026).** From an Editor account on `ac215-bricks`:
+Cloud Build built and pushed `trainer:v1` (build `91508444`, 15 min 51 s, log in `evidence/cloudbuild-trainer-v1.txt`)
+and the v1 training data is at `gs://ac215-bricks-data/data/processed/train/v1/`. `submit_job.py --dry-run` prints the
+spec; the real submit (L4, run `qwen15-r16-v1`, W&B online) was refused with
+`429 ... custom_model_training_nvidia_l4_gpus` because the project's Vertex training quota is 0 for every GPU type
+(checked through the Service Usage API). A quota increase for 1 L4 in us-central1 has been requested; the job runs
+unchanged once it is granted. Two things learned: `submit_job.py` needs Application Default Credentials
+(`gcloud auth application-default login`), not just `gcloud auth login`; and without a custom service account the
+job runs as the default compute service account (`<project-number>-compute@developer.gserviceaccount.com`), which
+Editor can use without granting roles.
 
 ## What runs
 
@@ -73,14 +80,27 @@ uv run --extra vertex python vertex/submit_job.py --machine a100 \
     --config configs/vertex-a100-qwen7b-qlora.json --dataset v1 --run-name qwen7b-qlora-r32-v1
 ```
 
-Equivalent without Python, straight from gcloud:
+Equivalent without Python, straight from gcloud (`--env-vars` is not a flag of `custom-jobs create`, so the
+container env goes in a YAML spec):
 
 ```bash
-gcloud ai custom-jobs create --region=$GCP_REGION --display-name=brickedup-train-qwen15-r16-v1 \
-  --service-account=$VERTEX_SERVICE_ACCOUNT \
-  --worker-pool-spec=machine-type=g2-standard-8,accelerator-type=NVIDIA_L4,accelerator-count=1,replica-count=1,container-image-uri=$TRAINER_IMAGE_URI \
-  --args=--data-dir=/gcs/$GCS_BUCKET/data,train,--dataset=v1,--run-name=qwen15-r16-v1,--config=configs/vertex-l4-qwen1.5b.json \
-  --env-vars=WANDB_PROJECT=brickedup,WANDB_API_KEY=$WANDB_API_KEY
+cat > /tmp/job.yaml <<EOF
+workerPoolSpecs:
+  - machineSpec: {machineType: g2-standard-8, acceleratorType: NVIDIA_L4, acceleratorCount: 1}
+    replicaCount: 1
+    diskSpec: {bootDiskType: pd-ssd, bootDiskSizeGb: 100}
+    containerSpec:
+      imageUri: $TRAINER_IMAGE_URI
+      args: ["--data-dir", "/gcs/$GCS_BUCKET/data", "train", "--dataset", "v1", "--run-name", "qwen15-r16-v1", "--config", "configs/vertex-l4-qwen1.5b.json"]
+      env:
+        - {name: DATA_DIR, value: /gcs/$GCS_BUCKET/data}
+        - {name: WANDB_PROJECT, value: brickedup}
+        - {name: HF_HUB_ENABLE_HF_TRANSFER, value: "0"}
+        - {name: WANDB_API_KEY, value: "$WANDB_API_KEY"}
+serviceAccount: $VERTEX_SERVICE_ACCOUNT
+scheduling: {timeout: 21600s}
+EOF
+gcloud ai custom-jobs create --region=$GCP_REGION --display-name=brickedup-train-qwen15-r16-v1 --config=/tmp/job.yaml
 ```
 
 For a real project, keep the W&B key in Secret Manager instead of an env var: `gcloud secrets create wandb-api-key
