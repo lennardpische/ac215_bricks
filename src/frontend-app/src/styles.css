@@ -37,5 +37,24 @@ h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacin
 
 .topbar { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; flex-wrap: wrap; }
 .tagline, .muted { color: var(--muted); }
-.layout { padding: 0 20px 20px; }
+.layout { padding: 0 20px 20px; display: grid; grid-template-columns: 280px 1fr; gap: 12px; align-items: start; }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; min-width: 0; }
+.error { color: var(--bad); grid-column: 1 / -1; }
+
+.badge { margin-left: auto; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+.badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.bad { color: var(--bad); border-color: var(--bad); }
+
+.picker label { display: block; margin: 10px 0 4px; font-weight: 600; }
+.picker select, .picker input { width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); color: var(--text); font: inherit; }
+button { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel);
+  color: var(--text); cursor: pointer; }
+button.primary { width: 100%; margin-top: 14px; padding: 9px; background: var(--accent); color: var(--accent-text);
+  border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 0 16px 16px; }
+}
