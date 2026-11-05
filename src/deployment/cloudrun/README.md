@@ -1,11 +1,13 @@
 # api-service on Cloud Run
 
-> **Status: not run.** These files were written on a machine with no `gcloud` and no GCP credentials. The
-> image builds and the app runs locally (see `src/api-service/evidence/m3-*.txt`), but nothing here has been
-> executed against GCP. A teammate with project access runs the commands below and records the evidence.
-> What was checked locally: the image builds for `linux/amd64` with the same `--build-context` flags, its 55 tests
-> pass inside it as the non-root user, and it serves on `PORT=8080` with a healthy healthcheck
-> (`src/api-service/evidence/m3-container-cloudrun-sim.txt`). `bash -n deploy.sh` and the YAML parse cleanly.
+> **Status: deployed, not yet public (Lenny, 5 Nov 2026).** `deploy.sh setup` and `deploy.sh all` ran from an
+> Editor account on `ac215-bricks`. Cloud Build built `api-service:485ce2e` (build 91508444, 9 min 44 s) and
+> `brickedup-api` revision `brickedup-api-00001-rx6` is serving at
+> https://brickedup-api-ht7p3a5zja-uc.a.run.app. `/health` answers 200 with an identity token
+> (`curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" <url>/health`). Anonymous calls get 403
+> because the `allUsers` invoker binding needs a role Editor does not have (Owner or Run Admin); until that is
+> granted, use the token or `gcloud run services proxy`. Still to do here: public access, canary/rollback run,
+> `deploy.sh monitoring`. Screenshots: `docs/milestone3/screenshots/`.
 
 | File | What it is |
 |---|---|
