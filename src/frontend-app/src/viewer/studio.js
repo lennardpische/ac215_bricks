@@ -7,6 +7,7 @@
 // r (quarter turns about +y), rw/rd (its footprint after rotation). See src/viewer/parts.js for the conventions.
 import * as THREE from "three";
 import { Parts, PLATE, colourOf } from "./parts.js";
+import { countDone, orderByStep, stepOfParts } from "./steps.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ONE = new THREE.Vector3(1, 1, 1);
@@ -49,6 +50,17 @@ export function partsBox(parts) {
   return box;
 }
 
+// While a model is being built step by step, parts from earlier steps are drawn darker so the step just placed
+// stands out; the finished model is drawn in full colour.
+const EARLIER = new THREE.Color(0.55, 0.55, 0.55);
+const CURRENT = new THREE.Color(1, 1, 1);
+// The step just placed drops in from 2.4 units (two bricks) above over a quarter second.
+const DROP_HEIGHT = 2.4;
+const DROP_MS = 250;
+
+// Builds the scene and returns a small controller for the step player:
+//   { object, box, total, setStep(k), tick(now) }
+// total = number of steps; setStep(k) shows the model after k steps (k = total: finished); tick() runs each frame.
 export function buildStudio(model) {
   const root = new THREE.Group();
   const materials = new Map();
@@ -58,22 +70,81 @@ export function buildStudio(model) {
   };
   const glass = makeMaterial(colourOf("transclear"));
   const m4 = new THREE.Matrix4();
+  const stepOf = stepOfParts(model);
+  const total = model.steps.length;
+  const meshes = [];        // every InstancedMesh, with its parts ordered by step
 
   for (const g of groupParts(model.parts)) {
-    const mesh = new THREE.InstancedMesh(Parts.geometry(g.type, g.w, g.d), material(g.colour), g.parts.length);
+    // Instances in step order: "placed after k steps" is then the first countDone(...) instances of each mesh.
+    const ordered = orderByStep(g.parts, stepOf);
+    const mesh = new THREE.InstancedMesh(Parts.geometry(g.type, g.w, g.d), material(g.colour), ordered.length);
     // Window glass and door leaves are separate shapes in parts.js, always transparent.
     const insert = Parts.insertGeometry(g.type);
-    const pane = insert ? new THREE.InstancedMesh(insert, glass, g.parts.length) : null;
-    g.parts.forEach((pi, k) => {
+    const pane = insert ? new THREE.InstancedMesh(insert, glass, ordered.length) : null;
+    ordered.forEach((pi, k) => {
       partMatrix(model.parts[pi], m4);
       mesh.setMatrixAt(k, m4);
       pane?.setMatrixAt(k, m4);
+      mesh.setColorAt(k, CURRENT);
     });
     for (const m of [mesh, pane].filter(Boolean)) {
-      m.userData = { sharedGeometry: true, parts: g.parts, type: g.type, colour: g.colour.key };
+      m.userData = { sharedGeometry: true, parts: ordered, type: g.type, colour: g.colour.key };
       m.computeBoundingSphere();
+      // Keep each part's resting position, for the drop-in animation to return to.
+      m.userData.rest = m.instanceMatrix.array.slice();
       root.add(m);
+      meshes.push(m);
     }
   }
-  return { object: root, box: partsBox(model.parts) };
+
+  let shown = total;
+  let drop = null;          // the running drop-in animation: {start, items: [{mesh, from, to}]}
+
+  // Put every animated part back at rest (the end state of the animation).
+  function settle() {
+    if (!drop) return;
+    for (const { mesh, from, to } of drop.items) {
+      const a = mesh.instanceMatrix.array, rest = mesh.userData.rest;
+      for (let i = from; i < to; i++) a[i * 16 + 13] = rest[i * 16 + 13];
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    drop = null;
+  }
+
+  // Show the model after k steps. Stepping forward by exactly one animates that step's parts dropping into place;
+  // any other move (back, a jump, the scrubber) just shows the result.
+  function setStep(k, { animate = true } = {}) {
+    k = Math.max(0, Math.min(total, Math.round(k)));
+    settle();
+    const building = k < total;
+    const items = [];
+    for (const m of meshes) {
+      const { parts } = m.userData;
+      const done = countDone(parts, stepOf, k);
+      const before = countDone(parts, stepOf, k - 1);     // done before the step just placed
+      m.count = done;
+      if (m.instanceColor) {
+        for (let i = 0; i < done; i++) m.setColorAt(i, building && i < before ? EARLIER : CURRENT);
+        m.instanceColor.needsUpdate = true;
+      }
+      if (done > before) items.push({ mesh: m, from: before, to: done });
+    }
+    if (animate && k === shown + 1 && items.length) drop = { start: performance.now(), items };
+    shown = k;
+  }
+
+  // Called every frame by the stage: moves the dropping parts down from DROP_HEIGHT to rest, easing out.
+  function tick(now) {
+    if (!drop) return;
+    const t = Math.min(1, (now - drop.start) / DROP_MS);
+    if (t >= 1) { settle(); return; }
+    const lift = DROP_HEIGHT * (1 - t) ** 3;
+    for (const { mesh, from, to } of drop.items) {
+      const a = mesh.instanceMatrix.array, rest = mesh.userData.rest;
+      for (let i = from; i < to; i++) a[i * 16 + 13] = rest[i * 16 + 13] + lift;    // element 13 = y translation
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  return { object: root, box: partsBox(model.parts), total, setStep, tick, get step() { return shown; } };
 }

@@ -30,7 +30,10 @@ export class BrickStage {
     this._observer = new ResizeObserver(this._resize);
     this._observer.observe(container);
     this.resize();
-    this.renderer.setAnimationLoop(() => {
+    // onFrame: a per-frame hook for what is on stage (the build player's drop-in animation).
+    this.onFrame = null;
+    this.renderer.setAnimationLoop(now => {
+      this.onFrame?.(now);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
     });
