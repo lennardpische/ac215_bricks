@@ -1,0 +1,107 @@
+# 2026-11-05T21:18Z  gcloud run services describe brickedup-api
+metadata:
+  creationTimestamp: '2026-11-05T20:04:43.403726Z'
+  name: brickedup-api
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/maxScale: '3'
+        run.googleapis.com/client-name: gcloud
+        run.googleapis.com/client-version: 587.0.0
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: 'true'
+    spec:
+      containers:
+      - image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/api-service:485ce2e
+        resources:
+          limits:
+            cpu: '2'
+            memory: 2Gi
+      serviceAccountName: brickedup-api@ac215-bricks.iam.gserviceaccount.com
+status:
+  latestReadyRevisionName: brickedup-api-00001-rx6
+  url: https://brickedup-api-ht7p3a5zja-uc.a.run.app
+
+# gcloud run revisions list
+REVISION                 STATUS  CREATION_TIMESTAMP
+brickedup-api-00001-rx6  True    2026-11-05T20:04:43.617751Z
+
+# anonymous GET /health (IAM-only until the Owner grants allUsers run.invoker)
+
+<html><head>
+<meta http-equiv="content-type" content="text/html;charset=utf-8">
+<title>403 Forbidden</title>
+</head>
+<body text=#000000 bgcolor=#ffffff>
+<h1>Error: Forbidden</h1>
+<h2>Your client does not have permission to get URL <code>/health</code> from this server.</h2>
+<h2></h2>
+</body></html>
+
+HTTP 403
+
+# GET /health with an identity token
+{"status":"ok"}
+HTTP 200
+
+# GET /api/v1/health
+{
+    "status": "ok",
+    "node": "v18.20.4",
+    "data_dir": "/data",
+    "engines": {
+        "massing": true,
+        "studio": true,
+        "brickspec": true
+    },
+    "generate": false,
+    "generate_reason": "mode=generate is turned off on this deployment (set ENABLE_GENERATE=1; it calls a paid LLM)",
+    "revision": "brickedup-api-00001-rx6",
+    "service": "brickedup-api"
+}
+
+# GET /api/v1/models (truncated)
+{
+    "engines": {
+        "massing": {
+            "available": true,
+            "reason": null,
+            "programs": [
+                {
+                    "key": "cctv",
+                    "name": "CCTV Headquarters",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "citic",
+                    "name": "CITIC Tower (China Zun)",
+                    "city": "Beijing"
+                },
+                {
+                    "key": "willis",
+                    "name": "Willis Tower",
+                    "city": "Chicago"
+                },
+                {
+                    "key": "esb",
+                    "name": "Empire State Building",
+                    "city": "New York"
+                },
+                {
+                    "key": "burj",
+                    "name": "Burj Khalifa",
+                    "city": "Dubai"
+                },
+                {
+                    "key": "petronas",
+                    "name": "Petronas Towers",
+                    "city": "Kuala Lumpur"
+                },
+                {
+                    "key": "shanghai",
+                    "name": "Shanghai Tower",
+                    "city": "Shanghai"
+
+# GET /docs
+HTTP 200 content-type=text/html; charset=utf-8
