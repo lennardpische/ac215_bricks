@@ -1,13 +1,13 @@
 # frontend-app
 
-The BrickedUp web app. Pick a building and an engine, press **Build**, and see the validator's verdict, with the
-model's LDraw file and parts list to download. It's a React single-page app, built to static files and served by
+The BrickedUp web app. Pick a building and an engine, press **Build**, and see the model in 3D, built from the
+real LEGO part shapes, with the validator's verdict and the model's LDraw file and parts list to download. It's a React single-page app, built to static files and served by
 nginx in its own container. The browser then talks to `api-service` directly.
 
 Milestone 3 moved the page out of `api-service` (where Milestones 1–2 served a static page) into this separate
 service. That lets it be deployed and scaled on its own, as a second Cloud Run service.
 
-**In progress (M3):** the 3D viewer with real LEGO part geometry, and the step-by-step build view.
+**In progress (M3):** the step-by-step build view, and the 3D view of massing (Model 0) models.
 
 ## Run
 
@@ -50,7 +50,21 @@ The API calls are all in `src/api.js`:
 | Path | What it is |
 |---|---|
 | `src/App.jsx` | page state: the catalogue, the current choice, the build result |
+| `src/viewer/scene.js` | the 3D stage: renderer, lights, orbit controls, camera framing, PNG snapshot |
+| `src/viewer/studio.js` | studio `model.json` → one InstancedMesh per (part type, colour), placed as parts.js defines |
+| `src/viewer/parts.js` | Brick Studio's part catalogue, imported from `src/compiler/studio/engine` (one copy in git) |
 | `src/components/` | `Picker` (engine, building, budget), `Summary` (validator panel, downloads), `ApiStatus` |
 | `src/api.js`, `src/config.js` | the API client, and where the API's address comes from |
 | `public/config.js` | the runtime config default for `npm run dev` (the container overwrites it) |
-| `Dockerfile`, `nginx/` | the two-stage build (Node builds, nginx serves) on `$PORT` (Cloud Run sets it; default 8080) |
+| `Dockerfile`, `nginx/` | the two-stage build (Node builds, nginx serves) on `$PORT` (Cloud Run sets it; default 8080). It needs the `engine` build context (compose passes it): `docker build --build-context engine=src/compiler/studio/engine src/frontend-app` |
+
+## The 3D view
+
+The compiler's `model.json` for a studio build lists every part: type, colour, position (footprint centre in studs,
+bottom in plates) and rotation (quarter turns). The viewer gets each part's shape from Brick Studio's own catalogue,
+`parts.js`, the same file the compiler uses, so it draws exactly what was built: studs, slopes, windows, roof
+tiles and trees.
+
+A landmark has thousands of parts but only dozens of distinct (type, colour) pairs. Each pair becomes one
+`InstancedMesh`, which the GPU draws once per placement. Measured on a MacBook: CCTV (10,172 parts, 3.45M
+triangles, 106 draw calls) renders in about 11 ms per frame.
