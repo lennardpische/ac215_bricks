@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import "@engine/parts.js";
 
-export const Parts = window.Parts;
+export const Parts = globalThis.Parts;   // parts.js attaches to window in a browser, globalThis elsewhere (tests)
 Parts.setThree(THREE);
 
 export const PLATE = Parts.PLATE;
