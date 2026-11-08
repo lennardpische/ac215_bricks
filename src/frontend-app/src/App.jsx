@@ -8,6 +8,16 @@ import Viewer from "./components/Viewer.jsx";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
 
+// A link can open the page on a build: /?engine=studio&building=harvard-hall&step=822 (step optional; target for
+// massing). Read once, when the catalogue has loaded.
+function linkedBuild() {
+  const q = new URLSearchParams(window.location.search);
+  if (!q.get("building")) return null;
+  const step = q.get("step");
+  return { engine: q.get("engine") || "studio", building: q.get("building"), target: Number(q.get("target")) || 1500,
+           step: step == null ? null : Number(step) };
+}
+
 // What the page is doing while a build is in flight, for the message over the 3D view.
 const PHASES = {
   compiling: "Compiling… a studio landmark takes a few seconds the first time; repeats come from the cache.",
@@ -41,14 +51,26 @@ export default function App() {
   }, []);
   useEffect(connect, [connect]);
 
-  async function build() {
+  // Follow a link's build once the catalogue is in, if this deployment knows that building.
+  const linked = useRef(linkedBuild());
+  useEffect(() => {
+    const want = linked.current;
+    if (!models || !want) return;
+    linked.current = null;
+    const known = models.engines[want.engine]?.programs?.some(p => p.key === want.building);
+    if (!known) { setBuildError(new Error(`The link asks for ${want.engine} building "${want.building}", which this API does not have.`)); return; }
+    setChoice({ engine: want.engine, building: want.building, target: want.target });
+    build(want, want.step);
+  }, [models]);
+
+  async function build(request = choice, openAt = null) {
     setBuildError(null);
     setScene(null);
     setModel(null);
     try {
       setPhase("compiling");
-      const body = { engine: choice.engine, building: choice.building };
-      if (choice.engine === "massing") body.target = choice.target;
+      const body = { engine: request.engine, building: request.building };
+      if (request.engine === "massing") body.target = request.target;
       const summary = await predict(body);
       setResult(summary);
       // The summary has the scores; the parts themselves are in model.json (a few MB for a studio landmark).
@@ -63,7 +85,8 @@ export default function App() {
       const shaped = summary.engine === "studio" ? json : massingToStudio(json);
       const built = buildStudio(shaped);
       setModel(shaped);
-      setStep(built.total);             // open on the finished model; the player rebuilds it from step 0
+      // Open on the finished model (the player rebuilds it from step 0), or on the step a link asked for.
+      setStep(openAt == null ? built.total : Math.max(0, Math.min(built.total, openAt)));
       setScene(built);
     } catch (err) {
       setResult(null);
@@ -103,7 +126,7 @@ export default function App() {
         {models && (
           <Picker models={models} {...choice} busy={busy}
                   onChange={change => setChoice(c => ({ ...c, ...change }))}
-                  onBuild={build} />
+                  onBuild={() => build()} />
         )}
         <section className="panel stage">
           {result && !busy && <h2 className="model-title">{result.name}</h2>}
