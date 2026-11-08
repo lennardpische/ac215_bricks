@@ -1,0 +1,11 @@
+# 2026-11-08T02:52Z  public traffic to the Cloud Run URL (no auth header)
+# anonymous GET /health -> 200 after 'gcloud run services add-iam-policy-binding ... --member allUsers --role roles/run.invoker'
+# 15 + 14 catalogue predicts (massing), first hit per building compiles (5-24 s), repeats are cached (<0.2 s);
+# chrysler/gherkin/pisa -> 404 (not in the massing catalogue); one bad program -> 422
+
+washington 200 6.25s | washington 200 0.08s | washington 200 0.17s
+chrysler 404 | gherkin 404 | pisa 404  (x3 each)
+willis 200 7.35s | willis 200 0.08s | willis 200 0.08s
+esb 200 9.15s | giza 200 21.17s | arc 200 5.87s | taipei 200 6.69s | cctv 200 4.60s | lowell 200 24.41s | burj 200 8.29s
+(each followed by a cached repeat in 0.08-0.18 s)
+bad program (mode=program, syntax error) -> 422
