@@ -5,9 +5,10 @@
 > `brickedup-api` revision `brickedup-api-00001-rx6` is serving at
 > https://brickedup-api-ht7p3a5zja-uc.a.run.app. `/health` answers 200 with an identity token
 > (`curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" <url>/health`). Anonymous calls got 403
-> until Cloud Run Admin was granted (7 Nov); `deploy.sh setup` now treats the project-level IAM grants (log/metric/trace
-> writer on the service account, Cloud Build's run.admin) as optional and warns instead of aborting, because the
-> service runs without them and only an Owner can make them. Live evidence: `evidence/m3-cloudrun-live.txt` (service, revisions, 403 anonymous / 200 with token, `/docs`
+> until Cloud Run Admin was granted (7 Nov); `deploy.sh setup` no longer grants roles to the service account or to Cloud Build:
+> the service runs without them (Cloud Run captures stdout logs itself), and only an Owner could make them. If
+> someone wants `cloudbuild.yaml`'s `_DEPLOY=1` step, the Cloud Build account needs `roles/run.admin` and
+> `roles/iam.serviceAccountUser` on `brickedup-api@`; deploys from a laptop (`deploy.sh deploy`) do not. Live evidence: `evidence/m3-cloudrun-live.txt` (service, revisions, 403 anonymous / 200 with token, `/docs`
 > 200) and `evidence/m3-cloudrun-predict.txt` (`POST /api/v1/predict` washington: 1,455 pieces, score 95, valid, 15 s
 > cold). Monitoring objects are created by `../monitoring/create.sh` (Editor is enough; the uptime check waits for
 > public access). Still to do here: public access, canary/rollback run. Screenshots: `docs/milestone3/screenshots/`.
