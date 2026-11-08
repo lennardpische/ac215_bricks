@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ar-req" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 20px; font-weight: 600; fill: #111827; letter-spacing: -0.2px; }
+    .sub { font-size: 12px; fill: #6b7280; }
+    .lane { font-size: 10px; font-weight: 600; fill: #9ca3af; letter-spacing: 1.4px; }
+    .node { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
+    .store { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; stroke-dasharray: 3 3; rx: 8; }
+    .core { fill: #ffffff; stroke: #16a34a; stroke-width: 1.2; rx: 8; }
+    .n { font-size: 12.5px; font-weight: 600; fill: #111827; }
+    .s { font-size: 11px; fill: #6b7280; }
+    .l { font-size: 10.5px; fill: #9ca3af; }
+    .flow { stroke: #9ca3af; stroke-width: 1.2; fill: none; marker-end: url(#ar); }
+    .req { stroke: #f97316; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; marker-end: url(#ar-req); }
+    .chip { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1; rx: 11; }
+  </style>
+  <rect width="1200" height="780" fill="#ffffff"/>
+
+  <!-- header -->
+  <text x="48" y="44" class="title">BrickedUp · system design</text>
+  <text x="48" y="64" class="sub">A building name in, a buildable brick model out. Two model tracks, one deterministic referee, one serving path.</text>
+  <rect x="992" y="28" width="160" height="22" class="chip"/>
+  <text x="1072" y="43" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309" letter-spacing="0.6">WORK IN PROGRESS · M3</text>
+
+  <!-- legend -->
+  <circle cx="54" cy="88" r="4" fill="#9ca3af"/><text x="64" y="92" class="s">container, batch</text>
+  <circle cx="176" cy="88" r="4" fill="#3b82f6"/><text x="186" y="92" class="s">GCP managed service</text>
+  <circle cx="328" cy="88" r="4" fill="#f97316"/><text x="338" y="92" class="s">Claude call</text>
+  <circle cx="428" cy="88" r="4" fill="#16a34a"/><text x="438" y="92" class="s">deterministic core</text>
+  <line x1="560" y1="88" x2="596" y2="88" class="flow"/><text x="604" y="92" class="s">files and data</text>
+  <line x1="700" y1="88" x2="736" y2="88" class="req"/><text x="744" y="92" class="s">request</text>
+
+  <!-- ============ lane 1 · data ============ -->
+  <text x="48" y="126" class="lane">1 · DATA</text>
+
+  <rect x="48" y="138" width="180" height="56" class="node"/>
+  <circle cx="62" cy="158" r="3.5" fill="#9ca3af"/><text x="72" y="162" class="n">public sources</text>
+  <text x="62" y="180" class="s">OSM · Wikipedia · manuals</text>
+
+  <rect x="276" y="138" width="180" height="56" class="node"/>
+  <circle cx="290" cy="158" r="3.5" fill="#9ca3af"/><text x="300" y="162" class="n">data-collector</text>
+  <text x="290" y="180" class="s">immutable snapshots, manifest</text>
+
+  <rect x="504" y="138" width="180" height="56" class="store"/>
+  <circle cx="518" cy="158" r="3.5" fill="#3b82f6"/><text x="528" y="162" class="n">GCS bucket</text>
+  <text x="518" y="180" class="s">raw · processed · models</text>
+
+  <rect x="732" y="138" width="180" height="56" class="node"/>
+  <circle cx="746" cy="158" r="3.5" fill="#f97316"/><text x="756" y="162" class="n">data-processor</text>
+  <text x="746" y="180" class="s">caption · chunk · embed</text>
+
+  <rect x="960" y="138" width="180" height="56" class="store"/>
+  <circle cx="974" cy="158" r="3.5" fill="#9ca3af"/><text x="984" y="162" class="n">ChromaDB · RAG index</text>
+  <text x="974" y="180" class="s">one chunk per build step</text>
+
+  <path d="M228,166 L274,166" class="flow"/>
+  <path d="M456,166 L502,166" class="flow"/>
+  <path d="M684,166 L730,166" class="flow"/>
+  <path d="M912,166 L958,166" class="flow"/>
+
+  <!-- ============ lane 2 · agent (track B) ============ -->
+  <text x="48" y="250" class="lane">2 · AGENT · TRACK B</text>
+
+  <rect x="48" y="262" width="180" height="56" class="node"/>
+  <circle cx="62" cy="282" r="3.5" fill="#9ca3af"/><text x="72" y="286" class="n">spec</text>
+  <text x="62" y="304" class="s">name · real footprint · height</text>
+
+  <rect x="276" y="262" width="180" height="56" class="node"/>
+  <circle cx="290" cy="282" r="3.5" fill="#9ca3af"/><text x="300" y="286" class="n">retrieve</text>
+  <text x="290" y="304" class="s">example programs + techniques</text>
+
+  <rect x="504" y="262" width="180" height="56" class="node"/>
+  <circle cx="518" cy="282" r="3.5" fill="#f97316"/><text x="528" y="286" class="n">draft</text>
+  <text x="518" y="304" class="s">a Brick Studio design program</text>
+
+  <rect x="732" y="262" width="180" height="56" class="node"/>
+  <circle cx="746" cy="282" r="3.5" fill="#f97316"/><text x="756" y="286" class="n">fix · critique</text>
+  <text x="746" y="304" class="s">errors · renders vs photos</text>
+
+  <rect x="960" y="262" width="180" height="56" class="node"/>
+  <circle cx="974" cy="282" r="3.5" fill="#9ca3af"/><text x="984" y="286" class="n">output</text>
+  <text x="974" y="304" class="s">program · trace · model files</text>
+
+  <path d="M228,290 L274,290" class="flow"/>
+  <path d="M456,290 L502,290" class="flow"/>
+  <path d="M684,290 L730,290" class="flow"/>
+  <path d="M912,290 L958,290" class="flow"/>
+  <!-- RAG index -> retrieve, through the gutter between lanes 1 and 2 -->
+  <path d="M1050,194 L1050,226 L366,226 L366,260" class="flow"/>
+
+  <!-- ============ lane 3 · compiler ============ -->
+  <text x="48" y="374" class="lane">3 · COMPILER · THE REFEREE</text>
+
+  <rect x="48" y="386" width="1092" height="56" class="core"/>
+  <circle cx="62" cy="406" r="3.5" fill="#16a34a"/><text x="72" y="410" class="n">compiler</text>
+  <text x="62" y="428" class="s">engines massing · studio · brickspec  ·  validates collisions, floating parts, connectivity, score /100  ·  exports .ldr, parts list, manual, renders  ·  shape IoU vs the real footprint</text>
+  <!-- fix loop -> compiler -->
+  <path d="M822,318 L822,384" class="flow"/>
+  <text x="832" y="356" class="l">compile and score every draft</text>
+
+  <!-- ============ lane 4 · fine-tuning (track A) ============ -->
+  <text x="48" y="498" class="lane">4 · TRAINING · TRACK A</text>
+
+  <rect x="48" y="510" width="180" height="56" class="node"/>
+  <circle cx="62" cy="530" r="3.5" fill="#9ca3af"/><text x="72" y="534" class="n">training data</text>
+  <text x="62" y="552" class="s">procedural + teacher programs</text>
+
+  <rect x="276" y="510" width="180" height="56" class="node"/>
+  <circle cx="290" cy="530" r="3.5" fill="#3b82f6"/><text x="300" y="534" class="n">Vertex AI training</text>
+  <text x="290" y="552" class="s">LoRA on Qwen · L4 GPU · W&amp;B</text>
+
+  <rect x="504" y="510" width="180" height="56" class="node"/>
+  <circle cx="518" cy="530" r="3.5" fill="#9ca3af"/><text x="528" y="534" class="n">student adapter</text>
+  <text x="518" y="552" class="s">writes BrickSpec, distilled r0–r4</text>
+
+  <rect x="732" y="510" width="180" height="56" class="node"/>
+  <circle cx="746" cy="530" r="3.5" fill="#9ca3af"/><text x="756" y="534" class="n">evaluation</text>
+  <text x="746" y="552" class="s">validity · score · IoU vs OSM</text>
+
+  <rect x="960" y="510" width="180" height="56" class="node"/>
+  <circle cx="974" cy="530" r="3.5" fill="#3b82f6"/><text x="984" y="534" class="n">Vertex AI pipeline</text>
+  <text x="974" y="552" class="s">collect → train → eval → gate</text>
+
+  <path d="M228,538 L274,538" class="flow"/>
+  <path d="M456,538 L502,538" class="flow"/>
+  <path d="M684,538 L730,538" class="flow"/>
+  <path d="M912,538 L958,538" class="flow"/>
+  <!-- compiler -> training data (filters) and -> evaluation (grades); verticals sit right of the lane label -->
+  <path d="M216,442 L216,508" class="flow"/>
+  <text x="226" y="480" class="l">filters every row</text>
+  <path d="M822,442 L822,508" class="flow"/>
+  <text x="832" y="480" class="l">grades every output</text>
+
+  <!-- ============ lane 5 · serving ============ -->
+  <text x="48" y="622" class="lane">5 · SERVING AND OPERATIONS</text>
+
+  <rect x="48" y="634" width="150" height="72" class="node"/>
+  <circle cx="62" cy="654" r="3.5" fill="#9ca3af"/><text x="72" y="658" class="n">user</text>
+  <text x="62" y="676" class="s">names a building,</text>
+  <text x="62" y="692" class="s">gets model, score, parts</text>
+
+  <rect x="246" y="634" width="200" height="72" class="node"/>
+  <circle cx="260" cy="654" r="3.5" fill="#3b82f6"/><text x="270" y="658" class="n">frontend · Cloud Run</text>
+  <text x="260" y="676" class="s">3D viewer, brick-by-brick build</text>
+  <text x="260" y="692" class="s">downloads .ldr and parts</text>
+
+  <rect x="494" y="634" width="320" height="72" class="node"/>
+  <circle cx="508" cy="654" r="3.5" fill="#3b82f6"/><text x="518" y="658" class="n">api-service · Cloud Run</text>
+  <text x="508" y="676" class="s">POST /api/v1/predict · Swagger at /docs · /metrics</text>
+  <text x="508" y="692" class="s">catalogue · program · generate (student, then Claude)</text>
+
+  <rect x="862" y="634" width="278" height="72" class="node"/>
+  <circle cx="876" cy="654" r="3.5" fill="#3b82f6"/><text x="886" y="658" class="n">Cloud Monitoring</text>
+  <text x="876" y="676" class="s">log metrics · dashboard · alerts · uptime</text>
+  <text x="876" y="692" class="s">Cloud Build · Secret Manager</text>
+
+  <path d="M198,670 L244,670" class="req"/>
+  <path d="M446,670 L492,670" class="req"/>
+  <path d="M814,670 L860,670" class="flow"/>
+  <!-- student adapter -> api (generate mode) -->
+  <path d="M594,566 L594,632" class="flow"/>
+  <text x="604" y="604" class="l">behind generate mode</text>
+
+  <!-- footer -->
+  <text x="48" y="752" class="s">Steps hand each other files under /data: the GCS bucket in the cloud, ./data on a laptop. Containers never call each other; only the API is a service.</text>
+</svg>
