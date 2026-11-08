@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M1,1 L8,5 L1,9" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -10,10 +10,11 @@
   <style>
     .title { font-size: 20px; font-weight: 600; fill: #111827; letter-spacing: -0.2px; }
     .sub { font-size: 12px; fill: #6b7280; }
-    .lane { font-size: 10px; font-weight: 600; fill: #9ca3af; letter-spacing: 1.4px; }
+    .group { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 12; }
+    .group-in { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 10; }
+    .glabel { font-size: 10px; font-weight: 600; fill: #9ca3af; letter-spacing: 1.4px; }
     .node { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
-    .store { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; stroke-dasharray: 3 3; rx: 8; }
-    .core { fill: #ffffff; stroke: #16a34a; stroke-width: 1.2; rx: 8; }
+    .node-local { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
     .n { font-size: 12.5px; font-weight: 600; fill: #111827; }
     .s { font-size: 11px; fill: #6b7280; }
     .l { font-size: 10.5px; fill: #9ca3af; }
@@ -21,153 +22,154 @@
     .req { stroke: #f97316; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; marker-end: url(#ar-req); }
     .chip { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1; rx: 11; }
   </style>
-  <rect width="1200" height="780" fill="#ffffff"/>
+  <rect width="1200" height="800" fill="#ffffff"/>
 
   <!-- header -->
   <text x="48" y="44" class="title">BrickedUp · system design</text>
-  <text x="48" y="64" class="sub">A building name in, a buildable brick model out. Two model tracks, one deterministic referee, one serving path.</text>
+  <text x="48" y="64" class="sub">A building name in, a buildable brick model out. One set of container images runs locally under docker compose and in the cloud on Google Cloud.</text>
   <rect x="992" y="28" width="160" height="22" class="chip"/>
   <text x="1072" y="43" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309" letter-spacing="0.6">WORK IN PROGRESS · M3</text>
+  <circle cx="54" cy="88" r="4" fill="#3b82f6"/><text x="64" y="92" class="s">managed cloud service</text>
+  <circle cx="200" cy="88" r="4" fill="#9ca3af"/><text x="210" y="92" class="s">our container</text>
+  <circle cx="306" cy="88" r="4" fill="#f97316"/><text x="316" y="92" class="s">external API</text>
+  <line x1="410" y1="88" x2="446" y2="88" class="flow"/><text x="454" y="92" class="s">data and artifacts</text>
+  <line x1="566" y1="88" x2="602" y2="88" class="req"/><text x="610" y="92" class="s">user request</text>
 
-  <!-- legend -->
-  <circle cx="54" cy="88" r="4" fill="#9ca3af"/><text x="64" y="92" class="s">container, batch</text>
-  <circle cx="176" cy="88" r="4" fill="#3b82f6"/><text x="186" y="92" class="s">GCP managed service</text>
-  <circle cx="328" cy="88" r="4" fill="#f97316"/><text x="338" y="92" class="s">Claude call</text>
-  <circle cx="428" cy="88" r="4" fill="#16a34a"/><text x="438" y="92" class="s">deterministic core</text>
-  <line x1="560" y1="88" x2="596" y2="88" class="flow"/><text x="604" y="92" class="s">files and data</text>
-  <line x1="700" y1="88" x2="736" y2="88" class="req"/><text x="744" y="92" class="s">request</text>
+  <!-- ===== OUTSIDE (left column) ===== -->
+  <text x="48" y="140" class="glabel">OUTSIDE</text>
 
-  <!-- ============ lane 1 · data ============ -->
-  <text x="48" y="126" class="lane">1 · DATA</text>
+  <rect x="48" y="196" width="152" height="50" class="node"/>
+  <circle cx="62" cy="214" r="3.5" fill="#9ca3af"/><text x="72" y="218" class="n">user · browser</text>
+  <text x="62" y="236" class="s">picks a building</text>
 
-  <rect x="48" y="138" width="180" height="56" class="node"/>
-  <circle cx="62" cy="158" r="3.5" fill="#9ca3af"/><text x="72" y="162" class="n">public sources</text>
-  <text x="62" y="180" class="s">OSM · Wikipedia · manuals</text>
+  <rect x="48" y="646" width="152" height="50" class="node"/>
+  <circle cx="62" cy="664" r="3.5" fill="#f97316"/><text x="72" y="668" class="n">public sources</text>
+  <text x="62" y="686" class="s">OSM · Wikipedia · manuals</text>
 
-  <rect x="276" y="138" width="180" height="56" class="node"/>
-  <circle cx="290" cy="158" r="3.5" fill="#9ca3af"/><text x="300" y="162" class="n">data-collector</text>
-  <text x="290" y="180" class="s">immutable snapshots, manifest</text>
+  <rect x="48" y="704" width="152" height="50" class="node"/>
+  <circle cx="62" cy="722" r="3.5" fill="#f97316"/><text x="72" y="726" class="n">Anthropic API</text>
+  <text x="62" y="744" class="s">Claude, the agent's model</text>
 
-  <rect x="504" y="138" width="180" height="56" class="store"/>
-  <circle cx="518" cy="158" r="3.5" fill="#3b82f6"/><text x="528" y="162" class="n">GCS bucket</text>
-  <text x="518" y="180" class="s">raw · processed · models</text>
+  <!-- ===== GOOGLE CLOUD ===== -->
+  <rect x="232" y="120" width="920" height="460" class="group"/>
+  <text x="252" y="142" class="glabel">GOOGLE CLOUD</text>
 
-  <rect x="732" y="138" width="180" height="56" class="node"/>
-  <circle cx="746" cy="158" r="3.5" fill="#f97316"/><text x="756" y="162" class="n">data-processor</text>
-  <text x="746" y="180" class="s">caption · chunk · embed</text>
+  <!-- Cloud Run -->
+  <rect x="252" y="152" width="348" height="248" class="group-in"/>
+  <text x="266" y="174" class="glabel">CLOUD RUN · SERVERLESS</text>
 
-  <rect x="960" y="138" width="180" height="56" class="store"/>
-  <circle cx="974" cy="158" r="3.5" fill="#9ca3af"/><text x="984" y="162" class="n">ChromaDB · RAG index</text>
-  <text x="974" y="180" class="s">one chunk per build step</text>
+  <rect x="266" y="196" width="150" height="50" class="node"/>
+  <circle cx="280" cy="214" r="3.5" fill="#3b82f6"/><text x="290" y="218" class="n">frontend</text>
+  <text x="280" y="236" class="s">viewer, brick-by-brick build</text>
 
-  <path d="M228,166 L274,166" class="flow"/>
-  <path d="M456,166 L502,166" class="flow"/>
-  <path d="M684,166 L730,166" class="flow"/>
-  <path d="M912,166 L958,166" class="flow"/>
+  <rect x="432" y="196" width="152" height="50" class="node"/>
+  <circle cx="446" cy="214" r="3.5" fill="#3b82f6"/><text x="456" y="218" class="n">api-service</text>
+  <text x="446" y="236" class="s">FastAPI · Swagger at /docs</text>
 
-  <!-- ============ lane 2 · agent (track B) ============ -->
-  <text x="48" y="250" class="lane">2 · AGENT · TRACK B</text>
+  <rect x="266" y="262" width="150" height="50" class="node"/>
+  <circle cx="280" cy="280" r="3.5" fill="#9ca3af"/><text x="290" y="284" class="n">compiler</text>
+  <text x="280" y="302" class="s">inside the api image</text>
 
-  <rect x="48" y="262" width="180" height="56" class="node"/>
-  <circle cx="62" cy="282" r="3.5" fill="#9ca3af"/><text x="72" y="286" class="n">spec</text>
-  <text x="62" y="304" class="s">name · real footprint · height</text>
+  <text x="266" y="340" class="s">predict modes: catalogue · program · generate</text>
+  <text x="266" y="358" class="s">scale to zero · revisions · one-command rollback</text>
+  <text x="266" y="376" class="s">public URL</text>
 
-  <rect x="276" y="262" width="180" height="56" class="node"/>
-  <circle cx="290" cy="282" r="3.5" fill="#9ca3af"/><text x="300" y="286" class="n">retrieve</text>
-  <text x="290" y="304" class="s">example programs + techniques</text>
+  <!-- Vertex AI -->
+  <rect x="620" y="152" width="260" height="248" class="group-in"/>
+  <text x="634" y="174" class="glabel">VERTEX AI</text>
 
-  <rect x="504" y="262" width="180" height="56" class="node"/>
-  <circle cx="518" cy="282" r="3.5" fill="#f97316"/><text x="528" y="286" class="n">draft</text>
-  <text x="518" y="304" class="s">a Brick Studio design program</text>
+  <rect x="634" y="196" width="232" height="50" class="node"/>
+  <circle cx="648" cy="214" r="3.5" fill="#3b82f6"/><text x="658" y="218" class="n">custom training job</text>
+  <text x="648" y="236" class="s">trainer image · 1× L4 GPU · LoRA</text>
 
-  <rect x="732" y="262" width="180" height="56" class="node"/>
-  <circle cx="746" cy="282" r="3.5" fill="#f97316"/><text x="756" y="286" class="n">fix · critique</text>
-  <text x="746" y="304" class="s">errors · renders vs photos</text>
+  <rect x="634" y="262" width="232" height="50" class="node"/>
+  <circle cx="648" cy="280" r="3.5" fill="#3b82f6"/><text x="658" y="284" class="n">pipeline</text>
+  <text x="648" y="302" class="s">collect → preprocess → train → eval</text>
 
-  <rect x="960" y="262" width="180" height="56" class="node"/>
-  <circle cx="974" cy="282" r="3.5" fill="#9ca3af"/><text x="984" y="286" class="n">output</text>
-  <text x="974" y="304" class="s">program · trace · model files</text>
+  <text x="634" y="340" class="s">experiment tracking in Weights &amp; Biases</text>
+  <text x="634" y="358" class="s">deploy gate on the evaluation report</text>
 
-  <path d="M228,290 L274,290" class="flow"/>
-  <path d="M456,290 L502,290" class="flow"/>
-  <path d="M684,290 L730,290" class="flow"/>
-  <path d="M912,290 L958,290" class="flow"/>
-  <!-- RAG index -> retrieve, through the gutter between lanes 1 and 2 -->
-  <path d="M1050,194 L1050,226 L366,226 L366,260" class="flow"/>
+  <!-- Storage -->
+  <rect x="900" y="152" width="232" height="248" class="group-in"/>
+  <text x="914" y="174" class="glabel">STORAGE</text>
 
-  <!-- ============ lane 3 · compiler ============ -->
-  <text x="48" y="374" class="lane">3 · COMPILER · THE REFEREE</text>
+  <rect x="914" y="196" width="204" height="50" class="node"/>
+  <circle cx="928" cy="214" r="3.5" fill="#3b82f6"/><text x="938" y="218" class="n">Cloud Storage</text>
+  <text x="928" y="236" class="s">raw · processed · models</text>
 
-  <rect x="48" y="386" width="1092" height="56" class="core"/>
-  <circle cx="62" cy="406" r="3.5" fill="#16a34a"/><text x="72" y="410" class="n">compiler</text>
-  <text x="62" y="428" class="s">engines massing · studio · brickspec  ·  validates collisions, floating parts, connectivity, score /100  ·  exports .ldr, parts list, manual, renders  ·  shape IoU vs the real footprint</text>
-  <!-- fix loop -> compiler -->
-  <path d="M822,318 L822,384" class="flow"/>
-  <text x="832" y="356" class="l">compile and score every draft</text>
+  <rect x="914" y="262" width="204" height="50" class="node"/>
+  <circle cx="928" cy="280" r="3.5" fill="#3b82f6"/><text x="938" y="284" class="n">Secret Manager</text>
+  <text x="928" y="302" class="s">Anthropic key</text>
 
-  <!-- ============ lane 4 · fine-tuning (track A) ============ -->
-  <text x="48" y="498" class="lane">4 · TRAINING · TRACK A</text>
+  <rect x="914" y="328" width="204" height="50" class="node"/>
+  <circle cx="928" cy="346" r="3.5" fill="#3b82f6"/><text x="938" y="350" class="n">Artifact Registry</text>
+  <text x="928" y="368" class="s">api-service and trainer images</text>
 
-  <rect x="48" y="510" width="180" height="56" class="node"/>
-  <circle cx="62" cy="530" r="3.5" fill="#9ca3af"/><text x="72" y="534" class="n">training data</text>
-  <text x="62" y="552" class="s">procedural + teacher programs</text>
+  <!-- Build and operations -->
+  <rect x="252" y="420" width="880" height="140" class="group-in"/>
+  <text x="266" y="442" class="glabel">BUILD AND OPERATIONS</text>
 
-  <rect x="276" y="510" width="180" height="56" class="node"/>
-  <circle cx="290" cy="530" r="3.5" fill="#3b82f6"/><text x="300" y="534" class="n">Vertex AI training</text>
-  <text x="290" y="552" class="s">LoRA on Qwen · L4 GPU · W&amp;B</text>
+  <rect x="266" y="462" width="270" height="70" class="node"/>
+  <circle cx="280" cy="482" r="3.5" fill="#3b82f6"/><text x="290" y="486" class="n">Cloud Logging</text>
+  <text x="280" y="504" class="s">JSON logs with request ids</text>
+  <text x="280" y="520" class="s">log-based metrics: score, pieces, latency</text>
 
-  <rect x="504" y="510" width="180" height="56" class="node"/>
-  <circle cx="518" cy="530" r="3.5" fill="#9ca3af"/><text x="528" y="534" class="n">student adapter</text>
-  <text x="518" y="552" class="s">writes BrickSpec, distilled r0–r4</text>
+  <rect x="556" y="462" width="270" height="70" class="node"/>
+  <circle cx="570" cy="482" r="3.5" fill="#3b82f6"/><text x="580" y="486" class="n">Cloud Build</text>
+  <text x="570" y="504" class="s">build · test · push images</text>
+  <text x="570" y="520" class="s">one config per image</text>
 
-  <rect x="732" y="510" width="180" height="56" class="node"/>
-  <circle cx="746" cy="530" r="3.5" fill="#9ca3af"/><text x="756" y="534" class="n">evaluation</text>
-  <text x="746" y="552" class="s">validity · score · IoU vs OSM</text>
+  <rect x="846" y="462" width="270" height="70" class="node"/>
+  <circle cx="860" cy="482" r="3.5" fill="#3b82f6"/><text x="870" y="486" class="n">Cloud Monitoring</text>
+  <text x="860" y="504" class="s">dashboard · 4 alert policies</text>
+  <text x="860" y="520" class="s">uptime check on /health</text>
 
-  <rect x="960" y="510" width="180" height="56" class="node"/>
-  <circle cx="974" cy="530" r="3.5" fill="#3b82f6"/><text x="984" y="534" class="n">Vertex AI pipeline</text>
-  <text x="974" y="552" class="s">collect → train → eval → gate</text>
+  <!-- ===== LOCAL ===== -->
+  <rect x="232" y="610" width="920" height="160" class="group"/>
+  <text x="252" y="632" class="glabel">LOCAL · DOCKER COMPOSE · THE SAME IMAGES, /DATA IS ./DATA INSTEAD OF THE BUCKET</text>
 
-  <path d="M228,538 L274,538" class="flow"/>
-  <path d="M456,538 L502,538" class="flow"/>
-  <path d="M684,538 L730,538" class="flow"/>
-  <path d="M912,538 L958,538" class="flow"/>
-  <!-- compiler -> training data (filters) and -> evaluation (grades); verticals sit right of the lane label -->
-  <path d="M216,442 L216,508" class="flow"/>
-  <text x="226" y="480" class="l">filters every row</text>
-  <path d="M822,442 L822,508" class="flow"/>
-  <text x="832" y="480" class="l">grades every output</text>
+  <rect x="252" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="664" r="3.5" fill="#9ca3af"/><text x="276" y="668" class="n">data-collector</text>
+  <text x="266" y="684" class="s">snapshots, manifest</text>
 
-  <!-- ============ lane 5 · serving ============ -->
-  <text x="48" y="622" class="lane">5 · SERVING AND OPERATIONS</text>
+  <rect x="480" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="664" r="3.5" fill="#9ca3af"/><text x="504" y="668" class="n">data-processor</text>
+  <text x="494" y="684" class="s">caption · chunk · embed</text>
 
-  <rect x="48" y="634" width="150" height="72" class="node"/>
-  <circle cx="62" cy="654" r="3.5" fill="#9ca3af"/><text x="72" y="658" class="n">user</text>
-  <text x="62" y="676" class="s">names a building,</text>
-  <text x="62" y="692" class="s">gets model, score, parts</text>
+  <rect x="708" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="664" r="3.5" fill="#9ca3af"/><text x="732" y="668" class="n">chromadb</text>
+  <text x="722" y="684" class="s">RAG index over manuals</text>
 
-  <rect x="246" y="634" width="200" height="72" class="node"/>
-  <circle cx="260" cy="654" r="3.5" fill="#3b82f6"/><text x="270" y="658" class="n">frontend · Cloud Run</text>
-  <text x="260" y="676" class="s">3D viewer, brick-by-brick build</text>
-  <text x="260" y="692" class="s">downloads .ldr and parts</text>
+  <rect x="936" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="664" r="3.5" fill="#9ca3af"/><text x="960" y="668" class="n">compiler</text>
+  <text x="950" y="684" class="s">massing · studio · brickspec</text>
 
-  <rect x="494" y="634" width="320" height="72" class="node"/>
-  <circle cx="508" cy="654" r="3.5" fill="#3b82f6"/><text x="518" y="658" class="n">api-service · Cloud Run</text>
-  <text x="508" y="676" class="s">POST /api/v1/predict · Swagger at /docs · /metrics</text>
-  <text x="508" y="692" class="s">catalogue · program · generate (student, then Claude)</text>
+  <rect x="252" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="722" r="3.5" fill="#9ca3af"/><text x="276" y="726" class="n">generator</text>
+  <text x="266" y="742" class="s">the program-writing agent</text>
 
-  <rect x="862" y="634" width="278" height="72" class="node"/>
-  <circle cx="876" cy="654" r="3.5" fill="#3b82f6"/><text x="886" y="658" class="n">Cloud Monitoring</text>
-  <text x="876" y="676" class="s">log metrics · dashboard · alerts · uptime</text>
-  <text x="876" y="692" class="s">Cloud Build · Secret Manager</text>
+  <rect x="480" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="722" r="3.5" fill="#9ca3af"/><text x="504" y="726" class="n">model-training</text>
+  <text x="494" y="742" class="s">data builder · LoRA trainer</text>
 
-  <path d="M198,670 L244,670" class="req"/>
-  <path d="M446,670 L492,670" class="req"/>
-  <path d="M814,670 L860,670" class="flow"/>
-  <!-- student adapter -> api (generate mode) -->
-  <path d="M594,566 L594,632" class="flow"/>
-  <text x="604" y="604" class="l">behind generate mode</text>
+  <rect x="708" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="722" r="3.5" fill="#9ca3af"/><text x="732" y="726" class="n">model-evaluation</text>
+  <text x="722" y="742" class="s">validity · shape IoU vs OSM</text>
 
-  <!-- footer -->
-  <text x="48" y="752" class="s">Steps hand each other files under /data: the GCS bucket in the cloud, ./data on a laptop. Containers never call each other; only the API is a service.</text>
+  <rect x="936" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="722" r="3.5" fill="#9ca3af"/><text x="960" y="726" class="n">api-service</text>
+  <text x="950" y="742" class="s">same image as Cloud Run</text>
+
+  <!-- ===== arrows ===== -->
+  <path d="M200,221 L264,221" class="req"/>
+  <path d="M416,221 L430,221" class="req"/>
+  <path d="M508,246 L508,460" class="flow"/>
+  <text x="516" y="412" class="l">logs, metrics</text>
+  <path d="M866,221 L912,221" class="flow"/>
+  <path d="M691,462 L691,410 L1016,410 L1016,380" class="flow"/>
+  <text x="700" y="404" class="l">pushes images</text>
+  <path d="M200,671 L250,671" class="flow"/>
+  <path d="M200,729 L250,729" class="flow"/>
+
+  <text x="48" y="790" class="s">Services never call each other; steps hand over files under /data. Images are built once and run in both boxes.</text>
 </svg>
