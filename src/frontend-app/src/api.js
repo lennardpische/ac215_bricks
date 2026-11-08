@@ -3,10 +3,11 @@
 import { API_BASE_URL } from "./config.js";
 
 export class ApiError extends Error {
-  constructor(message, status, log) {
+  constructor(message, status, log, requestId) {
     super(message);
     this.status = status;
-    this.log = log;     // compiler output, when the API sends one (detail.log)
+    this.log = log;               // compiler output, when the API sends one (detail.log)
+    this.requestId = requestId;   // X-Request-ID: the key to this request's lines in Cloud Logging
   }
 }
 
@@ -30,7 +31,8 @@ async function request(path, options = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = body.detail ?? body;
-    throw new ApiError(errorMessage(detail, response.status), response.status, detail?.log);
+    throw new ApiError(errorMessage(detail, response.status), response.status, detail?.log,
+                       response.headers.get("X-Request-ID"));
   }
   return body;
 }

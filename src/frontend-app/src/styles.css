@@ -94,3 +94,5 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .step-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
 .step-parts li { display: flex; align-items: center; gap: 6px; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); display: inline-block; }
+.downloads .button { width: 100%; text-align: left; font: inherit; }
+.panel.error button { margin-top: 8px; }
