@@ -16,6 +16,8 @@
 #   TAG (git short sha)  ENABLE_GENERATE (0)  PUBLIC (1: --allow-unauthenticated; 0: IAM invokers only)
 #   MIN_INSTANCES (0)  MAX_INSTANCES (3)  CPU (2)  MEMORY (2Gi)  CONCURRENCY (4)
 #   GCS_BUCKET_OUTPUTS (unset: outputs live in the instance's memory; set: mounted at /data via Cloud Storage FUSE)
+#   ALLOWED_ORIGINS (browser origins allowed to call the API, comma-separated: the frontend's Cloud Run URL. Default:
+#     the URL of the brickedup-frontend service when it exists, so redeploying the API keeps the frontend working)
 set -euo pipefail
 
 PROJECT="${GCP_PROJECT_ID:-ac215-bricks}"
@@ -76,6 +78,12 @@ build() {
 deploy_flags() {
   local env="DATA_DIR=/data,LOCK_DIR=/tmp/brickedup-locks,LOG_FORMAT=json,LOG_LEVEL=INFO,GOOGLE_CLOUD_PROJECT=${PROJECT}"
   env+=",ENABLE_GENERATE=${ENABLE_GENERATE},COMPILER_TIMEOUT=120,PROGRAM_TIMEOUT=60,PROGRAM_MAX_BYTES=200000"
+  # CORS for the frontend (src/frontend-app on its own Cloud Run service). --set-env-vars replaces every variable on
+  # each deploy, so the frontend's origin must be passed here every time, or a redeploy would lock the page out.
+  local origins="${ALLOWED_ORIGINS:-$(gcloud run services describe "${FRONTEND_SERVICE:-brickedup-frontend}" --project "$PROJECT" \
+    --region "$REGION" --format 'value(status.url)' 2>/dev/null || true)}"
+  # Origins are comma-separated, like --set-env-vars itself: switch the list's delimiter to @ (gcloud's ^@^ syntax).
+  [[ -n "$origins" ]] && env="^@^${env//,/@}@ALLOWED_ORIGINS=${origins}"
   FLAGS=(
     --project "$PROJECT" --region "$REGION" --image "$IMAGE" --platform managed
     --service-account "$SA"
