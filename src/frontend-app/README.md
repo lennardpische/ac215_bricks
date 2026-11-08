@@ -8,7 +8,14 @@ nginx in its own container. The browser then talks to `api-service` directly.
 Milestone 3 moved the page out of `api-service` (where Milestones 1–2 served a static page) into this separate
 service. That lets it be deployed and scaled on its own, as a second Cloud Run service.
 
-**In progress (M3):** the 3D view of massing (Model 0) models, the render download, and tests.
+![Harvard Hall at step 822 of 1,850](../../docs/milestone3/screenshots/frontend-harvard-hall-step822.png)
+
+Both engines work:
+- **studio**, the detailed Brick Studio landmarks (Track B);
+- **massing**, Model 0 and the fine-tuned Track A model's builds.
+
+You can download a PNG render of the current view, and a link can open the page on a build and step:
+`/?engine=studio&building=harvard-hall&step=822`. Deploying it to Cloud Run: [src/deployment/cloudrun/FRONTEND.md](../deployment/cloudrun/FRONTEND.md).
 
 ## Run
 
@@ -26,6 +33,23 @@ cd src/frontend-app
 npm install
 npm run dev         # http://localhost:3000
 ```
+
+## Test
+
+```
+cd src/frontend-app && npm test      # 35 tests, Vitest; no browser or GPU needed
+make test                            # from the repo root: also runs them, inside the image build
+```
+
+The image's build runs `npm test` before `npm run build`, so an image with failing tests is never produced, locally
+or in Cloud Build. The tests cover:
+
+| File | What it checks |
+|---|---|
+| `src/viewer/steps.test.js` | step of each part, the step-ordered prefix counts, sections and section jumps, a step's parts list |
+| `src/viewer/massing.test.js` | massing brick → Brick Studio shape (by BrickLink id and footprint, quarter turn when swapped), slopes as boxes, pins skipped, layers as steps |
+| `src/viewer/studio.test.js` | the renderer without a GPU: grouping, placement and rotation, bounds, what is shown after *k* steps, dimming, the drop-in |
+| `src/api.test.js` | the API client: URLs, the POST body, FastAPI's three error shapes, request ids, an unreachable API |
 
 ## How it reaches the API
 
@@ -53,6 +77,7 @@ The API calls are all in `src/api.js`:
 | `src/App.jsx` | page state: the catalogue, the current choice, the build result |
 | `src/viewer/scene.js` | the 3D stage: renderer, lights, orbit controls, camera framing, PNG snapshot |
 | `src/viewer/studio.js` | studio `model.json` → one InstancedMesh per (part type, colour), placed as parts.js defines |
+| `src/viewer/massing.js` | massing `model.json` → the studio shape: real part shapes where the BrickLink id matches, boxes for slopes, one step per layer |
 | `src/viewer/steps.js` | build steps: which parts each step places, the manual's sections, what a step places (no three.js) |
 | `src/components/BuildPlayer.jsx` | the step player: controls, scrubber, section name, the step's parts |
 | `src/viewer/parts.js` | Brick Studio's part catalogue, imported from `src/compiler/studio/engine` (one copy in git) |
@@ -82,6 +107,8 @@ player's position is *k*, the number of steps done: 0 is the empty site, `steps.
   after *k* steps" is the first *n* instances. Each step change sets one count per mesh: about 5 ms on CCTV's 10,172 parts.
 - **The step just placed stands out.** Earlier steps are drawn darker. Stepping forward by one drops the new parts
   in from two bricks above; jumps and scrubbing skip the animation.
+- **Massing models have no steps of their own.** The massing compiler builds layer by layer, so each plate layer
+  becomes a step, in sections of ten layers.
 - **Controls:**
   - start, previous/next section, previous/next step, play at 1, 4, 16 or 64 steps per second, finished model, and
     a scrubber;
