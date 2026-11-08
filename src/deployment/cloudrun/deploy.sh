@@ -32,6 +32,9 @@ PUBLIC="${PUBLIC:-1}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 g() { echo "+ gcloud $*" >&2; gcloud "$@"; }
+# IAM grants need Owner (or Project IAM Admin). Editor + Cloud Run Admin is enough to build, deploy, make the
+# service public and run monitoring, so these are optional: warn and carry on instead of aborting setup.
+g_iam() { g "$@" || echo "setup: optional IAM grant skipped (needs Owner): gcloud $*" >&2; }
 
 setup() {
   g services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
@@ -43,7 +46,7 @@ setup() {
   g iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 ||
     g iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "BrickedUp api-service (Cloud Run)"
   for role in roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent; do
-    g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition None >/dev/null
+    g_iam projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition None >/dev/null
   done
   # ANTHROPIC_API_KEY in Secret Manager, readable by the runtime service account only. Read from the caller's
   # environment, never from a file in the repo. Skipped when unset (generate stays off).
@@ -51,19 +54,19 @@ setup() {
     g secrets describe "$SECRET" --project "$PROJECT" >/dev/null 2>&1 ||
       g secrets create "$SECRET" --project "$PROJECT" --replication-policy automatic
     printf %s "$ANTHROPIC_API_KEY" | g secrets versions add "$SECRET" --project "$PROJECT" --data-file=-
-    g secrets add-iam-policy-binding "$SECRET" --project "$PROJECT" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
+    g_iam secrets add-iam-policy-binding "$SECRET" --project "$PROJECT" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
   else
     echo "ANTHROPIC_API_KEY not set: skipping the secret (mode=generate will answer 501)" >&2
   fi
   if [[ -n "${GCS_BUCKET_OUTPUTS:-}" ]]; then
-    g storage buckets add-iam-policy-binding "gs://${GCS_BUCKET_OUTPUTS}" --member "serviceAccount:$SA" --role roles/storage.objectUser
+    g_iam storage buckets add-iam-policy-binding "gs://${GCS_BUCKET_OUTPUTS}" --member "serviceAccount:$SA" --role roles/storage.objectUser
   fi
   # Cloud Build deploys (cloudbuild.yaml's deploy step) as the Cloud Build service account: it needs run.admin and
   # permission to act as the runtime service account.
   local number; number="$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')"
   local cb="${number}@cloudbuild.gserviceaccount.com"
-  g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$cb" --role roles/run.admin --condition None >/dev/null
-  g iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT" --member "serviceAccount:$cb" --role roles/iam.serviceAccountUser >/dev/null
+  g_iam projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$cb" --role roles/run.admin --condition None >/dev/null
+  g_iam iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT" --member "serviceAccount:$cb" --role roles/iam.serviceAccountUser >/dev/null
 }
 
 build() {
