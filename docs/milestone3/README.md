@@ -44,9 +44,9 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 |---|---|---|---|
 | Experiment tracking (W&B) | `src/model-training/trainer/train.py` | offline W&B run + loss curve from a real local LoRA run (`docs/milestone3/training/`) | `wandb login`, rerun, screenshot the run page |
 | Serverless training on Vertex AI | `src/model-training/vertex/` | trainer image built and pushed (Cloud Build, 16 min), data in the bucket, submit refused: GPU quota 0 (`vertex/README.md`) | quota increase (requested), then `submit_job.py`, screenshot |
-| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **deployed**: revision 00001 at https://brickedup-api-ht7p3a5zja-uc.a.run.app, `/health` 200 and a live predict with an identity token (`cloudrun/evidence/`) | Owner grants `allUsers` invoker (public `/docs`), canary/rollback run, screenshot |
+| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **done**: public at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`), 4 revisions, redeploy + rollback exercised, 29 public predicts (`cloudrun/evidence/`) | screenshots |
 | ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | compiled; local dry-run log | `ml-workflow run --project ...`, screenshot of the DAG |
-| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | JSON logs and metrics captured locally; `monitoring/create.sh` creates channel, 6 log metrics, dashboard, alerts in one run | run `create.sh`, send traffic, screenshot the dashboard |
+| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | **done**: `monitoring/create.sh` created the email channel, 6 log-based metrics, the dashboard, 4 alert policies and the `/health` uptime check; traffic sent 8 Nov | dashboard screenshot |
 | Working, documented, tested API | `src/api-service/docs/API.md`, `/docs` | 55 tests; curl evidence in `src/api-service/evidence/m3-*.txt` | - |
 
 ## Reproduce
