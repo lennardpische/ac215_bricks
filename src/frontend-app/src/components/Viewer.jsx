@@ -3,14 +3,15 @@
 import { useEffect, useRef } from "react";
 import { BrickStage } from "../viewer/scene.js";
 
-export default function Viewer({ scene, step, message }) {
+export default function Viewer({ scene, step, message, onStage }) {
   const holder = useRef(null);
   const stage = useRef(null);
 
   useEffect(() => {
     stage.current = new BrickStage(holder.current);
     if (import.meta.env.DEV) window.__brickStage = stage.current;   // for poking at it from the console in dev
-    return () => stage.current.dispose();
+    onStage?.(stage.current);      // the page uses it for "download a render"
+    return () => { onStage?.(null); stage.current.dispose(); };
   }, []);
 
   useEffect(() => {

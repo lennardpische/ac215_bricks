@@ -8,7 +8,7 @@ const CHECKS = [
   ["weak", "Weak joints"],
 ];
 
-export default function Summary({ result }) {
+export default function Summary({ result, onRender }) {
   const v = result.validation;
   return (
     <section className="panel summary">
@@ -34,6 +34,7 @@ export default function Summary({ result }) {
       <div className="downloads">
         <a className="button" href={apiUrl(result.files.ldr)} download>LDraw model (.ldr)</a>
         <a className="button" href={apiUrl(result.files.parts)} download>Parts list (.csv)</a>
+        {onRender && <button type="button" className="button" onClick={onRender}>Render of this view (.png)</button>}
       </div>
       <p className="muted small">
         {result.cached ? "Cached result" : `Compiled in ${result.compile_seconds.toFixed(1)} s`} · run {result.run_id}
