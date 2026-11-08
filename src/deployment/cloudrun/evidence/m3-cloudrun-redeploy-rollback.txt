@@ -1,0 +1,25 @@
+# 2026-11-08T03:26Z  redeploy + rollback on brickedup-api (Cloud Run Admin role)
+
+$ src/deployment/cloudrun/deploy.sh deploy            # TAG=29dad26 (docs-only commit, image never built)
+ERROR: (gcloud.run.deploy) Image 'us-central1-docker.pkg.dev/ac215-bricks/brickedup/api-service:29dad26' not found.   -> revision 00002 failed; deploy.sh now checks the tag first
+
+$ TAG=485ce2e src/deployment/cloudrun/deploy.sh deploy   # redeploy the built image as a new revision
+-> revisions 00003 and 00004 (second run re-applied the HTTP probes)
+
+$ src/deployment/cloudrun/deploy.sh revisions
+   REVISION                 ACTIVE  SERVICE        DEPLOYED                 DEPLOYED BY
+✔  brickedup-api-00004-khn  yes     brickedup-api  2026-11-08 03:24:34 UTC  lennardpische@gmail.com
+✔  brickedup-api-00003-nds          brickedup-api  2026-11-08 03:24:01 UTC  lennardpische@gmail.com
+X  brickedup-api-00002-6d9          brickedup-api  2026-11-08 03:23:37 UTC  lennardpische@gmail.com
+✔  brickedup-api-00001-rx6          brickedup-api  2026-11-05 20:04:43 UTC  lennardpische@gmail.com
+
+$ src/deployment/cloudrun/deploy.sh rollback
++ gcloud run services update-traffic brickedup-api --project ac215-bricks --region us-central1 --to-revisions brickedup-api-00003-nds=100
+✓ Updating traffic... Done.
+URL: https://brickedup-api-ht7p3a5zja-uc.a.run.app
+Traffic:
+  100% brickedup-api-00003-nds
+
+# live check after rollback
+{"status":"ok"}GET /health -> 200
+{'percent': 100, 'revisionName': 'brickedup-api-00003-nds'}
