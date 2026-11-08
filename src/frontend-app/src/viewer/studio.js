@@ -29,25 +29,39 @@ export function partMatrix(p, out = new THREE.Matrix4()) {
 export function groupParts(parts) {
   const groups = new Map();
   parts.forEach((p, i) => {
-    if (!Parts.TYPES[p.t]) return;              // unknown type: nothing to draw (the compiler would have refused it)
+    // A part is drawn with its catalogue shape, or as a plain box when it carries `box: [w, h, d]` (massing slopes,
+    // Technic bricks). Unknown types without a box are skipped: the compiler would have refused them.
+    if (!Parts.TYPES[p.t] && !p.box) return;
     const colour = colourOf(p.c);
-    const key = `${p.t}|${p.w ?? ""}x${p.d ?? ""}|${colour.key}`;
-    if (!groups.has(key)) groups.set(key, { type: p.t, w: p.w, d: p.d, colour, parts: [] });
+    const key = p.box ? `box|${p.box.join("x")}|${colour.key}` : `${p.t}|${p.w ?? ""}x${p.d ?? ""}|${colour.key}`;
+    if (!groups.has(key)) groups.set(key, { type: p.t, w: p.w, d: p.d, box: p.box, colour, parts: [] });
     groups.get(key).parts.push(i);
   });
   return [...groups.values()];
+}
+
+// A part's height in plates: from the catalogue, or from its box.
+function heightOf(p) {
+  return p.box ? p.box[1] : Parts.TYPES[p.t]?.h;
 }
 
 // The model's extent in world units: footprints in studs, heights in plates × 0.4.
 export function partsBox(parts) {
   const box = new THREE.Box3();
   for (const p of parts) {
-    const T = Parts.TYPES[p.t];
-    if (!T) continue;
+    const h = heightOf(p);
+    if (h == null) continue;
     box.expandByPoint(new THREE.Vector3(p.x0, p.y * PLATE, p.z0));
-    box.expandByPoint(new THREE.Vector3(p.x0 + p.rw, (p.y + T.h) * PLATE, p.z0 + p.rd));
+    box.expandByPoint(new THREE.Vector3(p.x0 + p.rw, (p.y + h) * PLATE, p.z0 + p.rd));
   }
   return box;
+}
+
+// A plain box of w × d studs and h plates, origin at the centre of its bottom face (as parts.js shapes are), with
+// the same small gap between neighbours.
+function boxGeometry([w, h, d]) {
+  const H = h * PLATE;
+  return new THREE.BoxGeometry(w - 0.02, H - 0.012, d - 0.02).translate(0, H / 2, 0);
 }
 
 // While a model is being built step by step, parts from earlier steps are drawn darker so the step just placed
@@ -77,9 +91,10 @@ export function buildStudio(model) {
   for (const g of groupParts(model.parts)) {
     // Instances in step order: "placed after k steps" is then the first countDone(...) instances of each mesh.
     const ordered = orderByStep(g.parts, stepOf);
-    const mesh = new THREE.InstancedMesh(Parts.geometry(g.type, g.w, g.d), material(g.colour), ordered.length);
+    const geometry = g.box ? boxGeometry(g.box) : Parts.geometry(g.type, g.w, g.d);
+    const mesh = new THREE.InstancedMesh(geometry, material(g.colour), ordered.length);
     // Window glass and door leaves are separate shapes in parts.js, always transparent.
-    const insert = Parts.insertGeometry(g.type);
+    const insert = g.box ? null : Parts.insertGeometry(g.type);
     const pane = insert ? new THREE.InstancedMesh(insert, glass, ordered.length) : null;
     ordered.forEach((pi, k) => {
       partMatrix(model.parts[pi], m4);
@@ -88,7 +103,8 @@ export function buildStudio(model) {
       mesh.setColorAt(k, CURRENT);
     });
     for (const m of [mesh, pane].filter(Boolean)) {
-      m.userData = { sharedGeometry: true, parts: ordered, type: g.type, colour: g.colour.key };
+      // parts.js geometries are a shared cache (kept on clear()); our own boxes belong to this mesh.
+      m.userData = { sharedGeometry: !g.box, parts: ordered, type: g.type, colour: g.colour.key };
       m.computeBoundingSphere();
       // Keep each part's resting position, for the drop-in animation to return to.
       m.userData.rest = m.instanceMatrix.array.slice();
