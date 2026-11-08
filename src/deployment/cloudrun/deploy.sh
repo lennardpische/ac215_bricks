@@ -92,6 +92,10 @@ deploy_flags() {
 }
 
 deploy() {
+  # TAG defaults to the current commit; refuse early if no image was built for it (use `all`, or TAG=<built sha>).
+  gcloud artifacts docker images describe "$IMAGE" --project "$PROJECT" >/dev/null 2>&1 ||
+    { echo "deploy: image $IMAGE not found. Run 'deploy.sh all' to build it, or TAG=<sha> deploy.sh deploy for an existing one:" >&2
+      gcloud artifacts docker images list "${IMAGE%:*}" --project "$PROJECT" --include-tags --format "value(tags)" 2>/dev/null | tr '\n' ' ' >&2; echo >&2; exit 1; }
   deploy_flags
   g run deploy "$SERVICE" "${FLAGS[@]}"
   # Probes: an HTTP startup probe and liveness probe on /health (gcloud run deploy has no probe flags; the default
@@ -135,8 +139,9 @@ smoke() {
   local base auth=()
   base="$(url)"
   [[ "$PUBLIC" == "1" ]] || auth=(-H "Authorization: Bearer $(gcloud auth print-identity-token)")
-  curl -fsS "${auth[@]}" "$base/health"; echo
-  curl -fsS "${auth[@]}" -X POST "$base/api/v1/predict" -H 'Content-Type: application/json' -d '{"building": "giza", "target": 300}' | head -c 600; echo
+  # ${auth[@]+"${auth[@]}"}: an empty array is "unbound" under set -u on macOS bash 3.2
+  curl -fsS ${auth[@]+"${auth[@]}"} "$base/health"; echo
+  curl -fsS ${auth[@]+"${auth[@]}"} -X POST "$base/api/v1/predict" -H 'Content-Type: application/json' -d '{"building": "giza", "target": 300}' | head -c 600; echo
 }
 
 monitoring() {
