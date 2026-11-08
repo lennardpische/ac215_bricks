@@ -86,6 +86,7 @@ test:                  # every container's tests, inside its own image (offline:
 	$(COMPOSE) run --rm --entrypoint pytest data-collector -q
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest data-processor -q
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
+	$(COMPOSE) build frontend-app      # the frontend's 35 tests run inside its image build (npm test)
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler

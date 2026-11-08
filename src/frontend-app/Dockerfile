@@ -15,7 +15,9 @@ COPY --from=engine parts.js /compiler/studio/engine/parts.js
 COPY index.html vite.config.js ./
 COPY public/ public/
 COPY src/ src/
-RUN npm run build
+# The tests run in the build: an image with failing tests is never produced (so `make build` and Cloud Build both
+# check them). They need no browser or GPU.
+RUN npm test && npm run build
 
 FROM nginx:1.27.3-alpine
 # The official image renders /etc/nginx/templates/*.template into conf.d with envsubst at startup (for $PORT) and
