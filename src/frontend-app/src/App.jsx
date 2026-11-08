@@ -5,6 +5,7 @@ import BuildPlayer from "./components/BuildPlayer.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
 
 export default function App() {
@@ -41,13 +42,14 @@ export default function App() {
       const summary = await predict(body);
       setResult(summary);
       // The summary has the scores; the parts themselves are in model.json (a few MB for a studio landmark).
-      if (summary.engine === "studio") {
-        const json = await getFile(summary.files.model);
-        const built = buildStudio(json);
-        setModel(json);
-        setStep(built.total);           // open on the finished model; the player rebuilds it from step 0
-        setScene(built);
-      }
+      // Massing models (Model 0, and Track A's BrickSpec builds) are converted to the studio shape, so both engines
+      // share the renderer and the build player.
+      const json = await getFile(summary.files.model);
+      const shaped = summary.engine === "studio" ? json : massingToStudio(json);
+      const built = buildStudio(shaped);
+      setModel(shaped);
+      setStep(built.total);             // open on the finished model; the player rebuilds it from step 0
+      setScene(built);
     } catch (err) {
       setBuildError(err);
     } finally {
@@ -58,7 +60,6 @@ export default function App() {
   let message = null;
   if (busy) message = "Building… (a studio landmark takes a few seconds the first time)";
   else if (!result && !buildError) message = "Pick a building and press Build.";
-  else if (result && !scene && result.engine !== "studio") message = "The 3D view for massing models comes next.";
 
   return (
     <div className="app">
