@@ -23,13 +23,13 @@ a step that reads and writes agreed folders under `/data` (on a laptop the repo'
 GCS bucket mounted at the same path). The two network services are shared infrastructure, like the bucket:
 ChromaDB, which `data-processor` writes and the Milestone 3 app will read, and the app itself.
 
-| Container | Owner | Kind | Reads | Writes |
-|---|---|---|---|---|
-| [`data-collector`](src/data-collector/README.md) | Nate | batch | Rebrickable dumps, the LDraw OMR, lego.com manuals; the GCS bucket for `pull-data` | `/data/raw/<snapshot-id>/` plus `manifest.json` and `raw/LATEST` |
-| [`data-processor`](src/data-processor/README.md) | Josh | batch + query CLI | `/data/raw/<LATEST>/manuals/`; Claude for captions | `/data/processed/<snapshot-id>/chunks.jsonl`; ChromaDB collection `manual_steps` |
-| [`compiler`](src/compiler/README.md) | Gianfranco (JS), Lenny (container) | batch | massing programs in `js/massing.js` (M3: `--program` files) | `/data/outputs/<run-id>/<building>/` plus `metrics.csv` |
-| [`api-service`](src/api-service/README.md) | Elvin | long-running, :8000 | `/data/outputs/` | `/data/outputs/app-…/`, via the compiler inside its own image |
-| `chromadb` | template | long-running, :8001 | | the `chroma_data` volume |
+| Container | Kind | Reads | Writes |
+|---|---|---|---|
+| [`data-collector`](src/data-collector/README.md) | batch | Rebrickable dumps, the LDraw OMR, lego.com manuals; the GCS bucket for `pull-data` | `/data/raw/<snapshot-id>/` plus `manifest.json` and `raw/LATEST` |
+| [`data-processor`](src/data-processor/README.md) | batch + query CLI | `/data/raw/<LATEST>/manuals/`; Claude for captions | `/data/processed/<snapshot-id>/chunks.jsonl`; ChromaDB collection `manual_steps` |
+| [`compiler`](src/compiler/README.md) | batch | massing programs in `js/massing.js` (M3: `--program` files) | `/data/outputs/<run-id>/<building>/` plus `metrics.csv` |
+| [`api-service`](src/api-service/README.md) | long-running, :8000 | `/data/outputs/` | `/data/outputs/app-…/`, via the compiler inside its own image |
+| `chromadb` | long-running, :8001 | | the `chroma_data` volume |
 
 Why it is built this way is written down next to the code, one walkthrough per container:
 [data-collector](src/data-collector/WALKTHROUGH.md), [compiler](src/compiler/WALKTHROUGH.md),
@@ -69,12 +69,12 @@ The layout follows the course template ([dlops-io/project-setup-template, milest
 ├── docs/                     # System diagram and the end-to-end evidence
 ├── milestone1/               # Milestone 1 baseline: the benchmark we compare against
 └── src/
-    ├── data-collector/       # scrape manuals, Rebrickable tables, LDraw models -> /data/raw/        (Nate)
-    ├── data-processor/       # caption, chunk, embed -> /data/processed/ + ChromaDB; hybrid query    (Josh)
-    ├── compiler/             # compile -> validate -> export (Gianfranco's JS, Lenny's container)
-    ├── api-service/          # FastAPI + page: pick a building, Generate, 3D view, score, .ldr        (Elvin)
-    ├── frontend-app/         # empty until M4: the M2 page is served by api-service                   (Elvin)
-    ├── deployment/           # environment setup: local Docker and the GCP VM                         (Lenny)
+    ├── data-collector/       # scrape manuals, Rebrickable tables, LDraw models -> /data/raw/
+    ├── data-processor/       # caption, chunk, embed -> /data/processed/ + ChromaDB; hybrid query
+    ├── compiler/             # compile -> validate -> export (JS engine in a Python + Node container)
+    ├── api-service/          # FastAPI + page: pick a building, Generate, 3D view, score, .ldr
+    ├── frontend-app/         # empty until M4: the M2 page is served by api-service
+    ├── deployment/           # environment setup: local Docker and the GCP VM
     ├── mcp-service/          # template placeholder, not used in Milestone 2
     ├── model-training/       # template placeholder (M3: the fine-tuned program writer)
     ├── model-deploy/         # template placeholder, not used in Milestone 2
@@ -126,37 +126,6 @@ Keyless pieces: `make pipeline` (the compiler alone), `make app`, `make test`. A
 
 Useful: `docker compose logs -f <service>`, `docker compose down` (stop), `docker compose down -v` (stop and
 delete database volumes).
-
-## Milestone 2 deliverables
-
-| Requirement | Where |
-|---|---|
-| Environment setup docs, screenshot of running instances | [src/deployment/README.md](src/deployment/README.md), [docs/evidence/](docs/evidence/) |
-| One container per component: Dockerfile and a uv `pyproject.toml` + `uv.lock` | every `src/<service>/` |
-| Pipeline from one command, with run instructions | `make run` (above) |
-| Evidence it works end to end: logs, sample input and output | [docs/evidence/](docs/evidence/) and each container's `evidence/` |
-| Data versioning, and the data version each container uses | [Data versions](#data-versions-which-data-each-container-uses) |
-| RAG: collection, chunking, vectorization, vector DB | data-collector and data-processor |
-| One retrieval example from query to retrieved context | [src/data-processor/evidence/retrieval-example.txt](src/data-processor/evidence/retrieval-example.txt), `make query`, [docs/evidence/](docs/evidence/) |
-| Mock-up / wireframe and a minimal working app skeleton | [docs/wireframes/](docs/wireframes/) (the M1 mock-up and the refined M2 wireframe), [src/api-service](src/api-service/README.md) (the working app; what changed from M1 is in its WALKTHROUGH) |
-
-## Lenny's part: the glue
-
-Everything that is not inside one service box: the `/data` layout, `docker-compose.yml`, the `Makefile`,
-`.env.example` and secrets handling, the compiler's container shell, the VM and bucket, setup docs, and the
-final integration.
-
-- `src/compiler/`: Python 3.12 + uv + Node image. `compiler/cli.py` parses arguments and runs `node js/run.js`,
-  which calls Gianfranco's `core.js` and `massing.js`. Four files per building under
-  `/data/outputs/<run-id>/<building>/` (`model.json`, `validation.json`, `<b>.ldr`, `<b>-parts.csv`) plus
-  `metrics.csv` per run. `make build && make pipeline` reproduces all twelve Milestone 1 buildings with the
-  same piece counts and scores as `milestone1/baseline/metrics.csv`. Details in [src/compiler/README.md](src/compiler/README.md).
-- `docker-compose.yml`: chromadb (pinned to 1.5.9, the client version data-processor locks) plus one entry per
-  service, all with `./data` mounted at `/data`. The template's `mcp-server` sits behind the `mcp` profile until
-  it has a Dockerfile.
-- `Makefile`: one target per pipeline step, `make run` chains them and stops at the first failure.
-- Template layout, `.env.example`, `.gitignore`, `.dockerignore`. The template's PostgreSQL service is dropped:
-  nothing in the pipeline needs a relational database; ChromaDB is our only store.
 
 ## Configuration
 
