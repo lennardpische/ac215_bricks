@@ -37,7 +37,12 @@ DEFAULT_PARAMS: dict[str, object] = {
     "data_dir": "/gcs/ac215-bricks-data/data",
     "snapshot_id": "m3-buildings",
     "scrape_limit": 50,
-    "dataset_version": "spec-v5",   # the corpus the committed results are on; v1 is the round-0 dataset
+    # `preprocess` BUILDS this dataset, it does not read one, so this name is an output path. It must not
+    # be a curated dataset name (v1, train-v1, spec-v3/4/5, distill-r1): pointing it at one makes the
+    # pipeline overwrite a hand-built corpus with whatever this run scraped. That happened once --
+    # dataset_version=spec-v5 and scrape_limit=5 replaced the 4280-row spec-v5 in the bucket with a
+    # 5-building rebuild. The pipeline gets its own namespace.
+    "dataset_version": "pipeline-v1",
     "run_name": "lora-v1",
     "max_steps": 300,
     # the config the three completed Vertex CustomJobs used. Without --config the trainer falls back to

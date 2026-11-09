@@ -81,6 +81,16 @@ def test_default_registry_is_the_projects_regional_repo(spec):
         assert c["container"]["image"].startswith(DEFAULT_REGISTRY + "/"), (ex_name, c["container"]["image"])
 
 
+CURATED_DATASETS = {"v1", "train-v1", "spec-v3", "spec-v4", "spec-v5", "distill-r1"}
+
+
+def test_default_dataset_version_does_not_clobber_a_curated_corpus():
+    """preprocess WRITES processed/train/<dataset_version>/. If that name is a hand-built corpus, a run
+    silently replaces it with whatever it just scraped -- which is how the 4280-row spec-v5 in the bucket
+    got overwritten by a 5-building rebuild. The pipeline keeps its own namespace."""
+    assert DEFAULT_PARAMS["dataset_version"] not in CURATED_DATASETS, DEFAULT_PARAMS["dataset_version"]
+
+
 def test_default_data_dir_matches_the_bucket_layout(spec):
     """processed/ and models/ live under data/ in the bucket, which is also what vertex/submit_job.py passes.
     Dropping the /data suffix makes every step build a second tree at the bucket root."""
