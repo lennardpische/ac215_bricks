@@ -5,9 +5,17 @@ Pipelines v2 DSL and runnable two ways: on Vertex AI Pipelines (serverless, from
 [`pipeline.yaml`](pipeline.yaml)), or locally with `ml-workflow local`, which runs the same steps in the same
 order with `docker compose run` (or `uv run`), no GCP needed.
 
-**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI (no GCP credentials on the build
-machine) and *not run* end to end locally (the step CLIs from workstreams E, F, G and I were still being
-built; see [Assumptions](#assumptions-the-step-clis)). What was run: `ml-workflow compile` (the committed
+**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI and *not run* end to end locally
+(the step CLIs from workstreams E, F, G and I were still being built; see
+[Assumptions](#assumptions-the-step-clis)).
+
+GCP credentials are no longer the blocker: as of 2026-11-09 the project (`ac215-bricks`), the L4 quota, the
+`brickedup-trainer` service account and the `trainer:v1` image all exist and have been exercised by a real
+Vertex AI CustomJob (`src/model-training/vertex/EVIDENCE.md`). Two things still stand in the way of a pipeline
+run. First, the DAG has no inference step: `train` writes no predictions, but `evaluate` reads
+`models/<run>/predictions/<split>.jsonl`, so the run would fail at step 4 of 6. The capability exists as
+`trainer evaluate --adapter ... --split ...` but is not wired in as a step. Second, the `train` step passes no
+`--config`, so it would fall back to the dataclass defaults rather than a config with evidence behind it. What was run: `ml-workflow compile` (the committed
 spec), `ml-workflow local --dry-run` ([evidence/local-dry-run.txt](evidence/local-dry-run.txt)), and the
 offline tests (`uv run pytest -q`), which also run the local runner end to end with a fake step runner.
 
@@ -79,7 +87,7 @@ uv run ml-workflow compile --registry us-docker.pkg.dev/<project>/<repo> --tag <
 The committed spec uses `us-docker.pkg.dev/ac215-bricks/brickedup/<service>:m3`. Recompile with your
 registry before submitting if it differs. (Vertex accepts the YAML IR directly; no JSON copy is needed.)
 
-## Run on Vertex AI (not run: needs GCP credentials)
+## Run on Vertex AI (not run; credentials now exist, see Status above for what is missing)
 
 One-time setup, by a teammate with the project:
 

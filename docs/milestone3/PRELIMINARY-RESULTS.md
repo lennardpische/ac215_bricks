@@ -83,13 +83,24 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
 
   Honest reading: fine-tuning teaches the format (0% -> 30% buildable), but valid programs often ignore the spec's
   dimensions (mean footprint IoU 0.20; a "valid" Taj Mahal is a 95 m stick). Main failure: runaway repetition until
-  the token cap. Next: Qwen2.5-Coder-1.5B on a Vertex L4, ~3 epochs, repetition penalty.
+  the token cap. Next: Qwen2.5-Coder-1.5B on a Vertex L4, ~3 epochs, repetition penalty -- the
+  first two are done (below); the repetition penalty and a validity comparison for the 1.5B model are open.
 
   ![real-run loss](training/real-run-v1/loss.png)
 
   Samples (good / valid-but-unfaithful / bad): [training/real-run-v1/samples.md](training/real-run-v1/samples.md).
-- **Milestone run (configured, not run):** Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4
-  (`src/model-training/vertex/README.md`).
+- **Milestone run (run 2026-11-09):** Qwen2.5-Coder-1.5B-Instruct, LoRA r=16, 3 epochs on `spec-v5`, on a
+  Vertex AI CustomJob with 1x L4 (`qwen15-r16-spec-v5`, job `3408723068170797056`, 804 steps, 61 min,
+  online W&B). Train loss 0.916 -> 0.045, eval loss 0.767 -> 0.176; 0 of 4280 examples truncated at
+  `max_length` 2048. Evidence, screenshots and the exact environment:
+  [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
+
+  **No validity rate is quoted for this run, and the 0.0 in its run card must not be read as one.** The
+  training-time sample check crashes before it compiles anything: it routes BrickSpec output to the
+  compiler's `massing` engine, so all 8 samples die in ~5 s at `compiler/js/run.js:137`. The losses above
+  are unaffected -- the bug is in the post-training sample check, not in training. Comparing this model
+  against the 30% in the table above needs `model-evaluation` on the held-out split, which has not been
+  run against this adapter yet. Root cause and fix owner: `src/model-training/vertex/EVIDENCE.md`.
 
 ## 5. API (local evidence)
 
