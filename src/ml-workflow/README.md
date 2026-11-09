@@ -18,7 +18,7 @@ CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What rema
 | # | blocker | size | state |
 |---|---|---|---|
 | 1 | default registry was the US multi-region host, not the regional repo the images live in | 10 min | **done** (2032097) |
-| 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **in progress**: `cloudbuild.yaml` now takes `_IMAGE`, building `model-training:m3` |
+| 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **done**: `cloudbuild.yaml` takes `_IMAGE`; `model-training:m3` published 2026-11-09 |
 | 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | open |
 | 4 | the DAG has no inference step | 1-1.5 h | open |
 | 5 | the `train` step passes no `--config` | 20 min | open |
