@@ -26,6 +26,7 @@ import platform
 import resource
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -155,7 +156,8 @@ def train(cfg: TrainConfig) -> dict:
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from datasets import Dataset
 
-    from .infer import compile_program, generate_program, pick_device
+    from .best_of_n import compile_candidate
+    from .infer import generate_program, pick_device
 
     t_start = time.time()
     set_seed(cfg.seed)
@@ -312,8 +314,12 @@ def train(cfg: TrainConfig) -> dict:
         s = {"id": r["id"], "prompt": r["prompt"], "generated": prog, "reference": r["completion"],
              "gen_seconds": round(time.time() - t, 1)}
         if cfg.compile_samples:
-            v = compile_program(prog, r["id"], cfg.compiler_dir)
-            s.update({k: v.get(k) for k in ("compiled", "valid", "score", "pieces", "errors")})
+            # compile_candidate routes by completion kind: BrickSpec -> --spec-input (studio engine),
+            # massing program -> --program. compile_program() only ever did the latter, so every spec
+            # sample crashed in run.js's massing branch and scored 0. Needs the row for row_geometry().
+            with tempfile.TemporaryDirectory() as wd:
+                v = compile_candidate(prog, r, r["id"], Path(wd), compiler_dir=cfg.compiler_dir)
+            s.update({k: v.get(k) for k in ("kind", "compiled", "valid", "score", "pieces", "errors")})
         samples.append(s)
         print(f"[train] sample {r['id']} ({s['gen_seconds']} s) compiled={s.get('compiled')} valid={s.get('valid')}", flush=True)
     with (out / "samples.jsonl").open("w") as f:
