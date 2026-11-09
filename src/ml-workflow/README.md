@@ -5,9 +5,9 @@ Pipelines v2 DSL and runnable two ways: on Vertex AI Pipelines (serverless, from
 [`pipeline.yaml`](pipeline.yaml)), or locally with `ml-workflow local`, which runs the same steps in the same
 order with `docker compose run` (or `uv run`), no GCP needed.
 
-**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI and *not run* end to end locally
-(the step CLIs from workstreams E, F, G and I were still being built; see
-[Assumptions](#assumptions-the-step-clis)).
+**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI and *not run* end to end locally.
+The step CLIs it calls were still being written when this package was built, so their invocations were
+assumed; all four have since been checked and match (see [Assumptions](#assumptions-the-step-clis)).
 
 GCP credentials are no longer the blocker. As of 2026-11-09 the project (`ac215-bricks`), the L4 quota, the
 `brickedup-trainer` service account and a working trainer image all exist, and three real Vertex AI
@@ -19,10 +19,12 @@ CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What rema
 |---|---|---|---|
 | 1 | default registry was the US multi-region host, not the regional repo the images live in | 10 min | **done** (2032097) |
 | 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **done**: `cloudbuild.yaml` takes `_IMAGE`; `model-training:m3` published 2026-11-09 |
-| 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | **done**: all four published `:m3`, see `cloudbuild.yaml` |
+| 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | **done**: published `:m3` by [cloudbuild.yaml](cloudbuild.yaml); `model-training:m3` comes from `../model-training/vertex/cloudbuild.yaml`. All four pulled and run to check their entrypoints, and `/compiler/js/run.js` confirmed inside model-evaluation |
 | 4 | the DAG has no inference step | 1-1.5 h | open |
 | 5 | the `train` step passes no `--config` | 20 min | open |
-| 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | open |
+| 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | **done**: now `spec-v5` |
+| 7 | `data_dir` was `/gcs/<bucket>`, but processed/ and models/ live under `<bucket>/data` | 10 min | **done**: a second tree at the bucket root would have ignored every existing dataset |
+| 8 | `DEFAULT_ACCELERATOR` was `NVIDIA_TESLA_T4`; the project holds L4 quota and no T4 quota | 10 min | **done**: now `NVIDIA_L4`, and cpu 8 / memory 32G is exactly g2-standard-8 |
 
 **(3) Building the other images — done.** `cloudbuild.yaml` in this directory builds all three; run it with
 `gcloud builds submit src --config src/ml-workflow/cloudbuild.yaml --substitutions=_TAG=m3`.
@@ -118,26 +120,45 @@ src/ml-workflow/
 ```bash
 make pipeline-compile                       # = cd src/ml-workflow && uv run ml-workflow compile
 # or with your registry and tag (images are baked in at compile time; KFP v2 needs literal images):
-uv run ml-workflow compile --registry us-docker.pkg.dev/<project>/<repo> --tag <tag> [--no-gpu] [--out pipeline.yaml]
+uv run ml-workflow compile --registry <region>-docker.pkg.dev/<project>/<repo> --tag <tag> [--no-gpu] [--out pipeline.yaml]
 ```
 
-The committed spec uses `us-docker.pkg.dev/ac215-bricks/brickedup/<service>:m3`. Recompile with your
-registry before submitting if it differs. (Vertex accepts the YAML IR directly; no JSON copy is needed.)
+The committed spec uses `us-central1-docker.pkg.dev/ac215-bricks/brickedup/<service>:m3`, the project's
+regional repo, where all four images are published. Recompile with your registry before submitting if it
+differs. (Vertex accepts the YAML IR directly; no JSON copy is needed.)
 
 ## Run on Vertex AI (not run; credentials now exist, see Status above for what is missing)
 
 One-time setup, by a teammate with the project:
 
+The repo, the images and the service account already exist for `ac215-bricks`; this is what was done.
+
 ```bash
-export GCP_PROJECT_ID=<project> GCP_REGION=us-central1 REG=us-docker.pkg.dev/$GCP_PROJECT_ID/brickedup
-gcloud artifacts repositories create brickedup --repository-format=docker --location=us
-gcloud auth configure-docker us-docker.pkg.dev
-# build + push every image the pipeline names (from the repo root)
-for s in data-collector model-training model-evaluation ml-workflow; do
-  docker build -t $REG/$s:m3 src/$s && docker push $REG/$s:m3
-done
-# a service account for the pipeline: roles/aiplatform.user, roles/storage.objectAdmin on the bucket
+export GCP_PROJECT_ID=ac215-bricks GCP_REGION=us-central1
+gcloud artifacts repositories create brickedup --repository-format=docker --location=$GCP_REGION
+gcloud auth configure-docker $GCP_REGION-docker.pkg.dev
 ```
+
+Build and push the four images with Cloud Build, not a `docker build` loop. Three of the four cannot be built
+by `docker build -t ... src/<service>`:
+
+- **model-training** needs `src/` as its context, not `src/model-training` (it does `COPY model-training/...`
+  and `COPY compiler/js ...`).
+- **model-evaluation** needs a second, named build context for the compiler, which `docker build` cannot
+  express; see [cloudbuild.yaml](cloudbuild.yaml).
+- only **data-collector** and **ml-workflow** take their own directory as context.
+
+```bash
+# data-collector, ml-workflow, model-evaluation
+gcloud builds submit src --config src/ml-workflow/cloudbuild.yaml \
+    --substitutions=_REGION=$GCP_REGION,_REPO=brickedup,_TAG=m3
+# model-training (same Dockerfile as the trainer image, published under the name the pipeline uses)
+gcloud builds submit src --config src/model-training/vertex/cloudbuild.yaml \
+    --substitutions=_REGION=$GCP_REGION,_REPO=brickedup,_IMAGE=model-training,_TAG=m3
+```
+
+A service account for the pipeline needs `roles/aiplatform.user` and `roles/storage.objectAdmin` on the
+bucket; `brickedup-trainer@ac215-bricks.iam.gserviceaccount.com` already has both.
 
 Submit (from `src/ml-workflow`, or inside the ml-workflow image with credentials mounted):
 
@@ -182,8 +203,10 @@ repo's `./data`), then the gate runs in-process on `data/models/<run_name>/eval.
 
 ## Assumptions (the step CLIs)
 
-The step CLIs are owned by other workstreams (see `docs/milestone3/PLAN.md`) and did not exist yet when this was
-written. The pipeline assumes these; if one differs, edit that step in [`steps.py`](ml_workflow/steps.py) and
+The step CLIs are owned by other workstreams (see `docs/milestone3/PLAN.md`) and did not exist when this was
+written, so the invocations below were assumed. **All four now exist and match** (checked 2026-11-09:
+`data_collector/cli.py`, `model-training/data_builder/cli.py`, `trainer/cli.py`,
+`model_evaluation/cli.py`). If one changes, edit that step in [`steps.py`](ml_workflow/steps.py) and
 recompile (one place for both runners):
 
 | Step | Assumed command | Contract it relies on |

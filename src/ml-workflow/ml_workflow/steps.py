@@ -30,10 +30,14 @@ from dataclasses import dataclass, field
 # Pipeline parameters every step can reference, with their defaults. Kept as plain values so the CLI, the
 # pipeline signature and the local runner agree.
 DEFAULT_PARAMS: dict[str, object] = {
-    "data_dir": "/gcs/ac215-bricks-data",  # Vertex mounts gs://<bucket> at /gcs/<bucket> (Cloud Storage FUSE)
+    # Vertex mounts gs://<bucket> at /gcs/<bucket> (Cloud Storage FUSE). The trailing /data matters: the
+    # bucket keeps processed/ and models/ under data/, which is what vertex/submit_job.py passes and where
+    # spec-v5 and the three completed training runs actually live. Without it every step builds a second
+    # tree at the bucket root, ignoring the existing datasets and writing models where nothing looks.
+    "data_dir": "/gcs/ac215-bricks-data/data",
     "snapshot_id": "m3-buildings",
     "scrape_limit": 50,
-    "dataset_version": "v1",
+    "dataset_version": "spec-v5",   # the corpus the committed results are on; v1 is the round-0 dataset
     "run_name": "lora-v1",
     "max_steps": 300,
     "validity_threshold": 0.8,

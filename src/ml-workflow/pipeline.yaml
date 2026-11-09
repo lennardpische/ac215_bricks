@@ -2,8 +2,8 @@
 # Name: brickedup-train
 # Description: BrickedUp: buildings data -> training set -> LoRA fine-tune -> compiler-validated eval -> deploy gate
 # Inputs:
-#    data_dir: str [Default: '/gcs/ac215-bricks-data']
-#    dataset_version: str [Default: 'v1']
+#    data_dir: str [Default: '/gcs/ac215-bricks-data/data']
+#    dataset_version: str [Default: 'spec-v5']
 #    max_steps: int [Default: 300.0]
 #    run_name: str [Default: 'lora-v1']
 #    scrape_limit: int [Default: 50.0]
@@ -243,8 +243,8 @@ deploymentSpec:
           accelerator:
             count: '1'
             resourceCount: '1'
-            resourceType: NVIDIA_TESLA_T4
-            type: NVIDIA_TESLA_T4
+            resourceType: NVIDIA_L4
+            type: NVIDIA_L4
           cpuLimit: 8.0
           memoryLimit: 32.0
           resourceCpuLimit: '8'
@@ -368,11 +368,11 @@ root:
   inputDefinitions:
     parameters:
       data_dir:
-        defaultValue: /gcs/ac215-bricks-data
+        defaultValue: /gcs/ac215-bricks-data/data
         isOptional: true
         parameterType: STRING
       dataset_version:
-        defaultValue: v1
+        defaultValue: spec-v5
         isOptional: true
         parameterType: STRING
       max_steps:

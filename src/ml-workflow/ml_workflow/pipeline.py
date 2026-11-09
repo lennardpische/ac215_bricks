@@ -26,7 +26,9 @@ DEFAULT_REGISTRY = "us-central1-docker.pkg.dev/ac215-bricks/brickedup"  # <regio
 # Artifact Registry hosts; ours was created regional, and the images live there. Override with
 # --registry or $ARTIFACT_REGISTRY.
 DEFAULT_TAG = "m3"
-DEFAULT_ACCELERATOR = "NVIDIA_TESLA_T4"
+DEFAULT_ACCELERATOR = "NVIDIA_L4"   # the project holds L4 quota (1, us-central1, approved 2026-11-05);
+# T4 quota has never been requested. cpu 8 / memory 32G below is exactly g2-standard-8, the L4 machine,
+# and matches what the three completed CustomJobs ran on.
 
 
 def deploy_gate(data_dir: str, run_name: str, validity_threshold: float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple("GateOutputs", [("passed", bool), ("validity_rate", float), ("reason", str)]):

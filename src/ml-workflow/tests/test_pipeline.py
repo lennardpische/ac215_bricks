@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from ml_workflow.cli import main
-from ml_workflow.pipeline import compile_pipeline
+from ml_workflow.pipeline import DEFAULT_ACCELERATOR, DEFAULT_REGISTRY, compile_pipeline
 from ml_workflow.steps import DEFAULT_PARAMS, STEPS
 
 COMMITTED = Path(__file__).resolve().parents[1] / "pipeline.yaml"
@@ -64,8 +64,23 @@ def test_container_steps_use_service_images_and_commands(spec):
         assert "--data-dir" in c["args"]
     collect = ex["exec-collect"]["container"]["args"]
     assert collect[collect.index("--sources") + 1] == "buildings"
-    assert ex["exec-train"]["container"]["resources"]["accelerator"]["resourceType"] == "NVIDIA_TESLA_T4"
+    # against the constant, not a literal: a change of default should not need a test edit to stay honest
+    assert ex["exec-train"]["container"]["resources"]["accelerator"]["resourceType"] == DEFAULT_ACCELERATOR
     assert ex["exec-deploy-gate"]["container"]["image"].endswith("/ml-workflow:m3")
+
+
+def test_default_registry_is_the_projects_regional_repo(spec):
+    """The default registry host is what a plain `ml-workflow compile` bakes in, so it must be the repo the
+    images are actually pushed to. Nothing asserted this, so pointing it at the wrong host was invisible."""
+    assert DEFAULT_REGISTRY.startswith("us-central1-docker.pkg.dev/"), DEFAULT_REGISTRY
+    for ex_name, c in spec["deploymentSpec"]["executors"].items():
+        assert c["container"]["image"].startswith(DEFAULT_REGISTRY + "/"), (ex_name, c["container"]["image"])
+
+
+def test_default_data_dir_matches_the_bucket_layout(spec):
+    """processed/ and models/ live under data/ in the bucket, which is also what vertex/submit_job.py passes.
+    Dropping the /data suffix makes every step build a second tree at the bucket root."""
+    assert DEFAULT_PARAMS["data_dir"].endswith("/data"), DEFAULT_PARAMS["data_dir"]
 
 
 def test_collect_and_gate_are_not_cached(spec):

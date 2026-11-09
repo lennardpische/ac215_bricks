@@ -11,8 +11,9 @@
 #
 # model-evaluation's Dockerfile takes a SECOND, named build context for the compiler
 # (COPY --from=compiler ...), which compose supplies as `additional_contexts: compiler:
-# ./src/compiler`. Plain `docker build` cannot express that, so its step sets DOCKER_BUILDKIT=1 and
-# passes --build-context. api-service and generator share this shape.
+# ./src/compiler`. Plain `docker build` cannot express that -- the builder image ships Docker 20.10.24,
+# which rejects --build-context as an unknown flag -- so its step uses `docker buildx build` instead.
+# api-service and generator share this shape.
 substitutions:
   _REGION: us-central1
   _REPO: brickedup
