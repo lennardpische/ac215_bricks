@@ -9,13 +9,44 @@ order with `docker compose run` (or `uv run`), no GCP needed.
 (the step CLIs from workstreams E, F, G and I were still being built; see
 [Assumptions](#assumptions-the-step-clis)).
 
-GCP credentials are no longer the blocker: as of 2026-11-09 the project (`ac215-bricks`), the L4 quota, the
-`brickedup-trainer` service account and the `trainer:v1` image all exist and have been exercised by a real
-Vertex AI CustomJob (`src/model-training/vertex/EVIDENCE.md`). Two things still stand in the way of a pipeline
-run. First, the DAG has no inference step: `train` writes no predictions, but `evaluate` reads
-`models/<run>/predictions/<split>.jsonl`, so the run would fail at step 4 of 6. The capability exists as
-`trainer evaluate --adapter ... --split ...` but is not wired in as a step. Second, the `train` step passes no
-`--config`, so it would fall back to the dataclass defaults rather than a config with evidence behind it. What was run: `ml-workflow compile` (the committed
+GCP credentials are no longer the blocker. As of 2026-11-09 the project (`ac215-bricks`), the L4 quota, the
+`brickedup-trainer` service account and a working trainer image all exist, and three real Vertex AI
+CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What remains is below.
+
+### What is left before this pipeline can run
+
+| # | blocker | size | state |
+|---|---|---|---|
+| 1 | default registry was the US multi-region host, not the regional repo the images live in | 10 min | **done** (2032097) |
+| 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **in progress**: `cloudbuild.yaml` now takes `_IMAGE`, building `model-training:m3` |
+| 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | open |
+| 4 | the DAG has no inference step | 1-1.5 h | open |
+| 5 | the `train` step passes no `--config` | 20 min | open |
+| 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | open |
+
+**(3) Building the other images.** `data-collector` and `ml-workflow` are ordinary builds whose context is
+their own directory. **`model-evaluation` is not**: its Dockerfile takes a second, named build context for the
+compiler (`COPY --from=compiler ...`), which compose supplies as `additional_contexts: compiler:
+./src/compiler`. In Cloud Build that needs BuildKit (`DOCKER_BUILDKIT=1`) and `--build-context
+compiler=compiler` with `src/` as the uploaded context. `api-service` and `generator` share this shape.
+
+**(4) The inference step.** This is the only item that is real engineering rather than configuration:
+
+    trainer train      writes  models/<R>/{adapter,run_card.json,metrics.csv}   -- no predictions
+    model-evaluation   reads   models/<R>/predictions/<split>.jsonl  {id, completion}
+                               no file -> exit 3, so the gate cannot pass on nothing
+
+The capability exists as `trainer evaluate --adapter A --split F --out-dir D`, but it writes
+`D/results.jsonl` + `D/summary.json`, not `predictions/<split>.jsonl`. So a new `Step` between `train` and
+`evaluate` also has to bridge the filename (and confirm the row shape: `model-evaluation` accepts the program
+under `completion`, `program`, `prediction` or `output`, matched to the split by `id`).
+
+**(5) and (6)** are small but matter: without `--config` the train step uses dataclass defaults rather than
+`configs/vertex-l4-qwen1.5b.json`, the config with evidence behind it, and `v1` is not the dataset the
+current results are on (`spec-v5`).
+
+**Cheap first run.** Leave `max_steps` low (300, or 30). The DAG still executes all six steps on Vertex
+Pipelines, which is what the requirement asks for, without an hour of training inside it. What was run: `ml-workflow compile` (the committed
 spec), `ml-workflow local --dry-run` ([evidence/local-dry-run.txt](evidence/local-dry-run.txt)), and the
 offline tests (`uv run pytest -q`), which also run the local runner end to end with a fake step runner.
 
