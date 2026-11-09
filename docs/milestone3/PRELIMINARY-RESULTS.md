@@ -91,8 +91,8 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
   Samples (good / valid-but-unfaithful / bad): [training/real-run-v1/samples.md](training/real-run-v1/samples.md).
 - **Milestone run (run 2026-11-09):** Qwen2.5-Coder-1.5B-Instruct, LoRA r=16, 3 epochs on `spec-v5`, on a
   Vertex AI CustomJob with 1x L4 (`qwen15-r16-spec-v5`, job `3408723068170797056`, 804 steps, 61 min,
-  online W&B). Train loss 0.916 -> 0.045, eval loss 0.767 -> 0.176; 0 of 4280 examples truncated at
-  `max_length` 2048. Evidence, screenshots and the exact environment:
+  online W&B). Train loss 0.916 -> 0.045, eval loss 0.767 -> 0.176; 0 of 4280 examples dropped at
+  `max_length` 2048 (the trainer drops over-long rows, it never truncates). Evidence, screenshots and the exact environment:
   [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
 
   That run's card reports `compile_rate 0.0`, which was **not** a model result: the training-time sample
@@ -102,7 +102,9 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
 
 - **Re-run with the fix (`qwen15-r16-spec-v5-fix`, job `3636225218097184768`, image `trainer:v2`):** same
   config, data and hardware, differing only in the sample check. Train loss 0.915 -> 0.045, eval 0.767 ->
-  0.171 -- matching the run above to three decimals, so training itself is unchanged.
+  0.171, against 0.045 / 0.176 above: the train figures agree to three decimals, the eval figures differ by
+  0.005. That is ordinary run-to-run variation, not a training change -- the fix touches only the
+  post-training sample check.
 
   | | n | compile rate | valid rate | pieces | score |
   |---|---|---|---|---|---|
