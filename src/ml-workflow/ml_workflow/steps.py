@@ -105,5 +105,5 @@ SERVICES = sorted({s.service for s in STEPS} | {"ml-workflow"})
 
 
 def image_uri(service: str, registry: str, tag: str) -> str:
-    """us-docker.pkg.dev/<project>/<repo>/<service>:<tag> (Artifact Registry)."""
+    """<region>-docker.pkg.dev/<project>/<repo>/<service>:<tag> (Artifact Registry)."""
     return f"{registry.rstrip('/')}/{service}:{tag}"

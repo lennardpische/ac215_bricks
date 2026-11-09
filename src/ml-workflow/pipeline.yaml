@@ -138,7 +138,7 @@ deploymentSpec:
         - '{{$.inputs.parameters[''scrape_limit'']}}'
         command:
         - data-collector
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/data-collector:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/data-collector:m3
     exec-deploy-gate:
       container:
         args:
@@ -169,7 +169,7 @@ deploymentSpec:
           \  metrics.log_metric(\"validity_threshold\", validity_threshold)\n    metrics.log_metric(\"\
           passed\", 1.0 if passed else 0.0)\n    return namedtuple(\"GateOutputs\"\
           , [\"passed\", \"validity_rate\", \"reason\"])(passed, rate, reason)\n\n"
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
     exec-evaluate:
       container:
         args:
@@ -184,7 +184,7 @@ deploymentSpec:
         - test
         command:
         - model-evaluation
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-evaluation:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-evaluation:m3
     exec-mark-candidate:
       container:
         args:
@@ -210,7 +210,7 @@ deploymentSpec:
           \"\"\n    from ml_workflow.gate import mark_candidate as mark\n\n    path\
           \ = mark(data_dir, run_name, validity_rate, validity_threshold)\n    print(f\"\
           marked {run_name} as candidate: {path}\")\n    return str(path)\n\n"
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
     exec-preprocess:
       container:
         args:
@@ -223,7 +223,7 @@ deploymentSpec:
         - '{{$.inputs.parameters[''dataset_version'']}}'
         command:
         - data-builder
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
     exec-train:
       container:
         args:
@@ -238,7 +238,7 @@ deploymentSpec:
         - '{{$.inputs.parameters[''max_steps'']}}'
         command:
         - trainer
-        image: us-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
         resources:
           accelerator:
             count: '1'
