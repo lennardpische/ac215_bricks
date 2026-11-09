@@ -8,6 +8,7 @@
 #    run_name: str [Default: 'lora-v1']
 #    scrape_limit: int [Default: 50.0]
 #    snapshot_id: str [Default: 'm3-buildings']
+#    train_config: str [Default: 'configs/vertex-l4-qwen1.5b.json']
 #    validity_threshold: float [Default: 0.8]
 components:
   comp-collect:
@@ -84,6 +85,16 @@ components:
           parameterType: STRING
         run_name:
           parameterType: STRING
+  comp-infer:
+    executorLabel: exec-infer
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        dataset_version:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
   comp-mark-candidate:
     executorLabel: exec-mark-candidate
     inputDefinitions:
@@ -121,6 +132,8 @@ components:
         max_steps:
           parameterType: NUMBER_INTEGER
         run_name:
+          parameterType: STRING
+        train_config:
           parameterType: STRING
 deploymentSpec:
   executors:
@@ -185,6 +198,30 @@ deploymentSpec:
         command:
         - model-evaluation
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-evaluation:m3
+    exec-infer:
+      container:
+        args:
+        - '{{$.inputs.parameters[''data_dir'']}}'
+        - '{{$.inputs.parameters[''dataset_version'']}}'
+        - '{{$.inputs.parameters[''run_name'']}}'
+        command:
+        - sh
+        - -c
+        - set -eu; D=$1; V=$2; R=$3; P="$D/models/$R/predictions"; trainer evaluate
+          --adapter "$D/models/$R/adapter" --split "$D/processed/train/$V/test.jsonl"
+          --out-dir "$P"; mv "$P/results.jsonl" "$P/test.jsonl"
+        - infer
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+        resources:
+          accelerator:
+            count: '1'
+            resourceCount: '1'
+            resourceType: NVIDIA_L4
+            type: NVIDIA_L4
+          cpuLimit: 8.0
+          memoryLimit: 32.0
+          resourceCpuLimit: '8'
+          resourceMemoryLimit: 32G
     exec-mark-candidate:
       container:
         args:
@@ -236,6 +273,8 @@ deploymentSpec:
         - '{{$.inputs.parameters[''run_name'']}}'
         - --max-steps
         - '{{$.inputs.parameters[''max_steps'']}}'
+        - --config
+        - '{{$.inputs.parameters[''train_config'']}}'
         command:
         - trainer
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
@@ -318,7 +357,7 @@ root:
         componentRef:
           name: comp-evaluate
         dependentTasks:
-        - train
+        - infer
         inputs:
           parameters:
             data_dir:
@@ -329,6 +368,23 @@ root:
               componentInputParameter: run_name
         taskInfo:
           name: evaluate (compiler-validated)
+      infer:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-infer
+        dependentTasks:
+        - train
+        inputs:
+          parameters:
+            data_dir:
+              componentInputParameter: data_dir
+            dataset_version:
+              componentInputParameter: dataset_version
+            run_name:
+              componentInputParameter: run_name
+        taskInfo:
+          name: infer (predictions for the test split)
       preprocess:
         cachingOptions:
           enableCache: true
@@ -363,6 +419,8 @@ root:
               componentInputParameter: max_steps
             run_name:
               componentInputParameter: run_name
+            train_config:
+              componentInputParameter: train_config
         taskInfo:
           name: train (LoRA)
   inputDefinitions:
@@ -389,6 +447,10 @@ root:
         parameterType: NUMBER_INTEGER
       snapshot_id:
         defaultValue: m3-buildings
+        isOptional: true
+        parameterType: STRING
+      train_config:
+        defaultValue: configs/vertex-l4-qwen1.5b.json
         isOptional: true
         parameterType: STRING
       validity_threshold:

@@ -32,13 +32,14 @@ def test_compiles_with_all_parameters(spec):
 
 def test_dag_tasks_and_dependencies(spec):
     tasks = root_tasks(spec)
-    assert set(tasks) == {"collect", "preprocess", "train", "evaluate", "deploy-gate", "condition-1"}
+    assert set(tasks) == {"collect", "preprocess", "train", "infer", "evaluate", "deploy-gate", "condition-1"}
     deps = {name: sorted(t.get("dependentTasks", [])) for name, t in tasks.items()}
     assert deps == {
         "collect": [],
         "preprocess": ["collect"],
         "train": ["preprocess"],
-        "evaluate": ["train"],
+        "infer": ["train"],
+        "evaluate": ["infer"],
         "deploy-gate": ["evaluate"],
         "condition-1": ["deploy-gate"],
     }
@@ -61,7 +62,10 @@ def test_container_steps_use_service_images_and_commands(spec):
         c = ex[f"exec-{step.name}"]["container"]
         assert c["image"].endswith(f"/{step.service}:m3")
         assert c["command"] == step.command
-        assert "--data-dir" in c["args"]
+        # infer overrides the entrypoint with a shell and takes its paths positionally, so it carries no
+        # --data-dir flag; every other step passes one.
+        if step.name != "infer":
+            assert "--data-dir" in c["args"]
     collect = ex["exec-collect"]["container"]["args"]
     assert collect[collect.index("--sources") + 1] == "buildings"
     # against the constant, not a literal: a change of default should not need a test edit to stay honest

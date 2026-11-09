@@ -40,6 +40,9 @@ DEFAULT_PARAMS: dict[str, object] = {
     "dataset_version": "spec-v5",   # the corpus the committed results are on; v1 is the round-0 dataset
     "run_name": "lora-v1",
     "max_steps": 300,
+    # the config the three completed Vertex CustomJobs used. Without --config the trainer falls back to
+    # TrainConfig dataclass defaults, i.e. a recipe with no evidence behind it.
+    "train_config": "configs/vertex-l4-qwen1.5b.json",
     "validity_threshold": 0.8,
 }
 
@@ -90,8 +93,34 @@ STEPS: list[Step] = [
         service="model-training",
         command=["trainer"],
         args=["--data-dir", "{data_dir}", "train", "--dataset", "{dataset_version}",
-              "--run-name", "{run_name}", "--max-steps", "{max_steps}"],
+              "--run-name", "{run_name}", "--max-steps", "{max_steps}",
+              "--config", "{train_config}"],
         after=["preprocess"],
+        gpu=True,
+    ),
+    # ---- item 4: the step that gives `evaluate` something to read.
+    # `trainer train` writes an adapter but no predictions; `model-evaluation evaluate` reads
+    # models/<R>/predictions/<split>.jsonl and exits 3 when it is absent, so the gate cannot pass on
+    # nothing. `trainer evaluate` generates exactly the right rows ({id, prompt, program, gen_seconds};
+    # model-evaluation keys on `id` and accepts the program under `program`) but writes them to
+    # <out-dir>/results.jsonl. The only gap is the filename, so this step runs the generation and then
+    # puts the file where the contract says it lives.
+    #
+    # The entrypoint is overridden to a shell because that rename has to happen in the same container:
+    # the args are positional ($1..$3) so every one stays an exact "{param}" token for Step.render.
+    # `trainer evaluate` takes no --data-dir (cli.py routes it straight to infer.main), hence absolute
+    # paths built here.
+    Step(
+        name="infer",
+        service="model-training",
+        command=["sh", "-c",
+                 'set -eu; D=$1; V=$2; R=$3; P="$D/models/$R/predictions"; '
+                 'trainer evaluate --adapter "$D/models/$R/adapter" '
+                 '--split "$D/processed/train/$V/test.jsonl" --out-dir "$P"; '
+                 'mv "$P/results.jsonl" "$P/test.jsonl"',
+                 "infer"],
+        args=["{data_dir}", "{dataset_version}", "{run_name}"],
+        after=["train"],
         gpu=True,
     ),
     Step(
@@ -100,7 +129,7 @@ STEPS: list[Step] = [
         command=["model-evaluation"],
         args=["--data-dir", "{data_dir}", "evaluate", "--dataset", "{dataset_version}",
               "--run-name", "{run_name}", "--split", "test"],
-        after=["train"],
+        after=["infer"],
     ),
 ]
 

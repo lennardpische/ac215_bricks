@@ -1,6 +1,6 @@
 """The BrickedUp training pipeline, Kubeflow Pipelines v2 DSL, for Vertex AI Pipelines.
 
-    collect -> preprocess -> train -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
+    collect -> preprocess -> train -> infer -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
 
 Steps 1-4 are *container components*: each runs one of our service images from Artifact Registry with the
 command in steps.py. They exchange data through the team bucket, which Vertex mounts at /gcs/<bucket>
@@ -71,8 +71,13 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version))
 
     @dsl.container_component
-    def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int):
-        return spec("train", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps))
+    def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int, train_config: str):
+        return spec("train", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name,
+                                  max_steps=max_steps, train_config=train_config))
+
+    @dsl.container_component
+    def infer(data_dir: str, dataset_version: str, run_name: str):
+        return spec("infer", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name))
 
     @dsl.container_component
     def evaluate(data_dir: str, dataset_version: str, run_name: str):
@@ -91,6 +96,7 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         dataset_version: str = d["dataset_version"],
         run_name: str = d["run_name"],
         max_steps: int = d["max_steps"],
+        train_config: str = d["train_config"],
         validity_threshold: float = d["validity_threshold"],
     ):
         c = collect(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit)
@@ -100,13 +106,20 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version).after(c)
         p.set_display_name("preprocess (data-builder)")
 
-        t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps).after(p)
+        t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps,
+                  train_config=train_config).after(p)
         t.set_display_name("train (LoRA)")
         t.set_cpu_limit("8").set_memory_limit("32G")
         if accelerator:
             t.set_accelerator_type(accelerator).set_accelerator_limit(1)
 
-        e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(t)
+        i = infer(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(t)
+        i.set_display_name("infer (predictions for the test split)")
+        i.set_cpu_limit("8").set_memory_limit("32G")
+        if accelerator:
+            i.set_accelerator_type(accelerator).set_accelerator_limit(1)
+
+        e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(i)
         e.set_display_name("evaluate (compiler-validated)")
 
         g = gate_op(data_dir=data_dir, run_name=run_name, validity_threshold=validity_threshold).after(e)

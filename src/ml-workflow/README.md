@@ -20,8 +20,8 @@ CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What rema
 | 1 | default registry was the US multi-region host, not the regional repo the images live in | 10 min | **done** (2032097) |
 | 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **done**: `cloudbuild.yaml` takes `_IMAGE`; `model-training:m3` published 2026-11-09 |
 | 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | **done**: published `:m3` by [cloudbuild.yaml](cloudbuild.yaml); `model-training:m3` comes from `../model-training/vertex/cloudbuild.yaml`. All four pulled and run to check their entrypoints, and `/compiler/js/run.js` confirmed inside model-evaluation |
-| 4 | the DAG has no inference step | 1-1.5 h | open |
-| 5 | the `train` step passes no `--config` | 20 min | open |
+| 4 | the DAG has no inference step | 1-1.5 h | **done**: new `infer` step between train and evaluate |
+| 5 | the `train` step passes no `--config` | 20 min | **done**: new `train_config` pipeline parameter |
 | 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | **done**: now `spec-v5` |
 | 7 | `data_dir` was `/gcs/<bucket>`, but processed/ and models/ live under `<bucket>/data` | 10 min | **done**: a second tree at the bucket root would have ignored every existing dataset |
 | 8 | `DEFAULT_ACCELERATOR` was `NVIDIA_TESLA_T4`; the project holds L4 quota and no T4 quota | 10 min | **done**: now `NVIDIA_L4`, and cpu 8 / memory 32G is exactly g2-standard-8 |
@@ -38,20 +38,25 @@ CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What rema
 keeps the result out of the local daemon, the step pushes itself and the image is absent from `images:`.
 `api-service` and `generator` share this two-context shape and will need the same treatment.
 
-**(4) The inference step.** This is the only item that is real engineering rather than configuration:
+**(4) The inference step — done.** `trainer train` writes an adapter but no predictions, while
+`model-evaluation` reads `models/<R>/predictions/<split>.jsonl` and returns 3 when it is absent, so the gate
+could not pass on nothing. The DAG is now:
 
-    trainer train      writes  models/<R>/{adapter,run_card.json,metrics.csv}   -- no predictions
-    model-evaluation   reads   models/<R>/predictions/<split>.jsonl  {id, completion}
-                               no file -> exit 3, so the gate cannot pass on nothing
+    collect -> preprocess -> train -> infer -> evaluate -> deploy-gate -> [passed] mark-candidate
 
-The capability exists as `trainer evaluate --adapter A --split F --out-dir D`, but it writes
-`D/results.jsonl` + `D/summary.json`, not `predictions/<split>.jsonl`. So a new `Step` between `train` and
-`evaluate` also has to bridge the filename (and confirm the row shape: `model-evaluation` accepts the program
-under `completion`, `program`, `prediction` or `output`, matched to the split by `id`).
+`trainer evaluate` already produces exactly the right rows -- `{id, prompt, program, gen_seconds}`, and
+`model-evaluation` keys on `id` and accepts the program under `program` (`dataset.py: PROGRAM_FIELDS`) -- but
+writes them to `<out-dir>/results.jsonl`. The only mismatch is the filename, so the step generates and then
+moves the file to where the contract says it lives.
 
-**(5) and (6)** are small but matter: without `--config` the train step uses dataclass defaults rather than
-`configs/vertex-l4-qwen1.5b.json`, the config with evidence behind it, and `v1` is not the dataset the
-current results are on (`spec-v5`).
+The step overrides the image entrypoint with `sh -c` because that move has to happen in the same container.
+Its three paths are passed positionally (`$1..$3`) so each argument stays an exact `{param}` token for
+`Step.render`, and the paths are absolute because `trainer evaluate` takes no `--data-dir` (`cli.py` routes
+that subcommand straight to `infer.main`). It asks for the same GPU as `train`.
+
+**(5) — done.** A `train_config` pipeline parameter, defaulting to `configs/vertex-l4-qwen1.5b.json`, the
+config the three completed CustomJobs used. Without it the trainer fell back to `TrainConfig` dataclass
+defaults, a recipe with no evidence behind it.
 
 **Cheap first run.** Leave `max_steps` low (300, or 30). The DAG still executes all six steps on Vertex
 Pipelines, which is what the requirement asks for, without an hour of training inside it. What was run: `ml-workflow compile` (the committed
