@@ -27,6 +27,13 @@ Base model `Qwen/Qwen2.5-Coder-1.5B-Instruct`; LoRA r=16 alpha=32 dropout=0.05 o
 MLP projections; 18,464,768 trainable of 1,562,179,072 total. Dataset `spec-v5` (4280 train / 47 val
 / 53 test); **0 examples dropped** at `max_length: 2048`. Config: `configs/vertex-l4-qwen1.5b.json`.
 
+![Vertex AI custom jobs: both finished in us-central1](evidence/vertex-custom-jobs.png)
+
+*Vertex AI > Training > Custom jobs, region us-central1. Both jobs `Finished`, labelled
+`app: brickedup`. Console durations are billed wall time and include container startup and the
+model download, so they exceed the training time in the table above: 1 hr 3 min against 3640.7 s
+of training for the full run, 5 min 2 s against 132.1 s for the smoke run.*
+
 Artifacts per run in `gs://ac215-bricks-data/data/models/<run-name>/`:
 `adapter/` (73.9 MB `adapter_model.safetensors`), `RUN_CARD.md`, `run_card.json`, `loss.png`,
 `metrics.csv`, `metrics.jsonl`, `samples.jsonl`, `wandb/`.
