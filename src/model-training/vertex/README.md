@@ -1,8 +1,10 @@
 # Training on Vertex AI (serverless custom job)
 
-**Status: NOT RUN.** The dev Mac has no GCP credentials, so nothing on this page has been executed. The image
-has been written but not built; `submit_job.py --dry-run` is the only part exercised locally (it prints the job
-spec). A teammate with a GCP project runs the commands below unchanged.
+**Status: RUN (2026-11-09).** Two CustomJobs completed on project `ac215-bricks` (us-central1, 1x L4):
+a 30-step smoke run (`qwen15-smoke`) and the full 3-epoch run (`qwen15-r16-spec-v5`, 804 steps, 61 min),
+both on `spec-v5` with online W&B logging to project `brickedup`. Outputs are in
+`gs://ac215-bricks-data/data/models/<run-name>/`. Numbers, job IDs and the exact environment are in
+[EVIDENCE.md](EVIDENCE.md). The commands below are the ones that were run.
 
 ## What runs
 
