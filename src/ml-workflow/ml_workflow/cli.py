@@ -5,7 +5,7 @@
     ml-workflow local [--mode compose|uv] [--dry-run] [--steps collect,preprocess] [--param k=v ...]
 
 Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, run_name, max_steps,
-validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
+train_config, validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     lo = sub.add_parser("local", help="run the same steps locally in DAG order, no GCP")
     lo.add_argument("--mode", choices=["compose", "uv"], default="compose")
     lo.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
-    lo.add_argument("--steps", help="comma-separated subset of collect,preprocess,train,evaluate")
+    lo.add_argument("--steps", help="comma-separated subset of collect,preprocess,train,infer,evaluate")
     lo.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
     lo.add_argument("--repo", type=Path, help="repo root (default: found from the working directory)")
     return ap
