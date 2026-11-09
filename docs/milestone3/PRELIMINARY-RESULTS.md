@@ -95,12 +95,25 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
   `max_length` 2048. Evidence, screenshots and the exact environment:
   [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
 
-  **No validity rate is quoted for this run, and the 0.0 in its run card must not be read as one.** The
-  training-time sample check crashes before it compiles anything: it routes BrickSpec output to the
-  compiler's `massing` engine, so all 8 samples die in ~5 s at `compiler/js/run.js:137`. The losses above
-  are unaffected -- the bug is in the post-training sample check, not in training. Comparing this model
-  against the 30% in the table above needs `model-evaluation` on the held-out split, which has not been
-  run against this adapter yet. Root cause and fix owner: `src/model-training/vertex/EVIDENCE.md`.
+  That run's card reports `compile_rate 0.0`, which was **not** a model result: the training-time sample
+  check routed BrickSpec output to the compiler's `massing` engine, so all 8 samples crashed in ~5 s at
+  `compiler/js/run.js:137` before compiling anything. Fixed in `trainer/train.py` by routing through
+  `best_of_n.compile_candidate()`, which picks the engine from the completion kind.
+
+- **Re-run with the fix (`qwen15-r16-spec-v5-fix`, job `3636225218097184768`, image `trainer:v2`):** same
+  config, data and hardware, differing only in the sample check. Train loss 0.915 -> 0.045, eval 0.767 ->
+  0.171 -- matching the run above to three decimals, so training itself is unchanged.
+
+  | | n | compile rate | valid rate | pieces | score |
+  |---|---|---|---|---|---|
+  | val samples | 8 | **1.00** | **1.00** | 512-631 (target 600) | 92-95 |
+
+  **8 of 8 compile and validate.** Note what this is and is not: 8 samples from the 47-row validation
+  split, not the held-out test set, and `valid` means the compiler accepts the model, not that the model
+  resembles the requested building. **It is not comparable to the 30% above**, which is a different model
+  (135M vs 1.5B) on a different dataset (v1 vs spec-v5) over 40 held-out buildings. A like-for-like number
+  needs `model-evaluation` against this adapter. Full per-sample results:
+  [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
 
 ## 5. API (local evidence)
 

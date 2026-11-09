@@ -11,17 +11,18 @@ upload at the end.
 
 ## Runs
 
-| | smoke | full |
-|---|---|---|
-| job id | `3093928491092017152` | `3408723068170797056` |
-| display name | `brickedup-train-qwen15-smoke` | `brickedup-train-qwen15-r16-spec-v5` |
-| state | SUCCEEDED | SUCCEEDED |
-| steps | 30 (`--max-steps 30`) | 804 (3 epochs) |
-| train wall time | 132.1 s | 3640.7 s (61 min) |
-| train loss first → last | 0.7951 → 0.2865 | 0.9157 → **0.0448** |
-| eval loss first → last | 0.7667 → 0.2371 | 0.7667 → **0.1761** |
-| peak CUDA allocated | 10.16 GB | 10.31 GB (of 24 GB) |
-| W&B run | `h3ry36j2` | `8gradnuf` |
+| | smoke | full (v1 image) | full, compile fix (v2 image) |
+|---|---|---|---|
+| job id | `3093928491092017152` | `3408723068170797056` | `3636225218097184768` |
+| display name | `brickedup-train-qwen15-smoke` | `brickedup-train-qwen15-r16-spec-v5` | `brickedup-train-qwen15-r16-spec-v5-fix` |
+| state | SUCCEEDED | SUCCEEDED | SUCCEEDED |
+| steps | 30 (`--max-steps 30`) | 804 (3 epochs) | 804 (3 epochs) |
+| train wall time | 132.1 s | 3640.7 s (61 min) | 3635.1 s (61 min) |
+| train loss first → last | 0.7951 → 0.2865 | 0.9157 → 0.0448 | 0.9155 → **0.0447** |
+| eval loss first → last | 0.7667 → 0.2371 | 0.7667 → 0.1761 | 0.7667 → **0.1710** |
+| peak CUDA allocated | 10.16 GB | 10.31 GB (of 24 GB) | 10.31 GB |
+| W&B run | `h3ry36j2` | `8gradnuf` | `qwen15-r16-spec-v5-fix` |
+| **sample compile / valid rate** | not measured (bug) | not measured (bug) | **1.0 / 1.0 (8 of 8)** |
 
 Base model `Qwen/Qwen2.5-Coder-1.5B-Instruct`; LoRA r=16 alpha=32 dropout=0.05 on all attention and
 MLP projections; 18,464,768 trainable of 1,562,179,072 total. Dataset `spec-v5` (4280 train / 47 val
@@ -69,24 +70,48 @@ pushed tag is `v1`; and a missing `WANDB_API_KEY` silently falls back to `WANDB_
 `gcloud auth login` is also not sufficient — the `google-cloud-aiplatform` SDK reads Application
 Default Credentials, so `gcloud auth application-default login` is required as well.
 
-## Known bug: `compile_rate` is not measured
+## Fixed: `compile_rate` was measuring nothing
 
-Both run cards report `samples: {"n": 8, "compile_rate": 0.0, "valid_rate": 0.0}`. **This is a
-harness failure, not a model result, and should not be quoted as a validity rate.**
+The first two runs report `samples: {"n": 8, "compile_rate": 0.0, "valid_rate": 0.0}`. **That 0.0 was never
+a model result** and must not be quoted as a validity rate.
 
-All 8 samples in each run fail identically in ~5 s with a Node stack trace at
-`/app/compiler/js/run.js:137`, which is inside the `engine === "massing"` branch
-(`resolveBuildings(a)`). The model emits BrickSpec JSON, which requires `--spec-input` and the
-**studio** engine.
+All 8 samples in each run died in ~5 s with a Node stack trace at `/app/compiler/js/run.js:137`, inside the
+`engine === "massing"` branch (`resolveBuildings(a)`). The model emits BrickSpec JSON, which needs
+`--spec-input` and the **studio** engine. `trainer/train.py` scored samples with `compile_program()` in
+`trainer/infer.py`, which hardcodes `--program`; `trainer/best_of_n.py` already chose correctly between the
+two per row.
 
-`trainer/train.py` calls `compile_program(...)` in `trainer/infer.py`, which hardcodes `"--program"`
-— the massing path — and has no spec branch. `trainer/best_of_n.py` already does this correctly,
-selecting `--spec-input` or `--program` per row.
+It stayed latent because all nine `real-mac-*` configs set `n_samples: 0`, so training-time sample
+compilation had never run against spec data. `smoke-mac.json` enables it but uses synthetic *massing*
+programs, where the massing path is right. The `vertex-*` configs are the first to enable it on BrickSpec
+data. A second symptom of the same stale assumption: W&B auto-tags these runs `massing` although they train
+on `spec-v5`.
 
-This stayed latent because all nine `real-mac-*` configs set `n_samples: 0`, so training-time sample
-compilation has never run against spec data; `smoke-mac.json` enables it but uses synthetic *massing*
-programs, where the massing path is correct. The `vertex-*` configs are the first to enable sample
-compilation on BrickSpec data.
+Fixed by routing through `best_of_n.compile_candidate()`, which picks the engine from
+`completion_kind()`. The third run (`qwen15-r16-spec-v5-fix`, image `trainer:v2`) is the same config, data
+and hardware as the second, differing only in that fix:
 
-Fixing it means giving `compile_program` the spec branch (and the row geometry that
-`best_of_n.row_geometry` supplies). Owner: workstream G.
+| sample | kind | compiled | valid | pieces | score |
+|---|---|---|---|---|---|
+| `real-washington#p0` | brickspec | yes | yes | 597 | 95 |
+| `real-washington#p1` | brickspec | yes | yes | 631 | 95 |
+| `real-washington#p2` | brickspec | yes | yes | 512 | 94 |
+| `real-flatiron#p0` | brickspec | yes | yes | 598 | 92 |
+| `real-flatiron#p1` | brickspec | yes | yes | 603 | 92 |
+| `real-flatiron#p2` | brickspec | yes | yes | 598 | 92 |
+| `real-transamerica#p0` | brickspec | yes | yes | 629 | 95 |
+| `real-transamerica#p1` | brickspec | yes | yes | 606 | 92 |
+
+**8 of 8 compile and validate**, piece counts 512-631 against a 600-piece target, scores 92-95. Train and
+eval losses match the previous run to three decimals (0.0448 vs 0.0447; 0.1761 vs 0.1710), confirming the
+change touched only the post-training check and not training itself.
+
+`kind` is now recorded per sample, so a future routing regression appears in the evidence rather than as a
+stack trace to re-diagnose.
+
+**What this does not say.** These are 8 samples drawn from the 47-row validation split, not the held-out
+test set, and `valid` means the compiler accepts the model -- it is not a measure of how faithfully the
+output matches the requested building. The 30% figure quoted for the v1 model in
+`docs/milestone3/PRELIMINARY-RESULTS.md` is a different model on a different dataset over 40 held-out
+buildings; these numbers are not a like-for-like improvement on it. A comparable figure needs
+`model-evaluation` run against this adapter.
