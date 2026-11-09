@@ -1,0 +1,57 @@
+# Build the pipeline's step images and push them to Artifact Registry.
+#
+#   gcloud builds submit src --config src/ml-workflow/cloudbuild.yaml \
+#       --substitutions=_REGION=us-central1,_REPO=brickedup,_TAG=m3
+#
+# The upload context is src/, so each step names its own directory as the build context and its
+# Dockerfile relative to that. src/.gcloudignore keeps the upload at ~5 MB.
+#
+# NOT built here: model-training (see ../model-training/vertex/cloudbuild.yaml, which takes
+# _IMAGE=model-training).
+#
+# model-evaluation's Dockerfile takes a SECOND, named build context for the compiler
+# (COPY --from=compiler ...), which compose supplies as `additional_contexts: compiler:
+# ./src/compiler`. Plain `docker build` cannot express that, so its step sets DOCKER_BUILDKIT=1 and
+# passes --build-context. api-service and generator share this shape.
+substitutions:
+  _REGION: us-central1
+  _REPO: brickedup
+  _TAG: m3
+steps:
+  - name: gcr.io/cloud-builders/docker
+    id: data-collector
+    waitFor: ["-"]          # start immediately, in parallel with the next step
+    args: ["build", "-f", "data-collector/Dockerfile",
+           "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/data-collector:${_TAG}",
+           "data-collector"]
+  - name: gcr.io/cloud-builders/docker
+    id: ml-workflow
+    waitFor: ["-"]
+    args: ["build", "-f", "ml-workflow/Dockerfile",
+           "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/ml-workflow:${_TAG}",
+           "ml-workflow"]
+  # buildx, not `docker build`: the builder image ships Docker 20.10.24, whose `docker build` has no
+  # --build-context (that was the `unknown flag` failure), but it does ship buildx v0.23, which does.
+  # The docker-container driver keeps the result out of the local daemon, so this step pushes itself
+  # and model-evaluation is deliberately absent from `images:` below.
+  - name: gcr.io/cloud-builders/docker
+    id: model-evaluation
+    waitFor: ["-"]
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -e
+        docker buildx create --use --name xbuilder --driver docker-container
+        docker buildx build \
+          --build-context compiler=compiler \
+          -f model-evaluation/Dockerfile \
+          -t ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/model-evaluation:${_TAG} \
+          --push \
+          model-evaluation
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/data-collector:${_TAG}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/ml-workflow:${_TAG}"
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1800s

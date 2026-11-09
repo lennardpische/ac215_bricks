@@ -19,16 +19,22 @@ CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What rema
 |---|---|---|---|
 | 1 | default registry was the US multi-region host, not the regional repo the images live in | 10 min | **done** (2032097) |
 | 2 | pipeline asks for `model-training:<tag>`; the published image was `trainer:<tag>` | 15 min | **done**: `cloudbuild.yaml` takes `_IMAGE`; `model-training:m3` published 2026-11-09 |
-| 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | open |
+| 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | **done**: all four published `:m3`, see `cloudbuild.yaml` |
 | 4 | the DAG has no inference step | 1-1.5 h | open |
 | 5 | the `train` step passes no `--config` | 20 min | open |
 | 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | open |
 
-**(3) Building the other images.** `data-collector` and `ml-workflow` are ordinary builds whose context is
-their own directory. **`model-evaluation` is not**: its Dockerfile takes a second, named build context for the
-compiler (`COPY --from=compiler ...`), which compose supplies as `additional_contexts: compiler:
-./src/compiler`. In Cloud Build that needs BuildKit (`DOCKER_BUILDKIT=1`) and `--build-context
-compiler=compiler` with `src/` as the uploaded context. `api-service` and `generator` share this shape.
+**(3) Building the other images — done.** `cloudbuild.yaml` in this directory builds all three; run it with
+`gcloud builds submit src --config src/ml-workflow/cloudbuild.yaml --substitutions=_TAG=m3`.
+
+`data-collector` and `ml-workflow` are ordinary builds whose context is their own directory.
+**`model-evaluation` is not**: its Dockerfile takes a second, named build context for the compiler
+(`COPY --from=compiler ...`), which compose supplies as `additional_contexts: compiler: ./src/compiler`.
+`DOCKER_BUILDKIT=1` is *not* enough — the builder image ships Docker 20.10.24, whose `docker build` rejects
+`--build-context` as an unknown flag. It does ship **buildx v0.23**, which supports it, so that step runs
+`docker buildx build --build-context compiler=compiler` on the `docker-container` driver. Because that driver
+keeps the result out of the local daemon, the step pushes itself and the image is absent from `images:`.
+`api-service` and `generator` share this two-context shape and will need the same treatment.
 
 **(4) The inference step.** This is the only item that is real engineering rather than configuration:
 
