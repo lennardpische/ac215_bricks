@@ -1,8 +1,9 @@
 # Training on Vertex AI (serverless custom job)
 
-**Status: RUN (2026-11-09).** Two CustomJobs completed on project `ac215-bricks` (us-central1, 1x L4):
-a 30-step smoke run (`qwen15-smoke`) and the full 3-epoch run (`qwen15-r16-spec-v5`, 804 steps, 61 min),
-both on `spec-v5` with online W&B logging to project `brickedup`. Outputs are in
+**Status: RUN (2026-11-09).** Three CustomJobs completed on project `ac215-bricks` (us-central1, 1x L4):
+a 30-step smoke run (`qwen15-smoke`), the full 3-epoch run (`qwen15-r16-spec-v5`, 804 steps, 61 min), and a
+re-run of that with the sample-check fix (`qwen15-r16-spec-v5-fix`, **8 of 8 samples compile and validate**),
+all on `spec-v5` with online W&B logging to project `brickedup`. Outputs are in
 `gs://ac215-bricks-data/data/models/<run-name>/`. Numbers, job IDs and the exact environment are in
 [EVIDENCE.md](EVIDENCE.md). The commands below are the ones that were run.
 

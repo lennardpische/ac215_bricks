@@ -43,7 +43,7 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 | M3 requirement | Where | Proven here | Needs a teammate with GCP/W&B keys |
 |---|---|---|---|
 | Experiment tracking (W&B) | `src/model-training/trainer/train.py` | **done**: both Vertex runs logged online to W&B project `brickedup`; loss curves, samples table, run-card artifact ([screenshot](../../src/model-training/vertex/evidence/wandb-runs.png)) | - |
-| Serverless training on Vertex AI | `src/model-training/vertex/` | **done**: 2 CustomJobs SUCCEEDED on 1x L4, 804-step full run on `spec-v5` ([evidence](../../src/model-training/vertex/EVIDENCE.md), [screenshot](../../src/model-training/vertex/evidence/vertex-custom-jobs.png)) | - |
+| Serverless training on Vertex AI | `src/model-training/vertex/` | **done**: 3 CustomJobs SUCCEEDED on 1x L4; 804-step full run on `spec-v5`, re-run with the sample-check fix gives **8/8 samples compiling and validating** ([evidence](../../src/model-training/vertex/EVIDENCE.md), [screenshot](../../src/model-training/vertex/evidence/vertex-custom-jobs.png)) | - |
 | Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | image runs as Cloud Run would (uid 10001, `$PORT=8080`, healthy) | `deploy.sh setup && deploy.sh deploy`, curl the URL, screenshot |
 | ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | compiled; local dry-run log | `ml-workflow run --project ...`, screenshot of the DAG |
 | Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | JSON logs and metrics captured locally | create log metrics, dashboard, alerts |

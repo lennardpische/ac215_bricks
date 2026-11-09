@@ -1,6 +1,6 @@
 # Vertex AI training runs — evidence (Milestone 3, Objective 1)
 
-Serverless training on Vertex AI with experiment tracking. Both jobs below ran on project
+Serverless training on Vertex AI with experiment tracking. All three jobs below ran on project
 `ac215-bricks`, region `us-central1`, on a `g2-standard-8` + 1x **NVIDIA L4**, using the
 container `us-central1-docker.pkg.dev/ac215-bricks/brickedup/trainer:v1`
 (built by Cloud Build `91508444-05cd-4705-ac5a-b951dbadfd12`, 2026-11-05, from `485ce2e`).
@@ -30,7 +30,9 @@ MLP projections; 18,464,768 trainable of 1,562,179,072 total. Dataset `spec-v5` 
 
 ![Vertex AI custom jobs: both finished in us-central1](evidence/vertex-custom-jobs.png)
 
-*Vertex AI > Training > Custom jobs, region us-central1. Both jobs `Finished`, labelled
+*Vertex AI > Training > Custom jobs, region us-central1. Captured after the first two runs, so the third
+(`qwen15-r16-spec-v5-fix`, job `3636225218097184768`, SUCCEEDED 08:24:38 UTC) is not pictured. Both jobs
+shown are `Finished`, labelled
 `app: brickedup`. Console durations are billed wall time and include container startup and the
 model download, so they exceed the training time in the table above: 1 hr 3 min against 3640.7 s
 of training for the full run, 5 min 2 s against 132.1 s for the smoke run.*
@@ -40,11 +42,12 @@ Artifacts per run in `gs://ac215-bricks-data/data/models/<run-name>/`:
 `metrics.csv`, `metrics.jsonl`, `samples.jsonl`, `wandb/`.
 
 W&B project `brickedup` (entity `joshzhang-harvard`) holds the loss curves, the generated-samples
-table and the run-card artifact for both runs.
+table and the run-card artifact for all three runs.
 
-![W&B project brickedup: both runs finished](evidence/wandb-runs.png)
+![W&B project brickedup: the first two runs finished](evidence/wandb-runs.png)
 
-*Both runs reporting `finished` in W&B project `brickedup`. Note the auto-applied `massing` tag: the
+*The first two runs reporting `finished` in W&B project `brickedup`; the third post-dates this capture.
+Note the auto-applied `massing` tag: the
 trainer labels runs with the massing engine regardless of dataset, which is the same wrong assumption
 behind the `compile_rate` bug below — these runs trained on BrickSpec (`spec-v5`) data, not massing
 programs.*
