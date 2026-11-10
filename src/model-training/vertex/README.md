@@ -1,15 +1,12 @@
 # Training on Vertex AI (serverless custom job)
 
-**Status: image built, job blocked on GPU quota (Lenny, 5 Nov 2026).** From an Editor account on `ac215-bricks`:
-Cloud Build built and pushed `trainer:v1` (build `91508444`, 15 min 51 s, log in `evidence/cloudbuild-trainer-v1.txt`)
-and the v1 training data is at `gs://ac215-bricks-data/data/processed/train/v1/`. `submit_job.py --dry-run` prints the
-spec; the real submit (L4, run `qwen15-r16-v1`, W&B online) was refused with
-`429 ... custom_model_training_nvidia_l4_gpus` because the project's Vertex training quota is 0 for every GPU type
-(checked through the Service Usage API). A quota increase for 1 L4 in us-central1 has been requested; the job runs
-unchanged once it is granted. Two things learned: `submit_job.py` needs Application Default Credentials
-(`gcloud auth application-default login`), not just `gcloud auth login`; and without a custom service account the
-job runs as the default compute service account (`<project-number>-compute@developer.gserviceaccount.com`), which
-Editor can use without granting roles.
+**Status: RUN (2026-11-09).** Three CustomJobs completed on project `ac215-bricks` (us-central1, 1x L4):
+a 30-step smoke run (`qwen15-smoke`), the full 3-epoch run (`qwen15-r16-spec-v5`, 804 steps, 61 min), and a
+re-run of that with the sample-check fix (`qwen15-r16-spec-v5-fix`, **8 of 8 samples compile and validate**),
+all on `spec-v5` with online W&B logging to project `brickedup`. Outputs are in
+`gs://ac215-bricks-data/data/models/<run-name>/`. Numbers, job IDs and the exact environment are in
+[EVIDENCE.md](EVIDENCE.md). The commands below are the ones that were run.
+Earlier (Lenny, 5 Nov): the image was built and pushed (`trainer:v1`, Cloud Build `91508444`, log in `evidence/cloudbuild-trainer-v1.txt`) but the submit was refused with GPU quota 0; the L4 quota increase was granted before the runs above.
 
 ## What runs
 

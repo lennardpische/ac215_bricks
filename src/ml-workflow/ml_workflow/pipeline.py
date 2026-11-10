@@ -21,7 +21,10 @@ from kfp import compiler, dsl
 from .steps import DEFAULT_PARAMS, STEP_BY_NAME, image_uri
 
 PIPELINE_NAME = "brickedup-train"
-DEFAULT_REGISTRY = "us-docker.pkg.dev/ac215-bricks/brickedup"   # <region>-docker.pkg.dev/<project>/<repo>
+DEFAULT_REGISTRY = "us-central1-docker.pkg.dev/ac215-bricks/brickedup"  # <region>-docker.pkg.dev/<project>/<repo>
+# The repo is REGIONAL us-central1, not the US multi-region host (us-docker.pkg.dev). Both are valid
+# Artifact Registry hosts; ours was created regional, and the images live there. Override with
+# --registry or $ARTIFACT_REGISTRY.
 DEFAULT_TAG = "m3"
 DEFAULT_ACCELERATOR = "NVIDIA_TESLA_T4"
 

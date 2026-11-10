@@ -28,6 +28,8 @@ The pages are wordless. Page 12 of Fallingwater extracts eleven characters of te
 the page number. So the corpus has to be *written* before it can be indexed, and that is what this container
 does.
 
+What the corpus contains, where it came from, and what it cannot support: **[DATASET.md](DATASET.md)**.
+
 | Stage | Command | Cost | What it does |
 |---|---|---|---|
 | caption | `make caption` | **API calls** | every page → PNG → Claude → `chunks.jsonl` |

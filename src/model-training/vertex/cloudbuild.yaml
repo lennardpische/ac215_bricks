@@ -5,11 +5,15 @@ substitutions:
   _REGION: us-central1
   _REPO: brickedup
   _TAG: latest
+  # Image name. `trainer` is what vertex/submit_job.py expects; the ml-workflow pipeline names its
+  # steps after services and asks for `model-training`. Same Dockerfile, two published names:
+  #   --substitutions=_IMAGE=model-training,_TAG=m3
+  _IMAGE: trainer
 steps:
   - name: gcr.io/cloud-builders/docker
     args: ["build", "-f", "model-training/Dockerfile",
-           "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/trainer:${_TAG}", "."]
-images: ["${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/trainer:${_TAG}"]
+           "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}", "."]
+images: ["${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}"]
 options:
   machineType: E2_HIGHCPU_8
 timeout: 3600s

@@ -17,4 +17,6 @@ Files: `smoke-loss.png` (loss curve), `smoke-run/RUN_CARD.md` + `run_card.json` 
 `smoke-run/metrics.{csv,jsonl}`, `smoke-run/samples.jsonl`, `smoke-run/train-stdout.log`,
 `smoke-run/wandb-offline-output.log` (the console log captured inside the W&B offline run; the run dir itself,
 `wandb/offline-run-20261101_112844-b6h3f121`, stays with the adapter outside git and can be uploaded with `wandb sync`).
-Adapter weights are not committed. Vertex AI training: not run (see `src/model-training/vertex/README.md`).
+Adapter weights are not committed. Vertex AI training: **run on 2026-11-09** -- three CustomJobs on 1x L4,
+online W&B, 804-step full run on `spec-v5` (see `src/model-training/vertex/EVIDENCE.md`). The local run
+below stays as the offline/MPS reference point.

@@ -83,13 +83,37 @@ Compiles to 599 pieces, score 97. Dataset card: [data/train-v1/DATASET.md](data/
 
   Honest reading: fine-tuning teaches the format (0% -> 30% buildable), but valid programs often ignore the spec's
   dimensions (mean footprint IoU 0.20; a "valid" Taj Mahal is a 95 m stick). Main failure: runaway repetition until
-  the token cap. Next: Qwen2.5-Coder-1.5B on a Vertex L4, ~3 epochs, repetition penalty.
+  the token cap. Next: Qwen2.5-Coder-1.5B on a Vertex L4, ~3 epochs, repetition penalty -- the
+  first two are done (below); the repetition penalty and a validity comparison for the 1.5B model are open.
 
   ![real-run loss](training/real-run-v1/loss.png)
 
   Samples (good / valid-but-unfaithful / bad): [training/real-run-v1/samples.md](training/real-run-v1/samples.md).
-- **Milestone run (configured, not run):** Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4
-  (`src/model-training/vertex/README.md`).
+- **Milestone run (run 2026-11-09):** Qwen2.5-Coder-1.5B-Instruct, LoRA r=16, 3 epochs on `spec-v5`, on a
+  Vertex AI CustomJob with 1x L4 (`qwen15-r16-spec-v5`, job `3408723068170797056`, 804 steps, 61 min,
+  online W&B). Train loss 0.916 -> 0.045, eval loss 0.767 -> 0.176; 0 of 4280 examples truncated at
+  `max_length` 2048. Evidence, screenshots and the exact environment:
+  [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
+
+  That run's card reports `compile_rate 0.0`, which was **not** a model result: the training-time sample
+  check routed BrickSpec output to the compiler's `massing` engine, so all 8 samples crashed in ~5 s at
+  `compiler/js/run.js:137` before compiling anything. Fixed in `trainer/train.py` by routing through
+  `best_of_n.compile_candidate()`, which picks the engine from the completion kind.
+
+- **Re-run with the fix (`qwen15-r16-spec-v5-fix`, job `3636225218097184768`, image `trainer:v2`):** same
+  config, data and hardware, differing only in the sample check. Train loss 0.915 -> 0.045, eval 0.767 ->
+  0.171 -- matching the run above to three decimals, so training itself is unchanged.
+
+  | | n | compile rate | valid rate | pieces | score |
+  |---|---|---|---|---|---|
+  | val samples | 8 | **1.00** | **1.00** | 512-631 (target 600) | 92-95 |
+
+  **8 of 8 compile and validate.** Note what this is and is not: 8 samples from the 47-row validation
+  split, not the held-out test set, and `valid` means the compiler accepts the model, not that the model
+  resembles the requested building. **It is not comparable to the 30% above**, which is a different model
+  (135M vs 1.5B) on a different dataset (v1 vs spec-v5) over 40 held-out buildings. A like-for-like number
+  needs `model-evaluation` against this adapter. Full per-sample results:
+  [src/model-training/vertex/EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md).
 
 ## 5. API (local evidence)
 

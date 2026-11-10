@@ -1,0 +1,41 @@
+# Upload context for `gcloud builds submit src ...`.
+#
+# gcloud looks for this file in the SOURCE directory (src/), not at the repo root, and only falls back
+# to .gitignore when that .gitignore is in the source directory too. There is no src/.gitignore, so
+# without this file the upload is the whole 2.6 GB tree -- almost all of it the per-package .venv dirs,
+# which the images rebuild from pyproject.toml + uv.lock anyway.
+#
+# Keep in sync with what src/model-training/Dockerfile (and the other service Dockerfiles) COPY.
+
+# virtualenvs: 1.3 GB each for model-training and data-processor
+.venv/
+**/.venv/
+**/venv/
+
+# python build and cache artefacts
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+**/node_modules/
+
+# local data, outputs and model weights: fetched from GCS at run time, never baked into an image
+data/
+**/data/outputs/
+**/data/processed/
+**/data/raw/
+*.ldr
+*.safetensors
+
+# local env and editor noise
+.env
+.env.*
+.DS_Store

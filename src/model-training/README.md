@@ -79,8 +79,11 @@ stops it if macOS swap grows by more than that amount.
 
 ## Vertex AI
 
-Not run (no GCP on the dev machine). Exact build / submit / logs commands and cost estimates:
-[vertex/README.md](vertex/README.md).
+Run on 2026-11-09: three CustomJobs on `ac215-bricks` (us-central1, 1x L4), all SUCCEEDED, all logged online
+to W&B project `brickedup`. The third (`qwen15-r16-spec-v5-fix`) re-runs the second with the sample-check fix
+and reports **8 of 8 generated specs compiling and validating**. Job ids, metrics and screenshots:
+[vertex/EVIDENCE.md](vertex/EVIDENCE.md). Exact build /
+submit / logs commands and cost estimates: [vertex/README.md](vertex/README.md).
 
 ## Tests
 

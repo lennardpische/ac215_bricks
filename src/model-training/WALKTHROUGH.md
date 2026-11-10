@@ -63,7 +63,8 @@ it off.
 ## Reproduce on Vertex AI (L15)
 
 Serverless training = a Vertex AI **CustomJob** that runs our container on a GPU machine Google provisions for the
-job and tears down afterwards. Steps (exact commands in `vertex/README.md`; **not run**, no GCP here):
+job and tears down afterwards. Steps (exact commands in `vertex/README.md`; **run on 2026-11-09**, see
+`vertex/EVIDENCE.md`):
 
 1. Build the image for linux/amd64 with Cloud Build (`vertex/cloudbuild.yaml`) and push it to Artifact Registry.
 2. Upload F's dataset to `gs://$GCS_BUCKET/data/processed/train/<v>/`.
