@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy api-service to Cloud Run. NOT RUN: written without GCP access (no gcloud, no credentials on the dev
-# machine). Every command is the documented gcloud form; run it from the repo root as a project owner/editor.
+# Deploy api-service to Cloud Run. Ran on ac215-bricks 5-8 Nov 2026 (setup, build, deploy, redeploy, rollback;
+# see README.md and evidence/). Run it from the repo root as a project editor; owner is not needed.
 #
 #   src/deployment/cloudrun/deploy.sh setup            # once: APIs, Artifact Registry repo, service account, roles, secret
 #   src/deployment/cloudrun/deploy.sh build            # Cloud Build: image -> Artifact Registry (tag = git short sha)

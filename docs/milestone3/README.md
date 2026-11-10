@@ -36,7 +36,7 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 | `src/model-evaluation` (new) | benchmark harness: validity, score, height error, footprint IoU, comparisons, charts | `make evaluate` | 21 tests; model-0 report committed |
 | `src/ml-workflow` (new) | Vertex AI pipeline (KFP v2): collect -> preprocess -> train -> evaluate -> deploy gate; local runner | `make pipeline-compile`, `make pipeline-local PIPELINE_ARGS=--dry-run`, `ml-workflow run ...` | 29 tests; compiled spec committed; Vertex not run |
 | `src/api-service` (changed) | `POST /api/v1/predict`, `GET /api/v1/models`, Cloud Logging JSON logs, request ids, Prometheus `/metrics`; Cloud Run ready ($PORT, non-root) | `make app`; docs `src/api-service/docs/API.md` | 55 tests; local evidence incl. studio predict |
-| `src/deployment/cloudrun`, `monitoring` (new) | deploy/redeploy/rollback script, Cloud Build config, dashboard + 4 alert policies + log-based metrics | `src/deployment/cloudrun/README.md` | written, not run (no GCP credentials on the dev machine) |
+| `src/deployment/cloudrun`, `monitoring` (new) | deploy/redeploy/rollback script, Cloud Build config, dashboard + 4 alert policies + log-based metrics | `src/deployment/cloudrun/README.md` | **run on GCP**: `brickedup-api` public on Cloud Run, 4 revisions, redeploy + rollback exercised; dashboard, 4 alerts, 6 log metrics and uptime check created (`cloudrun/evidence/`, `docs/milestone3/screenshots/`) |
 
 ## Requirement checklist
 
