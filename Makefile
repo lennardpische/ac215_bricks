@@ -18,7 +18,7 @@ CAPTION_ARGS ?= --set 21005-1 --pages 1-17,20-25,52-53,85,93-95,99,104
 QUERY ?= how do I support a slab that projects past its support
 
 # Services that have a Dockerfile today. Add yours here when it builds.
-SERVICES := compiler data-collector data-processor api-service
+SERVICES := compiler data-collector data-processor api-service frontend-app
 
 .PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app test shell
 
@@ -78,14 +78,15 @@ export:
 pipeline:              # compile + validate + export in one go, compiler only
 	$(COMPOSE) run --rm compiler pipeline --buildings $(BUILDINGS) --target $(TARGET) --run-id $(RUN_ID)
 
-app:                   # Elvin's container, the only one that keeps running: http://localhost:8000
-	$(COMPOSE) up api-service
+app:                   # the web app on http://localhost:3000 and its API on http://localhost:8000 (Elvin)
+	$(COMPOSE) up api-service frontend-app
 
 test:                  # every container's tests, inside its own image (offline: no API calls, no GCS)
 	$(COMPOSE) run --rm --entrypoint pytest compiler -q
 	$(COMPOSE) run --rm --entrypoint pytest data-collector -q
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest data-processor -q
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
+	$(COMPOSE) build frontend-app      # the frontend's 35 tests run inside its image build (npm test)
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler

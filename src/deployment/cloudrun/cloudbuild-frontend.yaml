@@ -1,0 +1,31 @@
+# Cloud Build: build the frontend-app image (two contexts: src/frontend-app, and the compiler's part catalogue in
+# src/compiler/studio/engine) and push it to Artifact Registry. The image's own build runs the frontend's tests
+# (npm test in the Dockerfile), so a red test fails here before anything is pushed.
+#
+#   gcloud builds submit --config src/deployment/cloudrun/cloudbuild-frontend.yaml \
+#     --substitutions _IMAGE=us-central1-docker.pkg.dev/ac215-bricks/brickedup/frontend-app:$(git rev-parse --short HEAD) .
+#
+# Run from the repo root (src/deployment/cloudrun/frontend.sh build does exactly this).
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/ac215-bricks/brickedup/frontend-app:manual
+
+steps:
+  # buildx with the docker-container driver: the Dockerfile uses a named build context (--build-context engine=...).
+  - id: builder
+    name: gcr.io/cloud-builders/docker
+    args: ["buildx", "create", "--name", "cb", "--driver", "docker-container", "--use"]
+
+  - id: build-test-and-push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - buildx
+      - build
+      - --platform=linux/amd64
+      - --build-context=engine=src/compiler/studio/engine
+      - --tag=${_IMAGE}
+      - --push
+      - src/frontend-app
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s
