@@ -13,6 +13,53 @@ GCP credentials are no longer the blocker. As of 2026-11-09 the project (`ac215-
 `brickedup-trainer` service account and a working trainer image all exist, and three real Vertex AI
 CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What remains is below.
 
+### Handover note (2026-11-10)
+
+Two real submissions to Vertex AI Pipelines. **Both got as far as `train` and died there on GPU capacity,
+not on anything in this package:**
+
+    jobs 7114113529069699072 and 7112706154186145792
+    "Resources are insufficient in region: us-central1. Try a different region."
+
+us-central1 was out of L4s. The same pressure showed up earlier the same day: a CustomJob that did
+eventually get a GPU sat PENDING for 30 minutes first (`../model-training/vertex/EVIDENCE.md`).
+
+**What those two runs did prove**, end to end on Vertex:
+
+- all four `:m3` images pull and run as `brickedup-trainer` (that SA needs `roles/artifactregistry.reader`
+  on the repo, granted 2026-11-09; Pipelines components pull as the job's SA, unlike CustomJobs, which
+  pull with Vertex's own service agent)
+- `collect` scrapes OSM + Wikipedia live from inside the pipeline and writes
+  `data/raw/<snapshot>/buildings/buildings.jsonl`
+- `preprocess` builds a dataset and compiler-filters it
+- the Cloud Storage FUSE mount and the `data_dir` layout are right -- output landed under `data/`, where
+  everything else looks
+
+So the DAG, the images, the IAM and the storage contract are all exercised. Only the GPU was unavailable.
+
+**Options for whoever picks this up**, roughly in order of effort:
+
+1. **Retry.** Capacity fluctuates and off-peak is better. Costs nothing to try.
+2. **Dynamic Workload Scheduler** -- queue the job until a GPU frees up instead of failing immediately:
+   https://cloud.google.com/vertex-ai/docs/training/schedule-jobs-dws
+3. **Another region.** Needs the four images pushed to a repo in that region *and* L4 quota there; the
+   current quota grant is us-central1 only.
+4. **`ml-workflow compile --no-gpu`** and train on CPU. Fine for proving the DAG at `max_steps=30`,
+   useless for a real model.
+
+**Before the next test run, pass a small `--n` to preprocess.** This is the one thing that made these
+attempts slow and it is not yet a pipeline parameter: `data-builder build` defaults to `--n 1500`
+procedural programs and compiles every one through the real compiler (each doing an internal scale
+search, ~15 s per program at 4 workers). That step took **83 minutes** on both attempts. `scrape_limit`
+does not cap it -- it caps the scrape only. Adding `n_procedural` to `DEFAULT_PARAMS` and the preprocess
+step, exactly as `train_config` was added, would make a smoke run minutes instead of an hour and a half.
+
+**Do not point `dataset_version` at a curated corpus.** `preprocess` *writes* `processed/train/<version>/`.
+Setting it to `spec-v5` overwrote the 4280-row hand-built corpus in the bucket with a 5-building rebuild;
+it was restored from `docs/milestone3/data/spec-v5/`. The default is now `pipeline-v1` and a test guards
+it, but an explicit `--param dataset_version=spec-v5` would still clobber it. The durable fix belongs in
+`data_builder`: refuse to overwrite a non-empty version without a flag.
+
 ### What is left before this pipeline can run
 
 | # | blocker | size | state |
