@@ -69,7 +69,7 @@ it, but an explicit `--param dataset_version=spec-v5` would still clobber it. Th
 | 3 | three more images have never been built: `data-collector`, `ml-workflow`, `model-evaluation` | 45-60 min | **done**: published `:m3` by [cloudbuild.yaml](cloudbuild.yaml); `model-training:m3` comes from `../model-training/vertex/cloudbuild.yaml`. All four pulled and run to check their entrypoints, and `/compiler/js/run.js` confirmed inside model-evaluation |
 | 4 | the DAG has no inference step | 1-1.5 h | **done**: new `infer` step between train and evaluate |
 | 5 | the `train` step passes no `--config` | 20 min | **done**: new `train_config` pipeline parameter |
-| 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | **done**: now `spec-v5` |
+| 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | **done**: now `pipeline-v1`, a namespace the pipeline owns. Do **not** set it to `spec-v5` -- see the handover note above |
 | 7 | `data_dir` was `/gcs/<bucket>`, but processed/ and models/ live under `<bucket>/data` | 10 min | **done**: a second tree at the bucket root would have ignored every existing dataset |
 | 8 | `DEFAULT_ACCELERATOR` was `NVIDIA_TESLA_T4`; the project holds L4 quota and no T4 quota | 10 min | **done**: now `NVIDIA_L4`, and cpu 8 / memory 32G is exactly g2-standard-8 |
 
