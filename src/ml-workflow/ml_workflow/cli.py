@@ -90,7 +90,9 @@ def cmd_run(a, aiplatform=None) -> int:
         template_path=str(a.spec),
         pipeline_root=a.pipeline_root,
         parameter_values=params,
-        enable_caching=not a.no_cache,
+        # None, not True: a job-level True overrides every task's own setting, so collect -- compiled as
+        # never-cached -- was skipped on a re-run with the same snapshot. None leaves the per-task choices.
+        enable_caching=False if a.no_cache else None,
         labels={"app": "brickedup", "milestone": "m3"},
     )
     if a.schedule:

@@ -135,6 +135,13 @@ def test_run_submits_pipeline_job(tmp_path):
     assert job.kw["pipeline_root"] == "gs://b/pipelines"
     assert job.kw["parameter_values"] == {"run_name": "r2"}
     assert job.submitted == ("submit", "sa@x")
+    assert job.kw["enable_caching"] is None  # per-task caching applies; True would cache collect too
+
+
+def test_run_no_cache_disables_every_task(tmp_path):
+    ai = FakeAiplatform()
+    assert cli.cmd_run(run_args(tmp_path, no_cache=True), aiplatform=ai) == 0
+    assert ai.jobs[0].kw["enable_caching"] is False
 
 
 def test_run_schedule(tmp_path):

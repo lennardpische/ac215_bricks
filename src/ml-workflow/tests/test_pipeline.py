@@ -106,6 +106,12 @@ def test_preprocess_passes_n_procedural(spec):
     assert "n_procedural" in spec["root"]["inputDefinitions"]["parameters"]
 
 
+def test_train_logs_wandb_offline(spec):
+    """The pipeline passes no W&B key, and wandb.init raises without one (pipeline-smoke-3 died on it)."""
+    env = spec["deploymentSpec"]["executors"]["exec-train"]["container"].get("env", [])
+    assert {"name": "WANDB_MODE", "value": "offline"} in env, env
+
+
 def test_collect_and_gate_are_not_cached(spec):
     tasks = root_tasks(spec)
     assert tasks["collect"]["cachingOptions"] == {}

@@ -112,6 +112,9 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps,
                   train_config=train_config).after(p)
         t.set_display_name("train (LoRA)")
+        # no W&B key reaches the pipeline (a pipeline parameter would print it in the console), so log offline:
+        # the run still writes models/<R>/wandb/ to the bucket. Same fallback as vertex/submit_job.py.
+        t.set_env_variable(name="WANDB_MODE", value="offline")
         t.set_cpu_limit("8").set_memory_limit("32G")
         if accelerator:
             t.set_accelerator_type(accelerator).set_accelerator_limit(1)

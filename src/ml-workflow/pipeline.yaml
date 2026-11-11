@@ -282,6 +282,9 @@ deploymentSpec:
         - '{{$.inputs.parameters[''train_config'']}}'
         command:
         - trainer
+        env:
+        - name: WANDB_MODE
+          value: offline
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
         resources:
           accelerator:
