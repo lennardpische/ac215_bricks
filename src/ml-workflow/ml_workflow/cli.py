@@ -4,8 +4,8 @@
     ml-workflow run --project P --region R --pipeline-root gs://BUCKET/pipelines [--param k=v ...] [--schedule CRON]
     ml-workflow local [--mode compose|uv] [--dry-run] [--steps collect,preprocess] [--param k=v ...]
 
-Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, run_name, max_steps,
-train_config, validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
+Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, n_procedural, run_name,
+max_steps, train_config, validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
 """
 
 from __future__ import annotations

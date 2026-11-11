@@ -67,8 +67,9 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         return spec("collect", dict(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit))
 
     @dsl.container_component
-    def preprocess(data_dir: str, snapshot_id: str, dataset_version: str):
-        return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version))
+    def preprocess(data_dir: str, snapshot_id: str, dataset_version: str, n_procedural: int):
+        return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version,
+                                       n_procedural=n_procedural))
 
     @dsl.container_component
     def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int, train_config: str):
@@ -94,6 +95,7 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         snapshot_id: str = d["snapshot_id"],
         scrape_limit: int = d["scrape_limit"],
         dataset_version: str = d["dataset_version"],
+        n_procedural: int = d["n_procedural"],
         run_name: str = d["run_name"],
         max_steps: int = d["max_steps"],
         train_config: str = d["train_config"],
@@ -103,7 +105,8 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         c.set_display_name("collect (data-collector)")
         c.set_caching_options(STEP_BY_NAME["collect"].cache)
 
-        p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version).after(c)
+        p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version,
+                       n_procedural=n_procedural).after(c)
         p.set_display_name("preprocess (data-builder)")
 
         t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps,

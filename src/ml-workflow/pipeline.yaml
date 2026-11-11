@@ -5,6 +5,7 @@
 #    data_dir: str [Default: '/gcs/ac215-bricks-data/data']
 #    dataset_version: str [Default: 'pipeline-v1']
 #    max_steps: int [Default: 300.0]
+#    n_procedural: int [Default: 1500.0]
 #    run_name: str [Default: 'lora-v1']
 #    scrape_limit: int [Default: 50.0]
 #    snapshot_id: str [Default: 'm3-buildings']
@@ -119,6 +120,8 @@ components:
           parameterType: STRING
         dataset_version:
           parameterType: STRING
+        n_procedural:
+          parameterType: NUMBER_INTEGER
         snapshot_id:
           parameterType: STRING
   comp-train:
@@ -258,6 +261,8 @@ deploymentSpec:
         - '{{$.inputs.parameters[''snapshot_id'']}}'
         - --version
         - '{{$.inputs.parameters[''dataset_version'']}}'
+        - --n
+        - '{{$.inputs.parameters[''n_procedural'']}}'
         command:
         - data-builder
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
@@ -398,6 +403,8 @@ root:
               componentInputParameter: data_dir
             dataset_version:
               componentInputParameter: dataset_version
+            n_procedural:
+              componentInputParameter: n_procedural
             snapshot_id:
               componentInputParameter: snapshot_id
         taskInfo:
@@ -435,6 +442,10 @@ root:
         parameterType: STRING
       max_steps:
         defaultValue: 300.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      n_procedural:
+        defaultValue: 1500.0
         isOptional: true
         parameterType: NUMBER_INTEGER
       run_name:

@@ -97,6 +97,15 @@ def test_default_data_dir_matches_the_bucket_layout(spec):
     assert DEFAULT_PARAMS["data_dir"].endswith("/data"), DEFAULT_PARAMS["data_dir"]
 
 
+def test_preprocess_passes_n_procedural(spec):
+    """data-builder's own --n default (1500, ~83 min of compiling on Vertex) is not capped by scrape_limit,
+    so a smoke run needs this parameter to reach the preprocess container."""
+    pre = spec["deploymentSpec"]["executors"]["exec-preprocess"]["container"]["args"]
+    i = pre.index("--n")
+    assert "n_procedural" in pre[i + 1], pre
+    assert "n_procedural" in spec["root"]["inputDefinitions"]["parameters"]
+
+
 def test_collect_and_gate_are_not_cached(spec):
     tasks = root_tasks(spec)
     assert tasks["collect"]["cachingOptions"] == {}

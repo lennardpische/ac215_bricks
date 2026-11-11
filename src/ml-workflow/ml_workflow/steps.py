@@ -8,7 +8,7 @@ finished when this was written. What each step assumes:
 
   collect     data-collector --data-dir D scrape --sources buildings --snapshot-id S --limit N
               (workstream E; the existing CLI plus the new `buildings` source) -> D/raw/S/buildings/buildings.jsonl
-  preprocess  data-builder --data-dir D build --snapshot-id S --version V
+  preprocess  data-builder --data-dir D build --snapshot-id S --version V --n N
               (workstream F, model-training image) -> D/processed/train/V/{train,val,test}.jsonl
   train       trainer --data-dir D train --dataset V --run-name R --max-steps K
               (workstream G, model-training image) -> D/models/R/ (adapter, metrics)
@@ -43,6 +43,10 @@ DEFAULT_PARAMS: dict[str, object] = {
     # dataset_version=spec-v5 and scrape_limit=5 replaced the 4280-row spec-v5 in the bucket with a
     # 5-building rebuild. The pipeline gets its own namespace.
     "dataset_version": "pipeline-v1",
+    # procedural programs preprocess generates. Every one is compiled through the real compiler with a scale
+    # search (~15 s each at 4 workers), so data-builder's own default of 1500 took 83 minutes on both
+    # Vertex attempts. scrape_limit does not cap this. Pass a small value (e.g. 40) for a smoke run.
+    "n_procedural": 1500,
     "run_name": "lora-v1",
     "max_steps": 300,
     # the config the three completed Vertex CustomJobs used. Without --config the trainer falls back to
@@ -90,7 +94,7 @@ STEPS: list[Step] = [
         service="model-training",
         command=["data-builder"],
         args=["--data-dir", "{data_dir}", "build", "--snapshot-id", "{snapshot_id}",
-              "--version", "{dataset_version}"],
+              "--version", "{dataset_version}", "--n", "{n_procedural}"],
         after=["collect"],
     ),
     Step(
