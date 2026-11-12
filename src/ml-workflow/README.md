@@ -5,15 +5,21 @@ Pipelines v2 DSL and runnable two ways: on Vertex AI Pipelines (serverless, from
 [`pipeline.yaml`](pipeline.yaml)), or locally with `ml-workflow local`, which runs the same steps in the same
 order with `docker compose run` (or `uv run`), no GCP needed.
 
-**Status (Milestone 3).** Compiled and tested here; *not run* on Vertex AI and *not run* end to end locally.
-The step CLIs it calls were still being written when this package was built, so their invocations were
-assumed; all four have since been checked and match (see [Assumptions](#assumptions-the-step-clis)).
+**Status (Milestone 3).** **Ran end to end on Vertex AI Pipelines, 2026-11-11**: run
+`brickedup-train-20261111150917` (`pipeline-smoke-5`) SUCCEEDED in 1 h 12 min, every step green, on 1x L4.
+The gate then did its job and **rejected** the deliberately under-trained model. Details and numbers:
+[evidence/vertex-run.md](evidence/vertex-run.md). It is a smoke run (`n_procedural=40`, `max_steps=30`); it
+proves the workflow, and the model it trains is not the project's model (that is the `spec-v5` CustomJob in
+`src/model-training/vertex/EVIDENCE.md`).
 
-GCP credentials are no longer the blocker. As of 2026-11-09 the project (`ac215-bricks`), the L4 quota, the
-`brickedup-trainer` service account and a working trainer image all exist, and three real Vertex AI
-CustomJobs have run on them (`src/model-training/vertex/EVIDENCE.md`). What remains is below.
+Smoke-run parameters, as submitted (minutes per step, not hours):
 
-### Handover note (2026-11-10)
+    uv run ml-workflow run --project ac215-bricks --region us-central1 \
+        --pipeline-root gs://ac215-bricks-data/pipelines \
+        --service-account brickedup-trainer@ac215-bricks.iam.gserviceaccount.com \
+        --param run_name=<new name> --param scrape_limit=5 --param max_steps=30 --param n_procedural=40
+
+### Handover note (2026-11-10; resolved 2026-11-11, kept for the history)
 
 Two real submissions to Vertex AI Pipelines. **Both got as far as `train` and died there on GPU capacity,
 not on anything in this package:**
@@ -179,7 +185,7 @@ The committed spec uses `us-central1-docker.pkg.dev/ac215-bricks/brickedup/<serv
 regional repo, where all four images are published. Recompile with your registry before submitting if it
 differs. (Vertex accepts the YAML IR directly; no JSON copy is needed.)
 
-## Run on Vertex AI (not run; credentials now exist, see Status above for what is missing)
+## Run on Vertex AI (ran 2026-11-11; see [evidence/vertex-run.md](evidence/vertex-run.md))
 
 One-time setup, by a teammate with the project:
 

@@ -1,0 +1,46 @@
+# Vertex AI Pipelines run: evidence (Milestone 3, objective 3)
+
+Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer`, images `:m3` from
+`us-central1-docker.pkg.dev/ac215-bricks/brickedup`, spec `pipeline.yaml` from commit on branch `m3/nate`.
+
+## The run that completed
+
+| | |
+|---|---|
+| pipeline job | `brickedup-train-20261111150917` |
+| run name | `pipeline-smoke-5` |
+| state | **SUCCEEDED**, 20:09 to 21:21 UTC on 2026-11-11 (1 h 12 min) |
+| parameters | `scrape_limit=5`, `n_procedural=40`, `max_steps=30`, `dataset_version=pipeline-v1`, `train_config=configs/vertex-l4-qwen1.5b.json`, `validity_threshold=0.8` |
+
+| step | state | UTC | notes |
+|---|---|---|---|
+| collect | SUCCEEDED | 20:09-20:14 | live OSM + Wikipedia scrape -> `raw/m3-buildings/buildings/buildings.jsonl` |
+| preprocess | SKIPPED (cache hit) | - | same inputs as `pipeline-smoke-3`, which built it in 8 min: 158 train / 16 val examples |
+| train | SUCCEEDED | 20:14-20:45 | Qwen2.5-Coder-1.5B LoRA, 30 steps, 1x L4; W&B offline -> `models/pipeline-smoke-5/wandb/` |
+| infer | SUCCEEDED | 20:45-21:06 | 31 test prompts -> `models/pipeline-smoke-5/predictions/test.jsonl` |
+| evaluate | SUCCEEDED | 21:06-21:20 | every prediction compiled by the real compiler -> `eval.json` |
+| deploy gate | SUCCEEDED | 21:20-21:21 | `passed: false`, "validity rate 0.742 < threshold 0.800" |
+| mark candidate | NOT_TRIGGERED | - | correct: no `models/CANDIDATE` was written |
+
+## What the 30-step model scored (`models/pipeline-smoke-5/eval.json`, 31 held-out prompts)
+
+| metric | value |
+|---|---|
+| compile rate | 0.806 (25 / 31) |
+| validity rate | **0.742** (23 / 31), under the 0.8 gate |
+| mean score of valid programs | 96.8 |
+| mean shape IoU / footprint IoU | 0.752 / 0.467 |
+| mean height error | 60.5% |
+| collisions / floating parts | 0 / 0 |
+
+The gate rejecting this model is the intended outcome: 30 steps on 158 examples is a smoke test, and a
+model that misses the validity bar must not become the candidate the API reads.
+
+## The attempts before it
+
+| run | outcome | cause | fix |
+|---|---|---|---|
+| `pipeline-smoke-1`, `-2` (2026-11-09) | train FAILED | L4 stockout in us-central1; preprocess took 83 min | `n_procedural` parameter (default 1500, smoke 40) |
+| `pipeline-smoke-3` (2026-11-11) | train FAILED | `wandb.init`: no API key in the pipeline | train sets `WANDB_MODE=offline` |
+| `pipeline-smoke-3` | collect SKIPPED | job-level `enable_caching=True` overrode the step's never-cache option | `run` passes `None` unless `--no-cache` |
+| `pipeline-smoke-4` (2026-11-11) | train FAILED | L4 stockout ("Resources are insufficient") | retried |
