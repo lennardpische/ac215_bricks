@@ -1,176 +1,175 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 720" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#344054"/>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    <marker id="ar-req" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/>
-    </marker>
-    <style>
-      .box { fill: #ffffff; stroke: #344054; stroke-width: 1.5; }
-      .ext { fill: #f2f4f7; stroke: #98a2b3; stroke-width: 1.2; }
-      .svc { fill: #ffffff; stroke: #1d2939; stroke-width: 2; }
-      .hdr { fill: #1d2939; }
-      .hdr-app { fill: #c2410c; }
-      .db { fill: #eef4ff; stroke: #2563eb; stroke-width: 1.5; }
-      .dir { fill: #fcfcfd; stroke: #667085; stroke-width: 1.2; }
-      .t { fill: #1d2939; }
-      .m { fill: #475467; font-size: 11.5px; }
-      .w { fill: #ffffff; font-weight: 700; font-size: 14px; }
-      .ws { fill: #e4e7ec; font-size: 11px; }
-      .b { font-weight: 700; }
-      .code { font-family: Menlo, Consolas, monospace; font-size: 11px; fill: #344054; }
-      .write { stroke: #344054; stroke-width: 1.6; fill: none; }
-      .read { stroke: #2563eb; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; }
-      .req { stroke: #c2410c; stroke-width: 2; fill: none; }
-      .m3 { stroke: #2563eb; stroke-width: 1.4; fill: none; stroke-dasharray: 2 4; }
-      .lbl { fill: #344054; font-size: 11px; }
-      .lblb { fill: #2563eb; font-size: 11px; }
-      .lblo { fill: #c2410c; font-size: 11px; font-weight: 700; }
-    </style>
   </defs>
-  <rect width="1160" height="720" fill="#ffffff"/>
+  <style>
+    .title { font-size: 20px; font-weight: 600; fill: #111827; letter-spacing: -0.2px; }
+    .sub { font-size: 12px; fill: #6b7280; }
+    .group { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 12; }
+    .group-in { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 10; }
+    .glabel { font-size: 10px; font-weight: 600; fill: #9ca3af; letter-spacing: 1.4px; }
+    .node { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
+    .node-local { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
+    .n { font-size: 12.5px; font-weight: 600; fill: #111827; }
+    .s { font-size: 11px; fill: #6b7280; }
+    .l { font-size: 10.5px; fill: #9ca3af; }
+    .flow { stroke: #9ca3af; stroke-width: 1.2; fill: none; marker-end: url(#ar); }
+    .req { stroke: #f97316; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; marker-end: url(#ar-req); }
+    .chip { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1; rx: 11; }
+  </style>
+  <rect width="1200" height="800" fill="#ffffff"/>
 
-  <text x="24" y="34" class="t b" font-size="20">BrickedUp: Milestone 2 service architecture</text>
-  <text x="24" y="52" class="m">Four containers and ChromaDB under docker compose. Black: writes. Blue dashed: reads. Orange: the app's request path. Dotted: Milestone 3.</text>
-  <text x="24" y="67" class="m">One host (a laptop today, a GCP VM later): make build · make run (the pipeline) · make app · make test.</text>
+  <!-- header -->
+  <text x="48" y="44" class="title">BrickedUp · system design</text>
+  <text x="48" y="64" class="sub">A building name in, a buildable brick model out. One set of container images runs locally under docker compose and in the cloud on Google Cloud.</text>
+  <rect x="992" y="28" width="160" height="22" class="chip"/>
+  <text x="1072" y="43" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309" letter-spacing="0.6">WORK IN PROGRESS · M3</text>
+  <circle cx="54" cy="88" r="4" fill="#3b82f6"/><text x="64" y="92" class="s">managed cloud service</text>
+  <circle cx="200" cy="88" r="4" fill="#9ca3af"/><text x="210" y="92" class="s">our container</text>
+  <circle cx="306" cy="88" r="4" fill="#f97316"/><text x="316" y="92" class="s">external API</text>
+  <line x1="410" y1="88" x2="446" y2="88" class="flow"/><text x="454" y="92" class="s">data and artifacts</text>
+  <line x1="566" y1="88" x2="602" y2="88" class="req"/><text x="610" y="92" class="s">user request</text>
 
-  <!-- external -->
-  <rect x="24" y="74" width="300" height="56" rx="6" class="ext"/>
-  <text x="174" y="97" text-anchor="middle" class="t b">Public sources</text>
-  <text x="174" y="116" text-anchor="middle" class="m">Rebrickable CSV dumps · LDraw OMR · lego.com manuals</text>
-  <rect x="430" y="74" width="300" height="56" rx="6" class="ext"/>
-  <text x="580" y="97" text-anchor="middle" class="t b">Anthropic API (Claude)</text>
-  <text x="580" y="116" text-anchor="middle" class="m">captions manual pages · M3: writes massing programs</text>
-  <rect x="836" y="74" width="300" height="56" rx="6" class="ext"/>
-  <text x="986" y="97" text-anchor="middle" class="t b">User's browser</text>
-  <text x="986" y="116" text-anchor="middle" class="m">pick building → Generate → 3D view, score, .ldr</text>
+  <!-- ===== OUTSIDE (left column) ===== -->
+  <text x="48" y="140" class="glabel">OUTSIDE</text>
 
-  <!-- compose boundary -->
-  <rect x="12" y="150" width="1136" height="310" rx="10" fill="none" stroke="#98a2b3" stroke-dasharray="8 5"/>
-  <text x="22" y="168" class="m b">docker compose</text>
+  <rect x="48" y="196" width="152" height="50" class="node"/>
+  <circle cx="62" cy="214" r="3.5" fill="#9ca3af"/><text x="72" y="218" class="n">user · browser</text>
+  <text x="62" y="236" class="s">picks a building</text>
 
-  <!-- data-collector -->
-  <rect x="24" y="182" width="250" height="200" rx="8" class="svc"/>
-  <rect x="24" y="182" width="250" height="42" rx="8" class="hdr"/><rect x="24" y="210" width="250" height="14" class="hdr"/>
-  <text x="38" y="202" class="w">data-collector</text>
-  <text x="38" y="218" class="ws">Nate · Python/uv · batch job</text>
-  <text x="38" y="248" class="code">scrape --limit N</text>
-  <text x="38" y="266" class="code">download --snapshot-id ID</text>
-  <text x="38" y="284" class="code">upload</text>
-  <text x="38" y="310" class="m">one immutable snapshot per scrape:</text>
-  <text x="38" y="326" class="m">manifest.json (sha256, source, licence)</text>
-  <text x="38" y="342" class="m">+ raw/LATEST pointer</text>
-  <text x="38" y="368" class="m">key: ~/secrets → /secrets (read-only)</text>
+  <rect x="48" y="646" width="152" height="50" class="node"/>
+  <circle cx="62" cy="664" r="3.5" fill="#f97316"/><text x="72" y="668" class="n">public sources</text>
+  <text x="62" y="686" class="s">OSM · Wikipedia · manuals</text>
 
-  <!-- data-processor -->
-  <rect x="300" y="182" width="270" height="200" rx="8" class="svc"/>
-  <rect x="300" y="182" width="270" height="42" rx="8" class="hdr"/><rect x="300" y="210" width="270" height="14" class="hdr"/>
-  <text x="314" y="202" class="w">data-processor</text>
-  <text x="314" y="218" class="ws">Josh · Python/uv · batch job + query tool</text>
-  <text x="314" y="248" class="code">caption --pages …  (Claude, paid)</text>
-  <text x="314" y="266" class="code">embed  (MiniLM, local, free)</text>
-  <text x="314" y="284" class="code">query "…"  (BM25 + dense, RRF)</text>
-  <text x="314" y="310" class="m">one chunk per build step; every chunk</text>
-  <text x="314" y="326" class="m">carries the raw snapshot_id</text>
-  <text x="314" y="368" class="m">key: ANTHROPIC_API_KEY from .env</text>
+  <rect x="48" y="704" width="152" height="50" class="node"/>
+  <circle cx="62" cy="722" r="3.5" fill="#f97316"/><text x="72" y="726" class="n">Anthropic API</text>
+  <text x="62" y="744" class="s">Claude, the agent's model</text>
 
-  <!-- chromadb -->
-  <rect x="300" y="396" width="270" height="52" rx="8" class="db"/>
-  <text x="435" y="418" text-anchor="middle" class="t b">chromadb 1.5.9 (server)</text>
-  <text x="435" y="436" text-anchor="middle" class="m">manual_steps · volume chroma_data · :8001</text>
+  <!-- ===== GOOGLE CLOUD ===== -->
+  <rect x="232" y="120" width="920" height="460" class="group"/>
+  <text x="252" y="142" class="glabel">GOOGLE CLOUD</text>
 
-  <!-- compiler -->
-  <rect x="596" y="182" width="250" height="200" rx="8" class="svc"/>
-  <rect x="596" y="182" width="250" height="42" rx="8" class="hdr"/><rect x="596" y="210" width="250" height="14" class="hdr"/>
-  <text x="610" y="202" class="w">compiler</text>
-  <text x="610" y="218" class="ws">Gianfranco's JS · Lenny's uv + Node image</text>
-  <text x="610" y="248" class="code">compile | validate | export</text>
-  <text x="610" y="266" class="code">pipeline --buildings | --program</text>
-  <text x="610" y="292" class="m">massing program (metres) → scale search</text>
-  <text x="610" y="308" class="m">→ tiling → validator (score /100)</text>
-  <text x="610" y="324" class="m">→ .ldr + parts CSV + metrics.csv</text>
-  <text x="610" y="350" class="m">deterministic: same inputs, same model</text>
+  <!-- Cloud Run -->
+  <rect x="252" y="152" width="348" height="248" class="group-in"/>
+  <text x="266" y="174" class="glabel">CLOUD RUN · SERVERLESS</text>
 
-  <!-- api-service -->
-  <rect x="872" y="182" width="264" height="266" rx="8" class="svc"/>
-  <rect x="872" y="182" width="264" height="42" rx="8" class="hdr-app"/><rect x="872" y="210" width="264" height="14" class="hdr-app"/>
-  <text x="886" y="202" class="w">api-service  :8000</text>
-  <text x="886" y="218" class="ws">Elvin · FastAPI/uv · long-running</text>
-  <rect x="886" y="232" width="236" height="56" rx="5" fill="#ecfdf3" stroke="#12b76a"/>
-  <text x="896" y="249" class="t b" font-size="12">static page (served at /)</text>
-  <text x="896" y="264" class="m">picker · three.js viewer · validator</text>
-  <text x="896" y="279" class="m">panel · parts list · gallery</text>
-  <rect x="886" y="294" width="236" height="90" rx="5" fill="#eef4ff" stroke="#2563eb"/>
-  <text x="896" y="311" class="t b" font-size="12">FastAPI</text>
-  <text x="896" y="327" class="code">POST /api/generate</text>
-  <text x="896" y="341" class="code">GET  /api/runs · /outputs/…</text>
-  <text x="896" y="355" class="code">GET  /health</text>
-  <text x="896" y="373" class="m">cache key app-&lt;b&gt;-t&lt;target&gt;-v&lt;ver&gt;</text>
-  <rect x="886" y="390" width="236" height="48" rx="5" fill="#fffaeb" stroke="#f79009"/>
-  <text x="896" y="408" class="t b" font-size="12">compiler inside this image</text>
-  <text x="896" y="424" class="m">Node + src/compiler (build context)</text>
+  <rect x="266" y="196" width="150" height="50" class="node"/>
+  <circle cx="280" cy="214" r="3.5" fill="#3b82f6"/><text x="290" y="218" class="n">frontend</text>
+  <text x="280" y="236" class="s">viewer, brick-by-brick build</text>
 
-  <!-- /data -->
-  <rect x="12" y="490" width="1136" height="218" rx="10" fill="#f9fafb" stroke="#667085" stroke-dasharray="8 5"/>
-  <text x="26" y="684" class="t b">/data: the shared folder, the only file channel between containers</text>
-  <text x="26" y="700" class="m">laptop: the repo's ./data (git-ignored) · VM: the GCS bucket mounted with gcsfuse · the versions are in the folder names</text>
-  <rect x="24" y="506" width="250" height="150" rx="6" class="dir"/>
-  <text x="36" y="526" class="code b">raw/&lt;snapshot-id&gt;/</text>
-  <text x="36" y="546" class="m">manuals/&lt;set&gt;/booklet-N.pdf</text>
-  <text x="36" y="562" class="m">omr/&lt;set&gt;/*.mpd · rebrickable/*.csv.gz</text>
-  <text x="36" y="578" class="m">manifest.json · collect.log</text>
-  <text x="36" y="594" class="m">raw/LATEST → 20261019-225024</text>
-  <text x="36" y="614" class="m">pinned by DATA_VERSION in the Makefile</text>
-  <text x="36" y="632" class="m">↕ gs://ac215-bricks-data/raw/ (GCS,</text>
-  <text x="36" y="646" class="m">  versioned): upload · pull-data</text>
-  <rect x="300" y="506" width="270" height="150" rx="6" class="dir"/>
-  <text x="312" y="526" class="code b">processed/&lt;snapshot-id&gt;/</text>
-  <text x="312" y="546" class="m">chunks.jsonl (one build step per line)</text>
-  <text x="312" y="562" class="m">pages.jsonl (caption log, resumable)</text>
-  <rect x="596" y="506" width="250" height="150" rx="6" class="dir"/>
-  <text x="608" y="526" class="code b">outputs/&lt;run-id&gt;/</text>
-  <text x="608" y="546" class="m">&lt;building&gt;/model.json, validation.json,</text>
-  <text x="608" y="562" class="m">&lt;building&gt;.ldr, &lt;building&gt;-parts.csv</text>
-  <text x="608" y="578" class="m">metrics.csv (the benchmark table)</text>
-  <text x="608" y="594" class="m">latest = make pipeline · app-… = the app</text>
-  <rect x="872" y="506" width="264" height="150" rx="6" class="dir" stroke-dasharray="4 3"/>
-  <text x="884" y="526" class="code b">programs/  (M3)</text>
-  <text x="884" y="546" class="m">LLM-written massing programs,</text>
-  <text x="884" y="562" class="m">compiled with --program</text>
+  <rect x="432" y="196" width="152" height="50" class="node"/>
+  <circle cx="446" cy="214" r="3.5" fill="#3b82f6"/><text x="456" y="218" class="n">api-service</text>
+  <text x="446" y="236" class="s">FastAPI · Swagger at /docs</text>
 
-  <!-- arrows: sources -> collector -->
-  <path d="M150,130 L150,182" class="write" marker-end="url(#a)"/>
-  <text x="156" y="160" class="lbl">HTTPS</text>
-  <!-- collector writes raw -->
-  <path d="M110,382 L110,506" class="write" marker-end="url(#a)"/>
-  <text x="116" y="470" class="lbl">writes snapshot</text>
-  <!-- processor reads raw -->
-  <path d="M274,530 L287,530 L287,300 L300,300" class="read" marker-end="url(#b)"/>
-  <text transform="translate(284,470) rotate(-90)" class="lblb">reads raw</text>
-  <!-- processor writes processed -->
-  <path d="M540,382 L540,394 M540,448 L540,506" class="write" marker-end="url(#a)"/>
-  <text x="546" y="480" class="lbl">writes</text>
-  <!-- processor <-> chromadb -->
-  <path d="M435,382 L435,396" class="write" marker-end="url(#a)"/>
-  <!-- processor <-> Anthropic -->
-  <path d="M500,130 L500,182" class="write" marker-end="url(#a)" marker-start="url(#a)"/>
-  <text x="506" y="160" class="lbl">page PNG → caption JSON</text>
-  <!-- compiler writes outputs -->
-  <path d="M700,382 L700,506" class="write" marker-end="url(#a)"/>
-  <text x="706" y="470" class="lbl">writes</text>
-  <!-- browser -> app -->
-  <path d="M986,130 L986,182" class="req" marker-end="url(#o)"/>
-  <text x="992" y="160" class="lblo">HTTP :8000</text>
-  <!-- app writes/reads outputs -->
-  <path d="M960,448 C960,480 820,480 800,506" class="req" marker-end="url(#o)"/>
-  <text x="900" y="478" class="lblo">compiles into, reads</text>
-  <!-- M3: app reads chroma, calls LLM -->
-  <path d="M872,430 L570,430" class="m3" marker-end="url(#b)"/>
-  <text x="640" y="424" class="lblb">M3: retrieve techniques</text>
-  <path d="M1080,182 C1080,150 760,150 730,130" class="m3" marker-end="url(#b)"/>
-  <text x="820" y="146" class="lblb">M3: prompt → program</text>
+  <rect x="266" y="262" width="150" height="50" class="node"/>
+  <circle cx="280" cy="280" r="3.5" fill="#9ca3af"/><text x="290" y="284" class="n">compiler</text>
+  <text x="280" y="302" class="s">inside the api image</text>
+
+  <text x="266" y="340" class="s">predict modes: catalogue · program · generate</text>
+  <text x="266" y="358" class="s">scale to zero · revisions · one-command rollback</text>
+  <text x="266" y="376" class="s">public URL</text>
+
+  <!-- Vertex AI -->
+  <rect x="620" y="152" width="260" height="248" class="group-in"/>
+  <text x="634" y="174" class="glabel">VERTEX AI</text>
+
+  <rect x="634" y="196" width="232" height="50" class="node"/>
+  <circle cx="648" cy="214" r="3.5" fill="#3b82f6"/><text x="658" y="218" class="n">custom training job</text>
+  <text x="648" y="236" class="s">trainer image · 1× L4 GPU · LoRA</text>
+
+  <rect x="634" y="262" width="232" height="50" class="node"/>
+  <circle cx="648" cy="280" r="3.5" fill="#3b82f6"/><text x="658" y="284" class="n">pipeline</text>
+  <text x="648" y="302" class="s">collect → preprocess → train → eval</text>
+
+  <text x="634" y="340" class="s">experiment tracking in Weights &amp; Biases</text>
+  <text x="634" y="358" class="s">deploy gate on the evaluation report</text>
+
+  <!-- Storage -->
+  <rect x="900" y="152" width="232" height="248" class="group-in"/>
+  <text x="914" y="174" class="glabel">STORAGE</text>
+
+  <rect x="914" y="196" width="204" height="50" class="node"/>
+  <circle cx="928" cy="214" r="3.5" fill="#3b82f6"/><text x="938" y="218" class="n">Cloud Storage</text>
+  <text x="928" y="236" class="s">raw · processed · models</text>
+
+  <rect x="914" y="262" width="204" height="50" class="node"/>
+  <circle cx="928" cy="280" r="3.5" fill="#3b82f6"/><text x="938" y="284" class="n">Secret Manager</text>
+  <text x="928" y="302" class="s">Anthropic key</text>
+
+  <rect x="914" y="328" width="204" height="50" class="node"/>
+  <circle cx="928" cy="346" r="3.5" fill="#3b82f6"/><text x="938" y="350" class="n">Artifact Registry</text>
+  <text x="928" y="368" class="s">api-service and trainer images</text>
+
+  <!-- Build and operations -->
+  <rect x="252" y="420" width="880" height="140" class="group-in"/>
+  <text x="266" y="442" class="glabel">BUILD AND OPERATIONS</text>
+
+  <rect x="266" y="462" width="270" height="70" class="node"/>
+  <circle cx="280" cy="482" r="3.5" fill="#3b82f6"/><text x="290" y="486" class="n">Cloud Logging</text>
+  <text x="280" y="504" class="s">JSON logs with request ids</text>
+  <text x="280" y="520" class="s">log-based metrics: score, pieces, latency</text>
+
+  <rect x="556" y="462" width="270" height="70" class="node"/>
+  <circle cx="570" cy="482" r="3.5" fill="#3b82f6"/><text x="580" y="486" class="n">Cloud Build</text>
+  <text x="570" y="504" class="s">build · test · push images</text>
+  <text x="570" y="520" class="s">one config per image</text>
+
+  <rect x="846" y="462" width="270" height="70" class="node"/>
+  <circle cx="860" cy="482" r="3.5" fill="#3b82f6"/><text x="870" y="486" class="n">Cloud Monitoring</text>
+  <text x="860" y="504" class="s">dashboard · 4 alert policies</text>
+  <text x="860" y="520" class="s">uptime check on /health</text>
+
+  <!-- ===== LOCAL ===== -->
+  <rect x="232" y="610" width="920" height="160" class="group"/>
+  <text x="252" y="632" class="glabel">LOCAL · DOCKER COMPOSE · THE SAME IMAGES, /DATA IS ./DATA INSTEAD OF THE BUCKET</text>
+
+  <rect x="252" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="664" r="3.5" fill="#9ca3af"/><text x="276" y="668" class="n">data-collector</text>
+  <text x="266" y="684" class="s">snapshots, manifest</text>
+
+  <rect x="480" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="664" r="3.5" fill="#9ca3af"/><text x="504" y="668" class="n">data-processor</text>
+  <text x="494" y="684" class="s">caption · chunk · embed</text>
+
+  <rect x="708" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="664" r="3.5" fill="#9ca3af"/><text x="732" y="668" class="n">chromadb</text>
+  <text x="722" y="684" class="s">RAG index over manuals</text>
+
+  <rect x="936" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="664" r="3.5" fill="#9ca3af"/><text x="960" y="668" class="n">compiler</text>
+  <text x="950" y="684" class="s">massing · studio · brickspec</text>
+
+  <rect x="252" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="722" r="3.5" fill="#9ca3af"/><text x="276" y="726" class="n">generator</text>
+  <text x="266" y="742" class="s">the program-writing agent</text>
+
+  <rect x="480" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="722" r="3.5" fill="#9ca3af"/><text x="504" y="726" class="n">model-training</text>
+  <text x="494" y="742" class="s">data builder · LoRA trainer</text>
+
+  <rect x="708" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="722" r="3.5" fill="#9ca3af"/><text x="732" y="726" class="n">model-evaluation</text>
+  <text x="722" y="742" class="s">validity · shape IoU vs OSM</text>
+
+  <rect x="936" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="722" r="3.5" fill="#9ca3af"/><text x="960" y="726" class="n">api-service</text>
+  <text x="950" y="742" class="s">same image as Cloud Run</text>
+
+  <!-- ===== arrows ===== -->
+  <path d="M200,221 L264,221" class="req"/>
+  <path d="M416,221 L430,221" class="req"/>
+  <path d="M508,246 L508,460" class="flow"/>
+  <text x="516" y="412" class="l">logs, metrics</text>
+  <path d="M866,221 L912,221" class="flow"/>
+  <path d="M691,462 L691,410 L1016,410 L1016,380" class="flow"/>
+  <text x="700" y="404" class="l">pushes images</text>
+  <path d="M200,671 L250,671" class="flow"/>
+  <path d="M200,729 L250,729" class="flow"/>
+
+  <text x="48" y="790" class="s">Services never call each other; steps hand over files under /data. Images are built once and run in both boxes.</text>
 </svg>

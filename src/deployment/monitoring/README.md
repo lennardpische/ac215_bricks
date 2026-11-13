@@ -1,9 +1,12 @@
 # Monitoring the api-service in production
 
-> **Status: not run against GCP.** The app side (structured logs, request ids, `/metrics`) is implemented and
-> tested (`src/api-service/tests/test_observability.py`, `evidence/m3-server-log.jsonl`, `evidence/m3-metrics.txt`).
-> The Cloud Logging / Monitoring objects below are written but have not been created in a project.
-> Create them all with `src/deployment/cloudrun/deploy.sh monitoring`.
+> **Status: created in `ac215-bricks` and receiving traffic (Lenny, 5-8 Nov 2026).** `create.sh` made the email
+> channel, the six log-based metrics, the dashboard, the four alert policies and (once the service was public on
+> 8 Nov) the `/health` uptime check. Screenshots: `docs/milestone3/screenshots/monitoring-{dashboard,alert-policies,uptime-check}.png`.
+> The app side (structured logs, request ids, `/metrics`) is tested in `src/api-service/tests/test_observability.py`
+> (`evidence/m3-server-log.jsonl`, `evidence/m3-metrics.txt`). `create.sh` is idempotent: it fills the channel id
+> into the alert policies and skips the uptime check unless `PUBLIC=1`. `deploy.sh monitoring` is the older one-shot
+> version that still needs the channel id pasted into `alerts/*.json` by hand.
 
 Following Lecture 17's three layers:
 

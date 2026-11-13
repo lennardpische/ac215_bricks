@@ -3,7 +3,8 @@
 **Milestone 3:** the api-service is deployed serverless on Cloud Run: [cloudrun/README.md](cloudrun/README.md)
 (`cloudrun/deploy.sh`, `cloudrun/cloudbuild.yaml`; deploy, redeploy, canary, rollback, cost, staff access), and
 monitored with Cloud Logging and Cloud Monitoring: [monitoring/README.md](monitoring/README.md) (queries,
-log-based metrics, dashboard JSON, alert policies). Both are written but **not run** (no GCP access when written).
+log-based metrics, dashboard JSON, alert policies). Both ran against project `ac215-bricks` on 5-8 Nov 2026; the
+service is public and the monitoring objects exist (evidence and screenshots linked from those READMEs).
 
 Milestone 2 runs everything with `docker compose` on one host: a laptop today, a GCP VM next. Everything below
 is a one-time setup. After it, the whole pipeline is `make build && make run`, and the app is `make app`.

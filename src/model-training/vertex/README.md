@@ -6,6 +6,7 @@ re-run of that with the sample-check fix (`qwen15-r16-spec-v5-fix`, **8 of 8 sam
 all on `spec-v5` with online W&B logging to project `brickedup`. Outputs are in
 `gs://ac215-bricks-data/data/models/<run-name>/`. Numbers, job IDs and the exact environment are in
 [EVIDENCE.md](EVIDENCE.md). The commands below are the ones that were run.
+Earlier (Lenny, 5 Nov): the image was built and pushed (`trainer:v1`, Cloud Build `91508444`, log in `evidence/cloudbuild-trainer-v1.txt`) but the submit was refused with GPU quota 0; the L4 quota increase was granted before the runs above.
 
 ## What runs
 
@@ -76,14 +77,27 @@ uv run --extra vertex python vertex/submit_job.py --machine a100 \
     --config configs/vertex-a100-qwen7b-qlora.json --dataset v1 --run-name qwen7b-qlora-r32-v1
 ```
 
-Equivalent without Python, straight from gcloud:
+Equivalent without Python, straight from gcloud (`--env-vars` is not a flag of `custom-jobs create`, so the
+container env goes in a YAML spec):
 
 ```bash
-gcloud ai custom-jobs create --region=$GCP_REGION --display-name=brickedup-train-qwen15-r16-v1 \
-  --service-account=$VERTEX_SERVICE_ACCOUNT \
-  --worker-pool-spec=machine-type=g2-standard-8,accelerator-type=NVIDIA_L4,accelerator-count=1,replica-count=1,container-image-uri=$TRAINER_IMAGE_URI \
-  --args=--data-dir=/gcs/$GCS_BUCKET/data,train,--dataset=v1,--run-name=qwen15-r16-v1,--config=configs/vertex-l4-qwen1.5b.json \
-  --env-vars=WANDB_PROJECT=brickedup,WANDB_API_KEY=$WANDB_API_KEY
+cat > /tmp/job.yaml <<EOF
+workerPoolSpecs:
+  - machineSpec: {machineType: g2-standard-8, acceleratorType: NVIDIA_L4, acceleratorCount: 1}
+    replicaCount: 1
+    diskSpec: {bootDiskType: pd-ssd, bootDiskSizeGb: 100}
+    containerSpec:
+      imageUri: $TRAINER_IMAGE_URI
+      args: ["--data-dir", "/gcs/$GCS_BUCKET/data", "train", "--dataset", "v1", "--run-name", "qwen15-r16-v1", "--config", "configs/vertex-l4-qwen1.5b.json"]
+      env:
+        - {name: DATA_DIR, value: /gcs/$GCS_BUCKET/data}
+        - {name: WANDB_PROJECT, value: brickedup}
+        - {name: HF_HUB_ENABLE_HF_TRANSFER, value: "0"}
+        - {name: WANDB_API_KEY, value: "$WANDB_API_KEY"}
+serviceAccount: $VERTEX_SERVICE_ACCOUNT
+scheduling: {timeout: 21600s}
+EOF
+gcloud ai custom-jobs create --region=$GCP_REGION --display-name=brickedup-train-qwen15-r16-v1 --config=/tmp/job.yaml
 ```
 
 For a real project, keep the W&B key in Secret Manager instead of an env var: `gcloud secrets create wandb-api-key

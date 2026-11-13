@@ -34,25 +34,25 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 | `src/data-collector` (changed) | `buildings` source: real buildings from Wikipedia + OpenStreetMap (footprint polygon, height); 454-building seed list, 50-building benchmark | `docker compose run --rm data-collector scrape --sources buildings` | 39 tests; 50/50 benchmark buildings fetched live (`data/buildings.jsonl`) |
 | `src/model-training` (new) | dataset builder (procedural + Claude-written programs, compiler-filtered) and LoRA/QLoRA fine-tuning with W&B; Vertex AI custom job | `trainer --data-dir D train --dataset v1 --run-name R`; Vertex: `src/model-training/vertex/README.md` | 59 tests; real local smoke run (below); **run on Vertex AI 2026-11-09** (`src/model-training/vertex/EVIDENCE.md`) |
 | `src/model-evaluation` (new) | benchmark harness: validity, score, height error, footprint IoU, comparisons, charts | `make evaluate` | 34 tests; model-0 report committed |
-| `src/ml-workflow` (new) | Vertex AI pipeline (KFP v2): collect -> preprocess -> train -> evaluate -> deploy gate; local runner | `make pipeline-compile`, `make pipeline-local PIPELINE_ARGS=--dry-run`, `ml-workflow run ...` | 29 tests; compiled spec committed; Vertex not run |
-| `src/api-service` (changed) | `POST /api/v1/predict`, `GET /api/v1/models`, Cloud Logging JSON logs, request ids, Prometheus `/metrics`; Cloud Run ready ($PORT, non-root) | `make app`; docs `src/api-service/docs/API.md` | 63 tests; local evidence incl. studio predict |
-| `src/deployment/cloudrun`, `monitoring` (new) | deploy/redeploy/rollback script, Cloud Build config, dashboard + 4 alert policies + log-based metrics | `src/deployment/cloudrun/README.md` | written, not run (no GCP credentials on the dev machine) |
+| `src/ml-workflow` (new) | Vertex AI pipeline (KFP v2): collect -> preprocess -> train -> infer -> evaluate -> deploy gate; local runner | `make pipeline-compile`, `make pipeline-local PIPELINE_ARGS=--dry-run`, `ml-workflow run ...` | 35 tests; **ran on Vertex AI Pipelines 2026-11-11** (`brickedup-train-20261111150917`, smoke parameters; the gate correctly rejected the 30-step model) (`src/ml-workflow/evidence/vertex-run.md`) |
+| `src/api-service` (changed) | `POST /api/v1/predict`, `GET /api/v1/models`, Cloud Logging JSON logs, request ids, Prometheus `/metrics`; Cloud Run ready ($PORT, non-root) | `make app`; docs `src/api-service/docs/API.md` | 68 tests; local evidence incl. studio predict |
+| `src/deployment/cloudrun`, `monitoring` (new) | deploy/redeploy/rollback script, Cloud Build config, dashboard + 4 alert policies + log-based metrics | `src/deployment/cloudrun/README.md` | **run on GCP**: `brickedup-api` public on Cloud Run, 4 revisions, redeploy + rollback exercised; dashboard, 4 alerts, 6 log metrics and uptime check created (`cloudrun/evidence/`, `docs/milestone3/screenshots/`) |
 
 ## Requirement checklist
 
 | M3 requirement | Where | Proven here | Needs a teammate with GCP/W&B keys |
 |---|---|---|---|
-| Experiment tracking (W&B) | `src/model-training/trainer/train.py` | **done**: all three Vertex runs logged online to W&B project `brickedup`; loss curves, samples table, run-card artifact ([screenshot](../../src/model-training/vertex/evidence/wandb-runs.png)) | - |
+| Experiment tracking (W&B) | `src/model-training/trainer/train.py` | **done**: all three Vertex CustomJobs logged online to W&B project `brickedup`; loss curves, samples table, run-card artifact ([screenshot](../../src/model-training/vertex/evidence/wandb-runs.png); it shows the first two, the third finished after the capture). The Vertex Pipelines run logs W&B offline to `models/<run>/wandb/` in the bucket | - |
 | Serverless training on Vertex AI | `src/model-training/vertex/` | **done**: 3 CustomJobs SUCCEEDED on 1x L4; 804-step full run on `spec-v5`, re-run with the sample-check fix gives **8/8 samples compiling and validating** ([evidence](../../src/model-training/vertex/EVIDENCE.md), [screenshot](../../src/model-training/vertex/evidence/vertex-custom-jobs.png)) | - |
-| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | image runs as Cloud Run would (uid 10001, `$PORT=8080`, healthy) | `deploy.sh setup && deploy.sh deploy`, curl the URL, screenshot |
-| ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | compiled; local dry-run log | `ml-workflow run --project ...`, screenshot of the DAG |
-| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | JSON logs and metrics captured locally | create log metrics, dashboard, alerts |
-| Working, documented, tested API | `src/api-service/docs/API.md`, `/docs` | 63 tests; curl evidence in `src/api-service/evidence/m3-*.txt` | - |
+| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **done**: public at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`), 4 revisions, redeploy + rollback exercised, 29 public predicts (`cloudrun/evidence/`); `screenshots/cloudrun-swagger-public.png` | - |
+| ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | **done**: run `brickedup-train-20261111150917` SUCCEEDED on Vertex AI Pipelines (collect, train, infer, evaluate and the deploy gate ran; preprocess reused from cache; gate `passed=false` at 0.742 < 0.8, so mark-candidate was correctly skipped) ([evidence](../../src/ml-workflow/evidence/vertex-run.md), [DAG screenshot](../../src/ml-workflow/evidence/vertex-pipeline-dag.png)) | - |
+| Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | **done**: `monitoring/create.sh` created the email channel, 6 log-based metrics, the dashboard, 4 alert policies and the `/health` uptime check; traffic sent 8 Nov; `screenshots/monitoring-{dashboard,alert-policies,uptime-check}.png` | - |
+| Working, documented, tested API | `src/api-service/docs/API.md`, `/docs` | 68 tests; curl evidence in `src/api-service/evidence/m3-*.txt` | - |
 
 ## Reproduce
 
 ```bash
-git switch m3/gianfranco && cp .env.example .env
+git switch milestone3 && cp .env.example .env
 make build                               # M2 services
 make studio                              # model 1 on all studio programs -> data/outputs/studio/
 make evaluate                            # benchmark report (model 0)
@@ -104,9 +104,9 @@ It learns the format (0% -> 30% buildable) but not yet the dimensions (mean foot
 Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4 (`src/model-training/vertex/README.md`, about $1-1.5 per run,
 estimated), with a repetition penalty for the main failure mode (runaway repetition).
 
-**Tests**: 431 offline tests across 8 containers pass on this branch (compiler 61, data-collector 39,
-data-processor 91, api-service 63, generator 55, model-evaluation 34, ml-workflow 29, model-training 59).
-Counted with `uv run pytest --collect-only -q` in each package on 2026-11-09.
+**Tests**: 442 offline tests across 8 containers pass on this branch (compiler 61, data-collector 39,
+data-processor 91, api-service 68, generator 55, model-evaluation 34, ml-workflow 35, model-training 59).
+Counted with `uv run pytest --collect-only -q` in each package on 2026-11-12.
 
 **Brick Studio's own design loop** (outside the repo, `../studio/docs/DESIGN-LOOP.md`) now renders each version,
 sends the renders and metrics back to Claude, optionally runs a separate critic, and keeps the best version.

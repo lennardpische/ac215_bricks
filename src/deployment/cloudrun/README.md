@@ -1,11 +1,20 @@
 # api-service on Cloud Run
 
-> **Status: not run.** These files were written on a machine with no `gcloud` and no GCP credentials. The
-> image builds and the app runs locally (see `src/api-service/evidence/m3-*.txt`), but nothing here has been
-> executed against GCP. A teammate with project access runs the commands below and records the evidence.
-> What was checked locally: the image builds for `linux/amd64` with the same `--build-context` flags, its 55 tests
-> pass inside it as the non-root user, and it serves on `PORT=8080` with a healthy healthcheck
-> (`src/api-service/evidence/m3-container-cloudrun-sim.txt`). `bash -n deploy.sh` and the YAML parse cleanly.
+> **Status: deployed, public, redeploy and rollback exercised (Lenny, 5-8 Nov 2026).** `deploy.sh setup` and `deploy.sh all` ran from an
+> Editor account on `ac215-bricks`. Cloud Build built `api-service:485ce2e` (regional build `759fc6a5`, 15:02 local; the trainer image for Vertex was a separate global build, `91508444`) and
+> `brickedup-api` revision `brickedup-api-00001-rx6` is serving at
+> https://brickedup-api-ht7p3a5zja-uc.a.run.app. `/health` answers 200 with an identity token
+> (`curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" <url>/health`). Anonymous calls got 403
+> until Cloud Run Admin was granted (7 Nov); `deploy.sh setup` no longer grants roles to the service account or to Cloud Build:
+> the service runs without them (Cloud Run captures stdout logs itself), and only an Owner could make them. If
+> someone wants `cloudbuild.yaml`'s `_DEPLOY=1` step, the Cloud Build account needs `roles/run.admin` and
+> `roles/iam.serviceAccountUser` on `brickedup-api@`; deploys from a laptop (`deploy.sh deploy`) do not. Live evidence: `evidence/m3-cloudrun-live.txt` (service, revisions, 403 anonymous / 200 with token, `/docs`
+> 200) and `evidence/m3-cloudrun-predict.txt` (`POST /api/v1/predict` washington: 1,455 pieces, score 95, valid, 15 s
+> cold). Monitoring objects are created by `../monitoring/create.sh` (Editor is enough; the uptime check waits for
+> public access). 8 Nov: `allUsers` invoker granted with Cloud Run Admin, anonymous `/health` and `/docs` answer 200
+> (`evidence/m3-cloudrun-public-traffic.txt`); `deploy.sh deploy` twice (revisions 00003, 00004) then `deploy.sh
+> rollback` moved 100% of traffic to 00003 (`evidence/m3-cloudrun-redeploy-rollback.txt`). Monitoring objects exist
+> (`../monitoring/create.sh`, with the uptime check). Screenshots: `docs/milestone3/screenshots/`.
 
 | File | What it is |
 |---|---|

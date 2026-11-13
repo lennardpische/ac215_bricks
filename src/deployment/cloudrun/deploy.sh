@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy api-service to Cloud Run. NOT RUN: written without GCP access (no gcloud, no credentials on the dev
-# machine). Every command is the documented gcloud form; run it from the repo root as a project owner/editor.
+# Deploy api-service to Cloud Run. Ran on ac215-bricks 5-8 Nov 2026 (setup, build, deploy, redeploy, rollback;
+# see README.md and evidence/). Run it from the repo root as a project editor; owner is not needed.
 #
 #   src/deployment/cloudrun/deploy.sh setup            # once: APIs, Artifact Registry repo, service account, roles, secret
 #   src/deployment/cloudrun/deploy.sh build            # Cloud Build: image -> Artifact Registry (tag = git short sha)
@@ -16,6 +16,8 @@
 #   TAG (git short sha)  ENABLE_GENERATE (0)  PUBLIC (1: --allow-unauthenticated; 0: IAM invokers only)
 #   MIN_INSTANCES (0)  MAX_INSTANCES (3)  CPU (2)  MEMORY (2Gi)  CONCURRENCY (4)
 #   GCS_BUCKET_OUTPUTS (unset: outputs live in the instance's memory; set: mounted at /data via Cloud Storage FUSE)
+#   ALLOWED_ORIGINS (browser origins allowed to call the API, comma-separated: the frontend's Cloud Run URL. Default:
+#     the URL of the brickedup-frontend service when it exists, so redeploying the API keeps the frontend working)
 set -euo pipefail
 
 PROJECT="${GCP_PROJECT_ID:-ac215-bricks}"
@@ -32,6 +34,9 @@ PUBLIC="${PUBLIC:-1}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 g() { echo "+ gcloud $*" >&2; gcloud "$@"; }
+# The two remaining IAM bindings (secret access for mode=generate, bucket access when outputs go to GCS) need
+# Owner; warn and carry on so setup finishes on Editor + Cloud Run Admin.
+g_iam() { g "$@" || echo "setup: optional IAM grant skipped (needs Owner): gcloud $*" >&2; }
 
 setup() {
   g services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
@@ -39,31 +44,22 @@ setup() {
   g artifacts repositories describe "$AR_REPO" --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 ||
     g artifacts repositories create "$AR_REPO" --repository-format docker --location "$REGION" --project "$PROJECT" \
       --description "BrickedUp container images"
-  # Runtime identity: only what the app does (write logs, metrics, traces; read one secret). No storage, no Vertex.
+  # Runtime identity for the service (no extra roles: Cloud Run captures stdout logs on its own).
   g iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 ||
     g iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "BrickedUp api-service (Cloud Run)"
-  for role in roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent; do
-    g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition None >/dev/null
-  done
   # ANTHROPIC_API_KEY in Secret Manager, readable by the runtime service account only. Read from the caller's
   # environment, never from a file in the repo. Skipped when unset (generate stays off).
   if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
     g secrets describe "$SECRET" --project "$PROJECT" >/dev/null 2>&1 ||
       g secrets create "$SECRET" --project "$PROJECT" --replication-policy automatic
     printf %s "$ANTHROPIC_API_KEY" | g secrets versions add "$SECRET" --project "$PROJECT" --data-file=-
-    g secrets add-iam-policy-binding "$SECRET" --project "$PROJECT" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
+    g_iam secrets add-iam-policy-binding "$SECRET" --project "$PROJECT" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
   else
     echo "ANTHROPIC_API_KEY not set: skipping the secret (mode=generate will answer 501)" >&2
   fi
   if [[ -n "${GCS_BUCKET_OUTPUTS:-}" ]]; then
-    g storage buckets add-iam-policy-binding "gs://${GCS_BUCKET_OUTPUTS}" --member "serviceAccount:$SA" --role roles/storage.objectUser
+    g_iam storage buckets add-iam-policy-binding "gs://${GCS_BUCKET_OUTPUTS}" --member "serviceAccount:$SA" --role roles/storage.objectUser
   fi
-  # Cloud Build deploys (cloudbuild.yaml's deploy step) as the Cloud Build service account: it needs run.admin and
-  # permission to act as the runtime service account.
-  local number; number="$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')"
-  local cb="${number}@cloudbuild.gserviceaccount.com"
-  g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$cb" --role roles/run.admin --condition None >/dev/null
-  g iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT" --member "serviceAccount:$cb" --role roles/iam.serviceAccountUser >/dev/null
 }
 
 build() {
@@ -76,6 +72,12 @@ build() {
 deploy_flags() {
   local env="DATA_DIR=/data,LOCK_DIR=/tmp/brickedup-locks,LOG_FORMAT=json,LOG_LEVEL=INFO,GOOGLE_CLOUD_PROJECT=${PROJECT}"
   env+=",ENABLE_GENERATE=${ENABLE_GENERATE},COMPILER_TIMEOUT=120,PROGRAM_TIMEOUT=60,PROGRAM_MAX_BYTES=200000"
+  # CORS for the frontend (src/frontend-app on its own Cloud Run service). --set-env-vars replaces every variable on
+  # each deploy, so the frontend's origin must be passed here every time, or a redeploy would lock the page out.
+  local origins="${ALLOWED_ORIGINS:-$(gcloud run services describe "${FRONTEND_SERVICE:-brickedup-frontend}" --project "$PROJECT" \
+    --region "$REGION" --format 'value(status.url)' 2>/dev/null || true)}"
+  # Origins are comma-separated, like --set-env-vars itself: switch the list's delimiter to @ (gcloud's ^@^ syntax).
+  [[ -n "$origins" ]] && env="^@^${env//,/@}@ALLOWED_ORIGINS=${origins}"
   FLAGS=(
     --project "$PROJECT" --region "$REGION" --image "$IMAGE" --platform managed
     --service-account "$SA"
@@ -98,6 +100,10 @@ deploy_flags() {
 }
 
 deploy() {
+  # TAG defaults to the current commit; refuse early if no image was built for it (use `all`, or TAG=<built sha>).
+  gcloud artifacts docker images describe "$IMAGE" --project "$PROJECT" >/dev/null 2>&1 ||
+    { echo "deploy: image $IMAGE not found. Run 'deploy.sh all' to build it, or TAG=<sha> deploy.sh deploy for an existing one:" >&2
+      gcloud artifacts docker images list "${IMAGE%:*}" --project "$PROJECT" --include-tags --format "value(tags)" 2>/dev/null | tr '\n' ' ' >&2; echo >&2; exit 1; }
   deploy_flags
   g run deploy "$SERVICE" "${FLAGS[@]}"
   # Probes: an HTTP startup probe and liveness probe on /health (gcloud run deploy has no probe flags; the default
@@ -141,8 +147,9 @@ smoke() {
   local base auth=()
   base="$(url)"
   [[ "$PUBLIC" == "1" ]] || auth=(-H "Authorization: Bearer $(gcloud auth print-identity-token)")
-  curl -fsS "${auth[@]}" "$base/health"; echo
-  curl -fsS "${auth[@]}" -X POST "$base/api/v1/predict" -H 'Content-Type: application/json' -d '{"building": "giza", "target": 300}' | head -c 600; echo
+  # ${auth[@]+"${auth[@]}"}: an empty array is "unbound" under set -u on macOS bash 3.2
+  curl -fsS ${auth[@]+"${auth[@]}"} "$base/health"; echo
+  curl -fsS ${auth[@]+"${auth[@]}"} -X POST "$base/api/v1/predict" -H 'Content-Type: application/json' -d '{"building": "giza", "target": 300}' | head -c 600; echo
 }
 
 monitoring() {
