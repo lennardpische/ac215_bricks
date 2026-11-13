@@ -84,3 +84,7 @@ uv run python -m trainer.before_after --data-dir D --dataset v1 --run-name smoll
 uv run --directory ../model-evaluation model-evaluation --data-dir D evaluate --dataset v1-sub40 \
   --run-name smollm2-135m-lora-r16-v1-mac --split test --spec specs/landmarks.jsonl
 ```
+
+![Held-out outputs of the SmolLM2-135M LoRA run](gallery.png)
+
+![loss](loss.png)
