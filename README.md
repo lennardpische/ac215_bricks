@@ -1,10 +1,10 @@
-# BrickedUp: Agentic Brick Building (AC215 Milestone 2)
+# BrickedUp: Agentic Brick Building (AC215 Milestone 3)
 
-> **Milestone 3 (work in progress, branch `m3/gianfranco`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
+> **Milestone 3 (branch `milestone3`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
 > engine as `compiler --engine studio`, the program-writing agent (`src/generator`), fine-tuning with W&B and Vertex AI
 > (`src/model-training`), the benchmark harness (`src/model-evaluation`), the Vertex AI pipeline (`src/ml-workflow`),
 > API v1 with logging and metrics, and Cloud Run deployment (`src/deployment/cloudrun`). Why the model changed:
-> [docs/milestone3/WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md). Everything below describes Milestone 2.
+> [docs/milestone3/WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md). Everything below describes the Milestone 2 base it builds on.
 
 
 A user names a building. An LLM writes a short *massing program* (the building's shape in metres). A
@@ -73,12 +73,12 @@ The layout follows the course template ([dlops-io/project-setup-template, milest
     ├── data-processor/       # caption, chunk, embed -> /data/processed/ + ChromaDB; hybrid query
     ├── compiler/             # compile -> validate -> export (JS engine in a Python + Node container)
     ├── api-service/          # FastAPI + page: pick a building, Generate, 3D view, score, .ldr
-    ├── frontend-app/         # empty until M4: the M2 page is served by api-service
+    ├── frontend-app/         # M3: Vite/React app with the 3D build player, on Cloud Run
     ├── deployment/           # environment setup: local Docker and the GCP VM
     ├── mcp-service/          # template placeholder, not used in Milestone 2
-    ├── model-training/       # template placeholder (M3: the fine-tuned program writer)
+    ├── model-training/       # M3: training data builder, LoRA fine-tuning (W&B), Vertex AI custom job
     ├── model-deploy/         # template placeholder, not used in Milestone 2
-    └── ml-workflow/          # template placeholder (M3: Vertex AI pipeline)
+    └── ml-workflow/          # M3: Vertex AI pipeline (collect -> preprocess -> train -> infer -> evaluate -> gate)
 ```
 
 Every service is self-contained and follows the template layout:

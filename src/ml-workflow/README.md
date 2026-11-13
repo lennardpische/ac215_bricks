@@ -1,14 +1,15 @@
 # ml-workflow: the automated training pipeline (Vertex AI Pipelines)
 
-One pipeline, **collect -> preprocess -> train -> evaluate -> deploy gate**, written once in the Kubeflow
+One pipeline, **collect -> preprocess -> train -> infer -> evaluate -> deploy gate**, written once in the Kubeflow
 Pipelines v2 DSL and runnable two ways: on Vertex AI Pipelines (serverless, from the compiled
 [`pipeline.yaml`](pipeline.yaml)), or locally with `ml-workflow local`, which runs the same steps in the same
 order with `docker compose run` (or `uv run`), no GCP needed.
 
 **Status (Milestone 3).** **Ran end to end on Vertex AI Pipelines, 2026-11-11**: run
-`brickedup-train-20261111150917` (`pipeline-smoke-5`) SUCCEEDED in 1 h 12 min, every step green, on 1x L4.
-The gate then did its job and **rejected** the deliberately under-trained model. Details and numbers:
-[evidence/vertex-run.md](evidence/vertex-run.md). It is a smoke run (`n_procedural=40`, `max_steps=30`); it
+`brickedup-train-20261111150917` (`pipeline-smoke-5`) SUCCEEDED in 1 h 12 min on 1x L4: every step that ran succeeded
+(preprocess was reused from the cache of an earlier run with the same inputs). The gate then did its job and **rejected** the deliberately under-trained model. Details and numbers:
+[evidence/vertex-run.md](evidence/vertex-run.md); the run's graph in the console:
+[evidence/vertex-pipeline-dag.png](evidence/vertex-pipeline-dag.png). It is a smoke run (`n_procedural=40`, `max_steps=30`); it
 proves the workflow, and the model it trains is not the project's model (that is the `spec-v5` CustomJob in
 `src/model-training/vertex/EVIDENCE.md`).
 
@@ -53,7 +54,8 @@ So the DAG, the images, the IAM and the storage contract are all exercised. Only
 4. **`ml-workflow compile --no-gpu`** and train on CPU. Fine for proving the DAG at `max_steps=30`,
    useless for a real model.
 
-**Before the next test run, pass a small `--n` to preprocess.** This is the one thing that made these
+**Done (cf535a8): `n_procedural` is now a pipeline parameter; smoke runs pass 40.** The original note:
+**before the next test run, pass a small `--n` to preprocess.** This is the one thing that made these
 attempts slow and it is not yet a pipeline parameter: `data-builder build` defaults to `--n 1500`
 procedural programs and compiles every one through the real compiler (each doing an internal scale
 search, ~15 s per program at 4 workers). That step took **83 minutes** on both attempts. `scrape_limit`
@@ -66,7 +68,7 @@ it was restored from `docs/milestone3/data/spec-v5/`. The default is now `pipeli
 it, but an explicit `--param dataset_version=spec-v5` would still clobber it. The durable fix belongs in
 `data_builder`: refuse to overwrite a non-empty version without a flag.
 
-### What is left before this pipeline can run
+### Blockers fixed before the first run
 
 | # | blocker | size | state |
 |---|---|---|---|
@@ -78,6 +80,9 @@ it, but an explicit `--param dataset_version=spec-v5` would still clobber it. Th
 | 6 | `DEFAULT_PARAMS` still points at `dataset_version: v1`, `max_steps: 300` | 10 min | **done**: now `pipeline-v1`, a namespace the pipeline owns. Do **not** set it to `spec-v5` -- see the handover note above |
 | 7 | `data_dir` was `/gcs/<bucket>`, but processed/ and models/ live under `<bucket>/data` | 10 min | **done**: a second tree at the bucket root would have ignored every existing dataset |
 | 8 | `DEFAULT_ACCELERATOR` was `NVIDIA_TESLA_T4`; the project holds L4 quota and no T4 quota | 10 min | **done**: now `NVIDIA_L4`, and cpu 8 / memory 32G is exactly g2-standard-8 |
+| 9 | preprocess always compiled 1500 procedural programs (83 min) | 15 min | **done** (cf535a8): `n_procedural` parameter, default 1500 |
+| 10 | `train` died in `wandb.init`: no W&B key reaches the pipeline | 10 min | **done** (8bae0d6): train sets `WANDB_MODE=offline`, logs go to `models/<run_name>/wandb/` |
+| 11 | `collect` was skipped as a cache hit: `run` passed `enable_caching=True`, which overrides every task's own option | 10 min | **done** (8bae0d6): `run` passes `None` (per-task settings) unless `--no-cache` |
 
 **(3) Building the other images — done.** `cloudbuild.yaml` in this directory builds all three; run it with
 `gcloud builds submit src --config src/ml-workflow/cloudbuild.yaml --substitutions=_TAG=m3`.
@@ -111,10 +116,12 @@ that subcommand straight to `infer.main`). It asks for the same GPU as `train`.
 config the three completed CustomJobs used. Without it the trainer fell back to `TrainConfig` dataclass
 defaults, a recipe with no evidence behind it.
 
-**Cheap first run.** Leave `max_steps` low (300, or 30). The DAG still executes all six steps on Vertex
-Pipelines, which is what the requirement asks for, without an hour of training inside it. What was run: `ml-workflow compile` (the committed
-spec), `ml-workflow local --dry-run` ([evidence/local-dry-run.txt](evidence/local-dry-run.txt)), and the
-offline tests (`uv run pytest -q`), which also run the local runner end to end with a fake step runner.
+**Cheap first run.** Leave `max_steps` low (30) and `n_procedural` small (40). The DAG still executes every
+step on Vertex Pipelines, which is what the requirement asks for, without hours of data building and training
+inside it. What was run: `ml-workflow compile` (the committed spec), `ml-workflow local --dry-run`
+([evidence/local-dry-run.txt](evidence/local-dry-run.txt)), the 35 offline tests (`uv run pytest -q`), which also
+run the local runner end to end with a fake step runner, and a full Vertex run with `max_steps=30
+n_procedural=40` ([evidence/vertex-run.md](evidence/vertex-run.md)).
 
 ## The DAG
 
@@ -122,7 +129,8 @@ offline tests (`uv run pytest -q`), which also run the local runner end to end w
 flowchart LR
   C["collect<br/>data-collector<br/>scrape --sources buildings"] --> P["preprocess<br/>model-training<br/>data-builder build"]
   P --> T["train<br/>model-training<br/>trainer train (GPU)"]
-  T --> E["evaluate<br/>model-evaluation<br/>evaluate --split test"]
+  T --> I["infer<br/>model-training<br/>trainer evaluate (GPU)"]
+  I --> E["evaluate<br/>model-evaluation<br/>evaluate --split test"]
   E --> G{"deploy-gate<br/>validity_rate >= threshold?"}
   G -- passed --> M["mark-candidate<br/>models/CANDIDATE"]
   G -- failed --> X["stop: not a candidate"]
@@ -132,8 +140,9 @@ flowchart LR
 |---|---|---|---|
 | `collect` | `data-collector` | OSM + Wikipedia | `raw/<snapshot_id>/buildings/buildings.jsonl` |
 | `preprocess` | `model-training` (`data-builder`) | the buildings snapshot | `processed/train/<dataset_version>/{train,val,test}.jsonl` (every example compiler-validated) |
-| `train` | `model-training` (`trainer`), 1x T4 | the train/val split | `models/<run_name>/` (LoRA adapter, metrics; W&B project `brickedup`) |
-| `evaluate` | `model-evaluation` | the adapter + the test split | `models/<run_name>/eval.json` |
+| `train` | `model-training` (`trainer`), 1x L4 | the train/val split | `models/<run_name>/` (LoRA adapter, metrics; W&B **offline** in the pipeline -> `models/<run_name>/wandb/`) |
+| `infer` | `model-training` (`trainer evaluate`), 1x L4 | the adapter + the test split | `models/<run_name>/predictions/test.jsonl` |
+| `evaluate` | `model-evaluation` | the predictions + the test split | `models/<run_name>/eval.json` |
 | `deploy-gate` | `ml-workflow` | `eval.json` | KFP outputs `passed`, `validity_rate`; a `Metrics` artifact (shown in the Vertex UI) |
 | `mark-candidate` (only if `passed`) | `ml-workflow` | | `models/<run_name>/candidate.json`, `models/CANDIDATE` |
 
@@ -154,20 +163,23 @@ the pipeline component imports it, so the tested code is the code that runs.
 
 **Caching.** Vertex caches a step when its inputs are unchanged. `collect` (network) and the gate (reads a file
 KFP cannot see change) are never cached; re-running with the same `dataset_version` and `run_name` reuses the
-preprocess/train/evaluate results, so bump `run_name` to retrain, or pass `--no-cache`.
+preprocess/train/infer/evaluate results, so bump `run_name` to retrain, or pass `--no-cache`, which disables
+caching on every task. Without `--no-cache`, `run` leaves each task's compiled setting in force (a job-level
+`enable_caching=True` would override it and cache `collect` too).
 
 ## Files
 
 ```
 src/ml-workflow/
 ├── ml_workflow/
-│   ├── steps.py       # the four container steps (image, command, args) -- the single source both runners use
+│   ├── steps.py       # the five container steps (image, command, args) -- the single source both runners use
 │   ├── pipeline.py    # KFP v2 pipeline: container components + gate components + dsl.If
 │   ├── gate.py        # validity-rate gate and mark-candidate
 │   ├── local.py       # local runner (docker compose / uv), DAG order, gate in-process
 │   └── cli.py         # ml-workflow compile | run | local
 ├── pipeline.yaml      # the compiled spec (committed; a test fails if it is stale)
-├── evidence/local-dry-run.txt
+├── cloudbuild.yaml    # builds data-collector, ml-workflow, model-evaluation
+├── evidence/          # local-dry-run.txt, vertex-run.md (the Vertex run), vertex-pipeline-dag.png
 ├── tests/             # compile, DAG tasks + dependencies, gate, local runner, Vertex submit (faked)
 ├── Dockerfile         # pipeline submitter + base image of the gate steps
 └── pyproject.toml, uv.lock
@@ -218,25 +230,32 @@ gcloud builds submit src --config src/model-training/vertex/cloudbuild.yaml \
 A service account for the pipeline needs `roles/aiplatform.user` and `roles/storage.objectAdmin` on the
 bucket; `brickedup-trainer@ac215-bricks.iam.gserviceaccount.com` already has both.
 
-Submit (from `src/ml-workflow`, or inside the ml-workflow image with credentials mounted):
+Submit (from `src/ml-workflow`, or inside the ml-workflow image with credentials mounted). The SDK reads
+Application Default Credentials, so run `gcloud auth application-default login` first (`gcloud auth login`
+alone is not enough). This is the command that produced the evidence run, with a fresh `run_name`:
 
 ```bash
-uv run ml-workflow compile --registry $REG --tag m3
+REG=us-central1-docker.pkg.dev/ac215-bricks/brickedup
+uv run ml-workflow compile --registry $REG --tag m3       # only if the code changed; pipeline.yaml is committed
 uv run ml-workflow run --project $GCP_PROJECT_ID --region $GCP_REGION \
     --pipeline-root gs://ac215-bricks-data/pipelines \
-    --service-account brickedup-pipeline@$GCP_PROJECT_ID.iam.gserviceaccount.com \
-    --param run_name=lora-v1 --param dataset_version=v1 --param validity_threshold=0.8 [--wait]
+    --service-account brickedup-trainer@$GCP_PROJECT_ID.iam.gserviceaccount.com \
+    --param run_name=<new name> --param scrape_limit=5 --param n_procedural=40 --param max_steps=30 [--wait]
 ```
+
+Leave `dataset_version` at its default (`pipeline-v1`): preprocess *writes* that dataset (see the handover
+note). For a full-size run drop `n_procedural` and `max_steps` (about 3 h or more). If train fails with
+"Resources are insufficient in region", us-central1 is out of L4s: resubmit later, it costs nothing.
 
 `run` is `aiplatform.PipelineJob(template_path=pipeline.yaml, pipeline_root=..., parameter_values=...).submit()`,
 as in Lecture 15. Watch it at console.cloud.google.com/vertex-ai/pipelines/runs. Parameters: `data_dir`,
-`snapshot_id`, `scrape_limit`, `dataset_version`, `run_name`, `max_steps`, `validity_threshold`
-(defaults in [`steps.py`](ml_workflow/steps.py)).
+`snapshot_id`, `scrape_limit`, `dataset_version`, `n_procedural`, `run_name`, `max_steps`, `train_config`,
+`validity_threshold` (defaults in [`steps.py`](ml_workflow/steps.py)).
 
 ## Run locally (no GCP)
 
 ```bash
-make pipeline-local PIPELINE_ARGS=--dry-run          # print the four commands + the gate, run nothing
+make pipeline-local PIPELINE_ARGS=--dry-run          # print the five step commands + the gate, run nothing
 make pipeline-local                                  # run them via docker compose, stop at the first failure
 uv run ml-workflow local --mode uv --dry-run         # same, with `uv run` in each src/<service> (no Docker)
 uv run ml-workflow local --steps train,evaluate --param run_name=lora-v2   # a subset, e.g. retrain on existing data
@@ -262,7 +281,7 @@ repo's `./data`), then the gate runs in-process on `data/models/<run_name>/eval.
 ## Assumptions (the step CLIs)
 
 The step CLIs are owned by other workstreams (see `docs/milestone3/PLAN.md`) and did not exist when this was
-written, so the invocations below were assumed. **All four now exist and match** (checked 2026-11-09:
+written, so the invocations below were assumed. **All of them now exist and match** (checked 2026-11-09:
 `data_collector/cli.py`, `model-training/data_builder/cli.py`, `trainer/cli.py`,
 `model_evaluation/cli.py`). If one changes, edit that step in [`steps.py`](ml_workflow/steps.py) and
 recompile (one place for both runners):
@@ -270,8 +289,9 @@ recompile (one place for both runners):
 | Step | Assumed command | Contract it relies on |
 |---|---|---|
 | collect | `data-collector --data-dir D scrape --sources buildings --snapshot-id S --limit N` | existing CLI (`--data-dir` is a top-level flag) plus the new `buildings` source (E) |
-| preprocess | `data-builder --data-dir D build --snapshot-id S --version V` | console script in the model-training image (F) writing `processed/train/V/` |
-| train | `trainer --data-dir D train --dataset V --run-name R --max-steps K` | console script in the model-training image (G) writing `models/R/` |
+| preprocess | `data-builder --data-dir D build --snapshot-id S --version V --n N` | console script in the model-training image (F) writing `processed/train/V/` |
+| train | `trainer --data-dir D train --dataset V --run-name R --max-steps K --config C` | console script in the model-training image (G) writing `models/R/` |
+| infer | `trainer evaluate --adapter D/models/R/adapter --split D/processed/train/V/test.jsonl --out-dir D/models/R/predictions`, then rename `results.jsonl` to `test.jsonl` | same image; writes `models/R/predictions/test.jsonl` |
 | evaluate | `model-evaluation --data-dir D evaluate --dataset V --run-name R --split test` | (I) writes `models/R/eval.json` with `validity_rate` or `n`/`valid` |
 
 Every image needs its console script on `PATH` (our Dockerfiles put `/app/.venv/bin` first), because Vertex runs
@@ -283,7 +303,7 @@ the `command` from the spec, not the image's `ENTRYPOINT`.
 uv run pytest -q     # offline, no GCP, no Docker
 ```
 
-They compile the pipeline and check the compiled IR: the six tasks, each dependency edge, the `validity-gate`
+They compile the pipeline and check the compiled IR: the seven tasks, each dependency edge, the `validity-gate`
 condition wrapping `mark-candidate`, images, commands, the GPU request, caching, that the committed
 `pipeline.yaml` is current; the gate's boundaries and bad inputs; the local runner's order, failure stop, and
 gate pass/fail (with a fake subprocess runner); and that `run` builds the right `PipelineJob` and schedule

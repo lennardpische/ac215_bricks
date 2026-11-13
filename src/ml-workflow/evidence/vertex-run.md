@@ -1,7 +1,7 @@
 # Vertex AI Pipelines run: evidence (Milestone 3, objective 3)
 
 Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer`, images `:m3` from
-`us-central1-docker.pkg.dev/ac215-bricks/brickedup`, spec `pipeline.yaml` from commit on branch `m3/nate`.
+`us-central1-docker.pkg.dev/ac215-bricks/brickedup`, spec `pipeline.yaml` from commit `8bae0d6` (branch `m3/nate`; later commits change only docs).
 
 ## The run that completed
 
@@ -10,12 +10,13 @@ Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer
 | pipeline job | `brickedup-train-20261111150917` |
 | run name | `pipeline-smoke-5` |
 | state | **SUCCEEDED**, 20:09 to 21:21 UTC on 2026-11-11 (1 h 12 min) |
+| console | [graph of the run](vertex-pipeline-dag.png) |
 | parameters | `scrape_limit=5`, `n_procedural=40`, `max_steps=30`, `dataset_version=pipeline-v1`, `train_config=configs/vertex-l4-qwen1.5b.json`, `validity_threshold=0.8` |
 
 | step | state | UTC | notes |
 |---|---|---|---|
 | collect | SUCCEEDED | 20:09-20:14 | live OSM + Wikipedia scrape -> `raw/m3-buildings/buildings/buildings.jsonl` |
-| preprocess | SKIPPED (cache hit) | - | same inputs as `pipeline-smoke-3`, which built it in 8 min: 158 train / 16 val examples |
+| preprocess | SKIPPED (cache hit) | - | same inputs as `pipeline-smoke-3`, which built it in 8 min: 158 train / 16 val examples. The fresh collect output was therefore not re-preprocessed |
 | train | SUCCEEDED | 20:14-20:45 | Qwen2.5-Coder-1.5B LoRA, 30 steps, 1x L4; W&B offline -> `models/pipeline-smoke-5/wandb/` |
 | infer | SUCCEEDED | 20:45-21:06 | 31 test prompts -> `models/pipeline-smoke-5/predictions/test.jsonl` |
 | evaluate | SUCCEEDED | 21:06-21:20 | every prediction compiled by the real compiler -> `eval.json` |
@@ -32,6 +33,10 @@ Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer
 | mean shape IoU / footprint IoU | 0.752 / 0.467 |
 | mean height error | 60.5% |
 | collisions / floating parts | 0 / 0 |
+
+This model trained on **massing-engine** programs (`eval.json` `engine: massing`; 158 examples, 30 steps), not on
+the BrickSpec `spec-v5` data (4280 examples, 804 steps) behind the CustomJob's 8/8 in
+`src/model-training/vertex/EVIDENCE.md`. The two sets of numbers are not comparable.
 
 The gate rejecting this model is the intended outcome: 30 steps on 158 examples is a smoke test, and a
 model that misses the validity bar must not become the candidate the API reads.
