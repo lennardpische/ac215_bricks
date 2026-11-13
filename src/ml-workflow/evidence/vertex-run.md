@@ -44,6 +44,16 @@ gets plain boxes and towers at roughly the right size; it has not learnt the lan
 
 ![pipeline-smoke-5 outputs vs reference](vertex-pipeline-smoke5.png)
 
+Why the 8 failures failed (each program re-run through the compiler):
+
+| output | failure |
+|---|---|
+| `pantheon#p1`, `brandenburg-gate#p2` | the program is cut off mid-line (`SyntaxError: Unexpected end of input`): generation hit the token cap |
+| `gherkin#p1`, `pisa#p1` | calls an API that does not exist (`p.width is not a function`) |
+| `proc-dome-0001` | invents a primitive (`domedHemisphere is not a function`) |
+| `taj-mahal#p2` | the massing never reaches the ground, so no brick can be placed at any scale |
+| `pantheon#p2`, `pisa#p0` | runs, but the shapes come out at the wrong size: the compiler lands on scale 1:5000 and places 0 bricks |
+
 The gate rejecting this model is the intended outcome: 30 steps on 158 examples is a smoke test, and a
 model that misses the validity bar must not become the candidate the API reads.
 
