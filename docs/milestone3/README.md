@@ -100,7 +100,7 @@ then every output is compiled and validated by the real compiler. Each round fix
 | `real-run-v1` | SmolLM2-135M | Mac (MPS) | 300 steps, massing programs | 30% of 40 held-out (base model 0%) | learns the format, not the dimensions |
 | `brickspec-r4` | Qwen2.5-Coder-0.5B | Mac (MPS) | 600 steps, 1.12 epochs, `spec-v5` | **100%** test (53/53) and held-out landmarks (30/30); shape IoU 0.94 | every output buildable; mostly "partly" recognisable |
 | `qwen35-0.8b` | Qwen3.5-0.8B | Mac (MPS) | 177 steps, 0.33 epoch (stopped by the swap guard) | 96% test, 97% held-out single-shot, 100% best-of-8 | first recognisable student outputs (Taj Mahal, Chrysler) |
-| Vertex `qwen15-r16-spec-v5-fix` | Qwen2.5-Coder-1.5B | Vertex AI, 1x L4 | 804 steps, 3 epochs | **8/8** training-time samples compile and validate, scores 92-95 | [EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md), W&B run `kyd4bxqu` |
+| Vertex `qwen15-r16-spec-v5-fix` | Qwen2.5-Coder-1.5B | Vertex AI, 1x L4 | 804 steps, 3 epochs | **8/8** training-time samples compile and validate, scores 92-95 | [EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md), W&B run `kyd4bxqu`, [the 8 samples rendered](../../src/model-training/vertex/evidence/vertex-customjob-samples.png) |
 
 Held-out real landmarks (never seen in training), best output per building. Columns: Qwen2.5-Coder-0.5B r4
 single-shot, r4 best-of-8, Qwen3.5-0.8B single-shot, Qwen3.5-0.8B best-of-8, and the teacher (Claude-written) reference:

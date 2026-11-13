@@ -38,6 +38,12 @@ This model trained on **massing-engine** programs (`eval.json` `engine: massing`
 the BrickSpec `spec-v5` data (4280 examples, 804 steps) behind the CustomJob's 8/8 in
 `src/model-training/vertex/EVIDENCE.md`. The two sets of numbers are not comparable.
 
+All 31 test outputs next to their reference programs (compiled again with the real compiler from
+`models/pipeline-smoke-5/predictions/test.jsonl` in the bucket, 2026-11-13; same 23/31 valid). The 30-step model
+gets plain boxes and towers at roughly the right size; it has not learnt the landmarks' shapes:
+
+![pipeline-smoke-5 outputs vs reference](vertex-pipeline-smoke5.png)
+
 The gate rejecting this model is the intended outcome: 30 steps on 158 examples is a smoke test, and a
 model that misses the validity bar must not become the candidate the API reads.
 
