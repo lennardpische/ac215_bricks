@@ -8,7 +8,7 @@ finished when this was written. What each step assumes:
 
   collect     data-collector --data-dir D scrape --sources buildings --snapshot-id S --limit N
               (workstream E; the existing CLI plus the new `buildings` source) -> D/raw/S/buildings/buildings.jsonl
-  preprocess  data-builder --data-dir D build --snapshot-id S --version V
+  preprocess  data-builder --data-dir D build --snapshot-id S --version V --n N
               (workstream F, model-training image) -> D/processed/train/V/{train,val,test}.jsonl
   train       trainer --data-dir D train --dataset V --run-name R --max-steps K
               (workstream G, model-training image) -> D/models/R/ (adapter, metrics)
@@ -30,12 +30,28 @@ from dataclasses import dataclass, field
 # Pipeline parameters every step can reference, with their defaults. Kept as plain values so the CLI, the
 # pipeline signature and the local runner agree.
 DEFAULT_PARAMS: dict[str, object] = {
-    "data_dir": "/gcs/ac215-bricks-data",  # Vertex mounts gs://<bucket> at /gcs/<bucket> (Cloud Storage FUSE)
+    # Vertex mounts gs://<bucket> at /gcs/<bucket> (Cloud Storage FUSE). The trailing /data matters: the
+    # bucket keeps processed/ and models/ under data/, which is what vertex/submit_job.py passes and where
+    # spec-v5 and the three completed training runs actually live. Without it every step builds a second
+    # tree at the bucket root, ignoring the existing datasets and writing models where nothing looks.
+    "data_dir": "/gcs/ac215-bricks-data/data",
     "snapshot_id": "m3-buildings",
     "scrape_limit": 50,
-    "dataset_version": "v1",
+    # `preprocess` BUILDS this dataset, it does not read one, so this name is an output path. It must not
+    # be a curated dataset name (v1, train-v1, spec-v3/4/5, distill-r1): pointing it at one makes the
+    # pipeline overwrite a hand-built corpus with whatever this run scraped. That happened once --
+    # dataset_version=spec-v5 and scrape_limit=5 replaced the 4280-row spec-v5 in the bucket with a
+    # 5-building rebuild. The pipeline gets its own namespace.
+    "dataset_version": "pipeline-v1",
+    # procedural programs preprocess generates. Every one is compiled through the real compiler with a scale
+    # search (~15 s each at 4 workers), so data-builder's own default of 1500 took 83 minutes on both
+    # Vertex attempts. scrape_limit does not cap this. Pass a small value (e.g. 40) for a smoke run.
+    "n_procedural": 1500,
     "run_name": "lora-v1",
     "max_steps": 300,
+    # the config the three completed Vertex CustomJobs used. Without --config the trainer falls back to
+    # TrainConfig dataclass defaults, i.e. a recipe with no evidence behind it.
+    "train_config": "configs/vertex-l4-qwen1.5b.json",
     "validity_threshold": 0.8,
 }
 
@@ -78,7 +94,7 @@ STEPS: list[Step] = [
         service="model-training",
         command=["data-builder"],
         args=["--data-dir", "{data_dir}", "build", "--snapshot-id", "{snapshot_id}",
-              "--version", "{dataset_version}"],
+              "--version", "{dataset_version}", "--n", "{n_procedural}"],
         after=["collect"],
     ),
     Step(
@@ -86,8 +102,34 @@ STEPS: list[Step] = [
         service="model-training",
         command=["trainer"],
         args=["--data-dir", "{data_dir}", "train", "--dataset", "{dataset_version}",
-              "--run-name", "{run_name}", "--max-steps", "{max_steps}"],
+              "--run-name", "{run_name}", "--max-steps", "{max_steps}",
+              "--config", "{train_config}"],
         after=["preprocess"],
+        gpu=True,
+    ),
+    # ---- item 4: the step that gives `evaluate` something to read.
+    # `trainer train` writes an adapter but no predictions; `model-evaluation evaluate` reads
+    # models/<R>/predictions/<split>.jsonl and exits 3 when it is absent, so the gate cannot pass on
+    # nothing. `trainer evaluate` generates exactly the right rows ({id, prompt, program, gen_seconds};
+    # model-evaluation keys on `id` and accepts the program under `program`) but writes them to
+    # <out-dir>/results.jsonl. The only gap is the filename, so this step runs the generation and then
+    # puts the file where the contract says it lives.
+    #
+    # The entrypoint is overridden to a shell because that rename has to happen in the same container:
+    # the args are positional ($1..$3) so every one stays an exact "{param}" token for Step.render.
+    # `trainer evaluate` takes no --data-dir (cli.py routes it straight to infer.main), hence absolute
+    # paths built here.
+    Step(
+        name="infer",
+        service="model-training",
+        command=["sh", "-c",
+                 'set -eu; D=$1; V=$2; R=$3; P="$D/models/$R/predictions"; '
+                 'trainer evaluate --adapter "$D/models/$R/adapter" '
+                 '--split "$D/processed/train/$V/test.jsonl" --out-dir "$P"; '
+                 'mv "$P/results.jsonl" "$P/test.jsonl"',
+                 "infer"],
+        args=["{data_dir}", "{dataset_version}", "{run_name}"],
+        after=["train"],
         gpu=True,
     ),
     Step(
@@ -96,7 +138,7 @@ STEPS: list[Step] = [
         command=["model-evaluation"],
         args=["--data-dir", "{data_dir}", "evaluate", "--dataset", "{dataset_version}",
               "--run-name", "{run_name}", "--split", "test"],
-        after=["train"],
+        after=["infer"],
     ),
 ]
 

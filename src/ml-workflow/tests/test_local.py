@@ -18,7 +18,7 @@ def fake_repo(tmp_path: Path) -> Path:
 
 
 def test_topo_order_and_errors():
-    assert [s.name for s in topo_order(list(reversed(STEPS)))] == ["collect", "preprocess", "train", "evaluate"]
+    assert [s.name for s in topo_order(list(reversed(STEPS)))] == ["collect", "preprocess", "train", "infer", "evaluate"]
     with pytest.raises(ValueError):
         topo_order([Step("a", "x", ["x"], [], after=["b"]), Step("b", "x", ["x"], [], after=["a"])])
     with pytest.raises(ValueError):
@@ -37,9 +37,9 @@ def test_dry_run_runs_nothing(tmp_path):
     rc = run_local(dry_run=True, repo=fake_repo(tmp_path), out=out, runner=lambda *a, **k: calls.append(a))
     assert rc == 0 and calls == []
     log = out.getvalue()
-    assert log.count("$ docker compose run") == 4
+    assert log.count("$ docker compose run") == 5
     steps = [line.split()[3] for line in log.splitlines() if " step " in line]
-    assert steps == ["collect", "preprocess", "train", "evaluate"]
+    assert steps == ["collect", "preprocess", "train", "infer", "evaluate"]
 
 
 def runner_writing_eval(repo: Path, rate: float, fail_at: str | None = None):
@@ -64,7 +64,7 @@ def test_full_local_run_and_gate(tmp_path, rate, candidate):
     run, calls = runner_writing_eval(repo, rate)
     out = io.StringIO()
     assert run_local(repo=repo, out=out, runner=run) == 0
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert (repo / "data" / "models" / "CANDIDATE").exists() is candidate
     assert ("PASSED" if candidate else "FAILED") in out.getvalue()
 
@@ -135,6 +135,13 @@ def test_run_submits_pipeline_job(tmp_path):
     assert job.kw["pipeline_root"] == "gs://b/pipelines"
     assert job.kw["parameter_values"] == {"run_name": "r2"}
     assert job.submitted == ("submit", "sa@x")
+    assert job.kw["enable_caching"] is None  # per-task caching applies; True would cache collect too
+
+
+def test_run_no_cache_disables_every_task(tmp_path):
+    ai = FakeAiplatform()
+    assert cli.cmd_run(run_args(tmp_path, no_cache=True), aiplatform=ai) == 0
+    assert ai.jobs[0].kw["enable_caching"] is False
 
 
 def test_run_schedule(tmp_path):

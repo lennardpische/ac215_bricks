@@ -1,9 +1,11 @@
 # Vertex AI training runs — evidence (Milestone 3, Objective 1)
 
 Serverless training on Vertex AI with experiment tracking. All three jobs below ran on project
-`ac215-bricks`, region `us-central1`, on a `g2-standard-8` + 1x **NVIDIA L4**, using the
-container `us-central1-docker.pkg.dev/ac215-bricks/brickedup/trainer:v1`
-(built by Cloud Build `91508444-05cd-4705-ac5a-b951dbadfd12`, 2026-11-05, from `485ce2e`).
+`ac215-bricks`, region `us-central1`, on a `g2-standard-8` + 1x **NVIDIA L4**. The first two used
+`trainer:v1` (Cloud Build `91508444-05cd-4705-ac5a-b951dbadfd12`, 2026-11-05); the third used
+`trainer:v2` (Cloud Build `95821644-ebae-4c36-8eb4-0eb2949f3d3d`, 2026-11-09), which carries the
+sample-check fix. Neither build records a source commit -- Cloud Build received an uploaded
+tarball -- so the images cannot be tied to a revision from the build metadata alone.
 
 Data and outputs go through the Cloud Storage FUSE mount at `/gcs/ac215-bricks-data`, so the job
 reads and writes the bucket directly — outputs appear progressively during training, not in one
@@ -21,7 +23,7 @@ upload at the end.
 | train loss first → last | 0.7951 → 0.2865 | 0.9157 → 0.0448 | 0.9155 → **0.0447** |
 | eval loss first → last | 0.7667 → 0.2371 | 0.7667 → 0.1761 | 0.7667 → **0.1710** |
 | peak CUDA allocated | 10.16 GB | 10.31 GB (of 24 GB) | 10.31 GB |
-| W&B run | `h3ry36j2` | `8gradnuf` | `qwen15-r16-spec-v5-fix` |
+| W&B run | `h3ry36j2` | `8gradnuf` | `kyd4bxqu` |
 | **sample compile / valid rate** | not measured (bug) | not measured (bug) | **1.0 / 1.0 (8 of 8)** |
 
 Base model `Qwen/Qwen2.5-Coder-1.5B-Instruct`; LoRA r=16 alpha=32 dropout=0.05 on all attention and
@@ -78,8 +80,10 @@ Default Credentials, so `gcloud auth application-default login` is required as w
 The first two runs report `samples: {"n": 8, "compile_rate": 0.0, "valid_rate": 0.0}`. **That 0.0 was never
 a model result** and must not be quoted as a validity rate.
 
-All 8 samples in each run died in ~5 s with a Node stack trace at `/app/compiler/js/run.js:137`, inside the
-`engine === "massing"` branch (`resolveBuildings(a)`). The model emits BrickSpec JSON, which needs
+All 8 samples in each run failed with a Node stack trace at `/app/compiler/js/run.js:137`, inside the
+`engine === "massing"` branch (`resolveBuildings(a)`), and recorded `compiled: false, valid: false,
+pieces: 0`. (The `gen_seconds` field in `samples.jsonl` -- 4.5 to 9.9 s -- times *generation*, not the
+compile, so it says nothing about how quickly the compile failed.) The model emits BrickSpec JSON, which needs
 `--spec-input` and the **studio** engine. `trainer/train.py` scored samples with `compile_program()` in
 `trainer/infer.py`, which hardcodes `--program`; `trainer/best_of_n.py` already chose correctly between the
 two per row.
@@ -105,9 +109,13 @@ and hardware as the second, differing only in that fix:
 | `real-transamerica#p0` | brickspec | yes | yes | 629 | 95 |
 | `real-transamerica#p1` | brickspec | yes | yes | 606 | 92 |
 
-**8 of 8 compile and validate**, piece counts 512-631 against a 600-piece target, scores 92-95. Train and
-eval losses match the previous run to three decimals (0.0448 vs 0.0447; 0.1761 vs 0.1710), confirming the
-change touched only the post-training check and not training itself.
+**8 of 8 compile and validate**, piece counts 512-631 against a 600-piece target, scores 92-95.
+
+Training is essentially unchanged between the two runs, as expected for a fix that touches only the
+post-training check: train loss 0.04482 vs 0.04469 and eval loss 0.17614 vs 0.17101. The train figures agree
+to three decimals; the eval figures do **not** -- they differ by 0.0051, i.e. at the second decimal. That
+small gap is ordinary run-to-run variation (sampling order, kernel non-determinism), not evidence of a
+training change, but it is a difference and should not be described as a match.
 
 `kind` is now recorded per sample, so a future routing regression appears in the evidence rather than as a
 stack trace to re-diagnose.

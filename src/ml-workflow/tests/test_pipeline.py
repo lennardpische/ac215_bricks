@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from ml_workflow.cli import main
-from ml_workflow.pipeline import compile_pipeline
+from ml_workflow.pipeline import DEFAULT_ACCELERATOR, DEFAULT_REGISTRY, compile_pipeline
 from ml_workflow.steps import DEFAULT_PARAMS, STEPS
 
 COMMITTED = Path(__file__).resolve().parents[1] / "pipeline.yaml"
@@ -32,13 +32,14 @@ def test_compiles_with_all_parameters(spec):
 
 def test_dag_tasks_and_dependencies(spec):
     tasks = root_tasks(spec)
-    assert set(tasks) == {"collect", "preprocess", "train", "evaluate", "deploy-gate", "condition-1"}
+    assert set(tasks) == {"collect", "preprocess", "train", "infer", "evaluate", "deploy-gate", "condition-1"}
     deps = {name: sorted(t.get("dependentTasks", [])) for name, t in tasks.items()}
     assert deps == {
         "collect": [],
         "preprocess": ["collect"],
         "train": ["preprocess"],
-        "evaluate": ["train"],
+        "infer": ["train"],
+        "evaluate": ["infer"],
         "deploy-gate": ["evaluate"],
         "condition-1": ["deploy-gate"],
     }
@@ -61,11 +62,54 @@ def test_container_steps_use_service_images_and_commands(spec):
         c = ex[f"exec-{step.name}"]["container"]
         assert c["image"].endswith(f"/{step.service}:m3")
         assert c["command"] == step.command
-        assert "--data-dir" in c["args"]
+        # infer overrides the entrypoint with a shell and takes its paths positionally, so it carries no
+        # --data-dir flag; every other step passes one.
+        if step.name != "infer":
+            assert "--data-dir" in c["args"]
     collect = ex["exec-collect"]["container"]["args"]
     assert collect[collect.index("--sources") + 1] == "buildings"
-    assert ex["exec-train"]["container"]["resources"]["accelerator"]["resourceType"] == "NVIDIA_TESLA_T4"
+    # against the constant, not a literal: a change of default should not need a test edit to stay honest
+    assert ex["exec-train"]["container"]["resources"]["accelerator"]["resourceType"] == DEFAULT_ACCELERATOR
     assert ex["exec-deploy-gate"]["container"]["image"].endswith("/ml-workflow:m3")
+
+
+def test_default_registry_is_the_projects_regional_repo(spec):
+    """The default registry host is what a plain `ml-workflow compile` bakes in, so it must be the repo the
+    images are actually pushed to. Nothing asserted this, so pointing it at the wrong host was invisible."""
+    assert DEFAULT_REGISTRY.startswith("us-central1-docker.pkg.dev/"), DEFAULT_REGISTRY
+    for ex_name, c in spec["deploymentSpec"]["executors"].items():
+        assert c["container"]["image"].startswith(DEFAULT_REGISTRY + "/"), (ex_name, c["container"]["image"])
+
+
+CURATED_DATASETS = {"v1", "train-v1", "spec-v3", "spec-v4", "spec-v5", "distill-r1"}
+
+
+def test_default_dataset_version_does_not_clobber_a_curated_corpus():
+    """preprocess WRITES processed/train/<dataset_version>/. If that name is a hand-built corpus, a run
+    silently replaces it with whatever it just scraped -- which is how the 4280-row spec-v5 in the bucket
+    got overwritten by a 5-building rebuild. The pipeline keeps its own namespace."""
+    assert DEFAULT_PARAMS["dataset_version"] not in CURATED_DATASETS, DEFAULT_PARAMS["dataset_version"]
+
+
+def test_default_data_dir_matches_the_bucket_layout(spec):
+    """processed/ and models/ live under data/ in the bucket, which is also what vertex/submit_job.py passes.
+    Dropping the /data suffix makes every step build a second tree at the bucket root."""
+    assert DEFAULT_PARAMS["data_dir"].endswith("/data"), DEFAULT_PARAMS["data_dir"]
+
+
+def test_preprocess_passes_n_procedural(spec):
+    """data-builder's own --n default (1500, ~83 min of compiling on Vertex) is not capped by scrape_limit,
+    so a smoke run needs this parameter to reach the preprocess container."""
+    pre = spec["deploymentSpec"]["executors"]["exec-preprocess"]["container"]["args"]
+    i = pre.index("--n")
+    assert "n_procedural" in pre[i + 1], pre
+    assert "n_procedural" in spec["root"]["inputDefinitions"]["parameters"]
+
+
+def test_train_logs_wandb_offline(spec):
+    """The pipeline passes no W&B key, and wandb.init raises without one (pipeline-smoke-3 died on it)."""
+    env = spec["deploymentSpec"]["executors"]["exec-train"]["container"].get("env", [])
+    assert {"name": "WANDB_MODE", "value": "offline"} in env, env
 
 
 def test_collect_and_gate_are_not_cached(spec):

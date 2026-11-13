@@ -1,6 +1,6 @@
 """The BrickedUp training pipeline, Kubeflow Pipelines v2 DSL, for Vertex AI Pipelines.
 
-    collect -> preprocess -> train -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
+    collect -> preprocess -> train -> infer -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
 
 Steps 1-4 are *container components*: each runs one of our service images from Artifact Registry with the
 command in steps.py. They exchange data through the team bucket, which Vertex mounts at /gcs/<bucket>
@@ -26,7 +26,9 @@ DEFAULT_REGISTRY = "us-central1-docker.pkg.dev/ac215-bricks/brickedup"  # <regio
 # Artifact Registry hosts; ours was created regional, and the images live there. Override with
 # --registry or $ARTIFACT_REGISTRY.
 DEFAULT_TAG = "m3"
-DEFAULT_ACCELERATOR = "NVIDIA_TESLA_T4"
+DEFAULT_ACCELERATOR = "NVIDIA_L4"   # the project holds L4 quota (1, us-central1, approved 2026-11-05);
+# T4 quota has never been requested. cpu 8 / memory 32G below is exactly g2-standard-8, the L4 machine,
+# and matches what the three completed CustomJobs ran on.
 
 
 def deploy_gate(data_dir: str, run_name: str, validity_threshold: float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple("GateOutputs", [("passed", bool), ("validity_rate", float), ("reason", str)]):
@@ -65,12 +67,18 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         return spec("collect", dict(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit))
 
     @dsl.container_component
-    def preprocess(data_dir: str, snapshot_id: str, dataset_version: str):
-        return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version))
+    def preprocess(data_dir: str, snapshot_id: str, dataset_version: str, n_procedural: int):
+        return spec("preprocess", dict(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version,
+                                       n_procedural=n_procedural))
 
     @dsl.container_component
-    def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int):
-        return spec("train", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps))
+    def train(data_dir: str, dataset_version: str, run_name: str, max_steps: int, train_config: str):
+        return spec("train", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name,
+                                  max_steps=max_steps, train_config=train_config))
+
+    @dsl.container_component
+    def infer(data_dir: str, dataset_version: str, run_name: str):
+        return spec("infer", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name))
 
     @dsl.container_component
     def evaluate(data_dir: str, dataset_version: str, run_name: str):
@@ -87,24 +95,37 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         snapshot_id: str = d["snapshot_id"],
         scrape_limit: int = d["scrape_limit"],
         dataset_version: str = d["dataset_version"],
+        n_procedural: int = d["n_procedural"],
         run_name: str = d["run_name"],
         max_steps: int = d["max_steps"],
+        train_config: str = d["train_config"],
         validity_threshold: float = d["validity_threshold"],
     ):
         c = collect(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit)
         c.set_display_name("collect (data-collector)")
         c.set_caching_options(STEP_BY_NAME["collect"].cache)
 
-        p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version).after(c)
+        p = preprocess(data_dir=data_dir, snapshot_id=snapshot_id, dataset_version=dataset_version,
+                       n_procedural=n_procedural).after(c)
         p.set_display_name("preprocess (data-builder)")
 
-        t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps).after(p)
+        t = train(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name, max_steps=max_steps,
+                  train_config=train_config).after(p)
         t.set_display_name("train (LoRA)")
+        # no W&B key reaches the pipeline (a pipeline parameter would print it in the console), so log offline:
+        # the run still writes models/<R>/wandb/ to the bucket. Same fallback as vertex/submit_job.py.
+        t.set_env_variable(name="WANDB_MODE", value="offline")
         t.set_cpu_limit("8").set_memory_limit("32G")
         if accelerator:
             t.set_accelerator_type(accelerator).set_accelerator_limit(1)
 
-        e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(t)
+        i = infer(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(t)
+        i.set_display_name("infer (predictions for the test split)")
+        i.set_cpu_limit("8").set_memory_limit("32G")
+        if accelerator:
+            i.set_accelerator_type(accelerator).set_accelerator_limit(1)
+
+        e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(i)
         e.set_display_name("evaluate (compiler-validated)")
 
         g = gate_op(data_dir=data_dir, run_name=run_name, validity_threshold=validity_threshold).after(e)

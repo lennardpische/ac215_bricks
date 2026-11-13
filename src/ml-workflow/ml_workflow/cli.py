@@ -4,8 +4,8 @@
     ml-workflow run --project P --region R --pipeline-root gs://BUCKET/pipelines [--param k=v ...] [--schedule CRON]
     ml-workflow local [--mode compose|uv] [--dry-run] [--steps collect,preprocess] [--param k=v ...]
 
-Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, run_name, max_steps,
-validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
+Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, n_procedural, run_name,
+max_steps, train_config, validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     lo = sub.add_parser("local", help="run the same steps locally in DAG order, no GCP")
     lo.add_argument("--mode", choices=["compose", "uv"], default="compose")
     lo.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
-    lo.add_argument("--steps", help="comma-separated subset of collect,preprocess,train,evaluate")
+    lo.add_argument("--steps", help="comma-separated subset of collect,preprocess,train,infer,evaluate")
     lo.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
     lo.add_argument("--repo", type=Path, help="repo root (default: found from the working directory)")
     return ap
@@ -90,7 +90,9 @@ def cmd_run(a, aiplatform=None) -> int:
         template_path=str(a.spec),
         pipeline_root=a.pipeline_root,
         parameter_values=params,
-        enable_caching=not a.no_cache,
+        # None, not True: a job-level True overrides every task's own setting, so collect -- compiled as
+        # never-cached -- was skipped on a re-run with the same snapshot. None leaves the per-task choices.
+        enable_caching=False if a.no_cache else None,
         labels={"app": "brickedup", "milestone": "m3"},
     )
     if a.schedule:
