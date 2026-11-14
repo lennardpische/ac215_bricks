@@ -92,7 +92,9 @@ deploy_flags() {
     --set-env-vars "$env"
     --labels "app=brickedup,component=api-service,git-sha=${TAG}"
   )
-  if [[ "$ENABLE_GENERATE" == "1" ]]; then FLAGS+=(--set-secrets "ANTHROPIC_API_KEY=${SECRET}:latest"); fi
+  # Secrets persist in the service template across deploys, so a deploy with generate off must drop the mount
+  # explicitly; otherwise a revision the service account cannot read the secret for is created and never serves.
+  if [[ "$ENABLE_GENERATE" == "1" ]]; then FLAGS+=(--set-secrets "ANTHROPIC_API_KEY=${SECRET}:latest"); else FLAGS+=(--clear-secrets); fi
   if [[ -n "${GCS_BUCKET_OUTPUTS:-}" ]]; then
     FLAGS+=(--add-volume "name=data,type=cloud-storage,bucket=${GCS_BUCKET_OUTPUTS}" --add-volume-mount "volume=data,mount-path=/data")
   fi
