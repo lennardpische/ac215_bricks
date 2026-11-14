@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ar-req" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 20px; font-weight: 600; fill: #111827; letter-spacing: -0.2px; }
+    .sub { font-size: 12px; fill: #6b7280; }
+    .group { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 12; }
+    .group-in { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 10; }
+    .glabel { font-size: 10px; font-weight: 600; fill: #9ca3af; letter-spacing: 1.4px; }
+    .node { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
+    .node-local { fill: #fafafa; stroke: #d4d4d8; stroke-width: 1; rx: 8; }
+    .n { font-size: 12.5px; font-weight: 600; fill: #111827; }
+    .s { font-size: 11px; fill: #6b7280; }
+    .l { font-size: 10.5px; fill: #9ca3af; }
+    .flow { stroke: #9ca3af; stroke-width: 1.2; fill: none; marker-end: url(#ar); }
+    .req { stroke: #f97316; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; marker-end: url(#ar-req); }
+    .chip { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1; rx: 11; }
+  </style>
+  <rect width="1200" height="800" fill="#ffffff"/>
+
+  <!-- header -->
+  <text x="48" y="44" class="title">BrickedUp · system design</text>
+  <text x="48" y="64" class="sub">A building name in, a buildable brick model out. One set of container images runs locally under docker compose and in the cloud on Google Cloud.</text>
+  <rect x="992" y="28" width="160" height="22" class="chip"/>
+  <text x="1072" y="43" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309" letter-spacing="0.6">WORK IN PROGRESS · M3</text>
+  <circle cx="54" cy="88" r="4" fill="#3b82f6"/><text x="64" y="92" class="s">managed cloud service</text>
+  <circle cx="200" cy="88" r="4" fill="#9ca3af"/><text x="210" y="92" class="s">our container</text>
+  <circle cx="306" cy="88" r="4" fill="#f97316"/><text x="316" y="92" class="s">external API</text>
+  <line x1="410" y1="88" x2="446" y2="88" class="flow"/><text x="454" y="92" class="s">data and artifacts</text>
+  <line x1="566" y1="88" x2="602" y2="88" class="req"/><text x="610" y="92" class="s">user request</text>
+
+  <!-- ===== OUTSIDE (left column) ===== -->
+  <text x="48" y="140" class="glabel">OUTSIDE</text>
+
+  <rect x="48" y="196" width="152" height="50" class="node"/>
+  <circle cx="62" cy="214" r="3.5" fill="#9ca3af"/><text x="72" y="218" class="n">user · browser</text>
+  <text x="62" y="236" class="s">picks a building</text>
+
+  <rect x="48" y="646" width="152" height="50" class="node"/>
+  <circle cx="62" cy="664" r="3.5" fill="#f97316"/><text x="72" y="668" class="n">public sources</text>
+  <text x="62" y="686" class="s">OSM · Wikipedia · manuals</text>
+
+  <rect x="48" y="704" width="152" height="50" class="node"/>
+  <circle cx="62" cy="722" r="3.5" fill="#f97316"/><text x="72" y="726" class="n">Anthropic API</text>
+  <text x="62" y="744" class="s">Claude, the agent's model</text>
+
+  <!-- ===== GOOGLE CLOUD ===== -->
+  <rect x="232" y="120" width="920" height="460" class="group"/>
+  <text x="252" y="142" class="glabel">GOOGLE CLOUD</text>
+
+  <!-- Cloud Run -->
+  <rect x="252" y="152" width="348" height="248" class="group-in"/>
+  <text x="266" y="174" class="glabel">CLOUD RUN · SERVERLESS</text>
+
+  <rect x="266" y="196" width="150" height="50" class="node"/>
+  <circle cx="280" cy="214" r="3.5" fill="#3b82f6"/><text x="290" y="218" class="n">frontend</text>
+  <text x="280" y="236" class="s">viewer, brick-by-brick build</text>
+
+  <rect x="432" y="196" width="152" height="50" class="node"/>
+  <circle cx="446" cy="214" r="3.5" fill="#3b82f6"/><text x="456" y="218" class="n">api-service</text>
+  <text x="446" y="236" class="s">FastAPI · Swagger at /docs</text>
+
+  <rect x="266" y="262" width="150" height="50" class="node"/>
+  <circle cx="280" cy="280" r="3.5" fill="#9ca3af"/><text x="290" y="284" class="n">compiler</text>
+  <text x="280" y="302" class="s">inside the api image</text>
+
+  <text x="266" y="340" class="s">predict modes: catalogue · program · generate</text>
+  <text x="266" y="358" class="s">scale to zero · revisions · one-command rollback</text>
+  <text x="266" y="376" class="s">public URL</text>
+
+  <!-- Vertex AI -->
+  <rect x="620" y="152" width="260" height="248" class="group-in"/>
+  <text x="634" y="174" class="glabel">VERTEX AI</text>
+
+  <rect x="634" y="196" width="232" height="50" class="node"/>
+  <circle cx="648" cy="214" r="3.5" fill="#3b82f6"/><text x="658" y="218" class="n">custom training job</text>
+  <text x="648" y="236" class="s">trainer image · 1× L4 GPU · LoRA</text>
+
+  <rect x="634" y="262" width="232" height="50" class="node"/>
+  <circle cx="648" cy="280" r="3.5" fill="#3b82f6"/><text x="658" y="284" class="n">pipeline</text>
+  <text x="648" y="302" class="s">collect → preprocess → train → eval</text>
+
+  <text x="634" y="340" class="s">experiment tracking in Weights &amp; Biases</text>
+  <text x="634" y="358" class="s">deploy gate on the evaluation report</text>
+
+  <!-- Storage -->
+  <rect x="900" y="152" width="232" height="248" class="group-in"/>
+  <text x="914" y="174" class="glabel">STORAGE</text>
+
+  <rect x="914" y="196" width="204" height="50" class="node"/>
+  <circle cx="928" cy="214" r="3.5" fill="#3b82f6"/><text x="938" y="218" class="n">Cloud Storage</text>
+  <text x="928" y="236" class="s">raw · processed · models</text>
+
+  <rect x="914" y="262" width="204" height="50" class="node"/>
+  <circle cx="928" cy="280" r="3.5" fill="#3b82f6"/><text x="938" y="284" class="n">Secret Manager</text>
+  <text x="928" y="302" class="s">Anthropic key</text>
+
+  <rect x="914" y="328" width="204" height="50" class="node"/>
+  <circle cx="928" cy="346" r="3.5" fill="#3b82f6"/><text x="938" y="350" class="n">Artifact Registry</text>
+  <text x="928" y="368" class="s">api-service and trainer images</text>
+
+  <!-- Build and operations -->
+  <rect x="252" y="420" width="880" height="140" class="group-in"/>
+  <text x="266" y="442" class="glabel">BUILD AND OPERATIONS</text>
+
+  <rect x="266" y="462" width="270" height="70" class="node"/>
+  <circle cx="280" cy="482" r="3.5" fill="#3b82f6"/><text x="290" y="486" class="n">Cloud Logging</text>
+  <text x="280" y="504" class="s">JSON logs with request ids</text>
+  <text x="280" y="520" class="s">log-based metrics: score, pieces, latency</text>
+
+  <rect x="556" y="462" width="270" height="70" class="node"/>
+  <circle cx="570" cy="482" r="3.5" fill="#3b82f6"/><text x="580" y="486" class="n">Cloud Build</text>
+  <text x="570" y="504" class="s">build · test · push images</text>
+  <text x="570" y="520" class="s">one config per image</text>
+
+  <rect x="846" y="462" width="270" height="70" class="node"/>
+  <circle cx="860" cy="482" r="3.5" fill="#3b82f6"/><text x="870" y="486" class="n">Cloud Monitoring</text>
+  <text x="860" y="504" class="s">dashboard · 4 alert policies</text>
+  <text x="860" y="520" class="s">uptime check on /health</text>
+
+  <!-- ===== LOCAL ===== -->
+  <rect x="232" y="610" width="920" height="160" class="group"/>
+  <text x="252" y="632" class="glabel">LOCAL · DOCKER COMPOSE · THE SAME IMAGES, /DATA IS ./DATA INSTEAD OF THE BUCKET</text>
+
+  <rect x="252" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="664" r="3.5" fill="#9ca3af"/><text x="276" y="668" class="n">data-collector</text>
+  <text x="266" y="684" class="s">snapshots, manifest</text>
+
+  <rect x="480" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="664" r="3.5" fill="#9ca3af"/><text x="504" y="668" class="n">data-processor</text>
+  <text x="494" y="684" class="s">caption · chunk · embed</text>
+
+  <rect x="708" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="664" r="3.5" fill="#9ca3af"/><text x="732" y="668" class="n">chromadb</text>
+  <text x="722" y="684" class="s">RAG index over manuals</text>
+
+  <rect x="936" y="646" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="664" r="3.5" fill="#9ca3af"/><text x="960" y="668" class="n">compiler</text>
+  <text x="950" y="684" class="s">massing · studio · brickspec</text>
+
+  <rect x="252" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="266" cy="722" r="3.5" fill="#9ca3af"/><text x="276" y="726" class="n">generator</text>
+  <text x="266" y="742" class="s">the program-writing agent</text>
+
+  <rect x="480" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="494" cy="722" r="3.5" fill="#9ca3af"/><text x="504" y="726" class="n">model-training</text>
+  <text x="494" y="742" class="s">data builder · LoRA trainer</text>
+
+  <rect x="708" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="722" cy="722" r="3.5" fill="#9ca3af"/><text x="732" y="726" class="n">model-evaluation</text>
+  <text x="722" y="742" class="s">validity · shape IoU vs OSM</text>
+
+  <rect x="936" y="704" width="212" height="46" class="node-local"/>
+  <circle cx="950" cy="722" r="3.5" fill="#9ca3af"/><text x="960" y="726" class="n">api-service</text>
+  <text x="950" y="742" class="s">same image as Cloud Run</text>
+
+  <!-- ===== arrows ===== -->
+  <path d="M200,221 L264,221" class="req"/>
+  <path d="M416,221 L430,221" class="req"/>
+  <path d="M508,246 L508,460" class="flow"/>
+  <text x="516" y="412" class="l">logs, metrics</text>
+  <path d="M866,221 L912,221" class="flow"/>
+  <path d="M691,462 L691,410 L1016,410 L1016,380" class="flow"/>
+  <text x="700" y="404" class="l">pushes images</text>
+  <path d="M200,671 L250,671" class="flow"/>
+  <path d="M200,729 L250,729" class="flow"/>
+
+  <text x="48" y="790" class="s">Services never call each other; steps hand over files under /data. Images are built once and run in both boxes.</text>
+</svg>
