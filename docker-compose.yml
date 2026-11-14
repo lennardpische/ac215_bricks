@@ -87,6 +87,7 @@ services:
       dockerfile: Dockerfile
       additional_contexts:
         compiler: ./src/compiler
+        generator: ./src/generator
     container_name: mlops-api-service
     restart: unless-stopped
     env_file:

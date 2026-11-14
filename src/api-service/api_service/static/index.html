@@ -18,7 +18,7 @@
   <header>
     <h1>BrickedUp</h1>
     <span class="tagline">Name a building, get a buildable brick model</span>
-    <span class="badge">Milestone 2 skeleton</span>
+    <span class="badge">Milestone 3: API v1 live at /docs, new frontend coming</span>
   </header>
 
   <main>
@@ -28,7 +28,9 @@
       <form id="generate-form">
         <label for="building">Landmark</label>
         <select id="building" required></select>
-        <p class="hint">Free-text names, addresses and photos come with the LLM in Milestone 3.</p>
+        <p class="hint">Milestone 3 update: free-text names now go through the API, <code>POST /api/v1/predict</code> with
+          <code>mode=generate</code> (try it at <a href="/docs">/docs</a>). This page is the Milestone 2 picker; the new
+          frontend with a name box and a step-by-step build player is coming.</p>
 
         <label for="target">Piece budget</label>
         <input id="target" type="number" min="60" max="20000" step="10" value="1500">
@@ -92,9 +94,10 @@
     <div id="tab-parts" class="tab"><p class="muted">The parts list of the current model appears here.</p></div>
     <div id="tab-gallery" class="tab" hidden></div>
     <div id="tab-program" class="tab" hidden>
-      <p class="muted">Milestone 3: the LLM writes a massing program (the building's shape in metres, format in
-        <code>src/compiler/js/ENCODING.md</code>), and it is shown and editable here before it goes to the compiler.
-        For now the twelve benchmark buildings use the hand-written programs in <code>massing.js</code>.</p>
+      <p class="muted">Milestone 3: the LLM writes the program (the building's shape in metres, format in
+        <code>src/compiler/js/ENCODING.md</code>) through <code>POST /api/v1/predict</code> with <code>mode=generate</code>,
+        see <a href="/docs">/docs</a>. This page still builds the benchmark buildings from the hand-written programs in
+        <code>massing.js</code>; the new frontend will show the generated program here.</p>
     </div>
     <div id="tab-manual" class="tab" hidden>
       <p class="muted">Milestone 4: step-by-step building instructions. Until then, open the .ldr in Studio.</p>

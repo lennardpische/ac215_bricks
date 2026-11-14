@@ -2,7 +2,7 @@
 # api-service container: FastAPI + the static page, with Node and the compiler inside so predictions can run
 # `compiler pipeline` itself. Same shape as src/compiler/Dockerfile. Runs the same under compose and Cloud Run.
 # Build with compose (it supplies the `compiler` build context), or by hand from the repo root:
-#   docker build --build-context compiler=src/compiler -t api-service src/api-service
+#   docker build --build-context compiler=src/compiler --build-context generator=src/generator -t api-service src/api-service
 # For Cloud Run (x86_64): add --platform linux/amd64. src/deployment/cloudrun/ has the scripted build + deploy.
 FROM python:3.12-slim-bookworm
 # uv binary, copied from its official image. Pinned so builds are reproducible.
@@ -31,6 +31,14 @@ RUN uv sync --frozen --no-install-project
 COPY api_service/ api_service/
 COPY tests/ tests/
 RUN uv sync --frozen
+# The generator (src/generator, the program-writing agent) so mode=generate works in this image, from the
+# `generator` build context. Installed into the same venv after the lock-driven sync (uv sync would prune it):
+# its own dependencies first, then the package without resolving deps, because the compiler it depends on is
+# the one already installed from /compiler. Stays off until ENABLE_GENERATE=1 (api_service/settings.py).
+COPY --from=generator pyproject.toml /generator/pyproject.toml
+COPY --from=generator generator/ /generator/generator/
+RUN uv pip install --python /app/.venv/bin/python "anthropic>=2.3.0" "httpx>=0.28.1" \
+    && uv pip install --python /app/.venv/bin/python --no-deps /generator
 # Unprivileged user: the compiler runs user-submitted programs as code, so the process must not be root.
 # /data is bind-mounted by compose; on Cloud Run it is the container's (in-memory) filesystem or a GCS volume.
 RUN useradd --system --uid 10001 --home-dir /home/app --create-home app \
