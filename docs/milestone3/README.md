@@ -2,7 +2,7 @@
 
 What changed since Milestone 2, how to run every new piece, and what is proven vs. still to run in the cloud.
 Requirements: harvard-iacs.github.io/2026-AC215/milestone3 (due Nov 12). The plan and the contracts between
-components are in [PLAN.md](PLAN.md); the reasoning behind the new model is in [WHY-THE-SHIFT.md](WHY-THE-SHIFT.md).
+components are in [PLAN.md](PLAN.md).
 
 ## In one paragraph
 

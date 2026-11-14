@@ -7,7 +7,7 @@ sections after this one describe the Milestone 2 base that Milestone 3 builds on
 
 **Changes since Milestone 2**
 - `src/compiler`: a second engine, `--engine studio` (the Brick Studio design language: facades, roofs, setting), next
-  to the unchanged `--engine massing`. Why the model changed: [WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md).
+  to the unchanged `--engine massing`.
 - `src/generator` (new): an agent that writes building programs and fixes them against the compiler.
 - `src/model-training` (new): training-data builder and LoRA fine-tuning with **W&B**, runnable as a **Vertex AI**
   custom job.
