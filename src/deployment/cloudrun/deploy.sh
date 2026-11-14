@@ -106,6 +106,10 @@ deploy() {
       gcloud artifacts docker images list "${IMAGE%:*}" --project "$PROJECT" --include-tags --format "value(tags)" 2>/dev/null | tr '\n' ' ' >&2; echo >&2; exit 1; }
   deploy_flags
   g run deploy "$SERVICE" "${FLAGS[@]}"
+  # After a `rollback`, traffic is pinned to that revision, and `gcloud run deploy` leaves the pin alone: the new
+  # revision is created but serves nothing (revisions 00004-00006 on 7-13 Nov). Route 100% to the newest so
+  # "deploy" means what the header says.
+  g run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" --to-latest
   # Probes: an HTTP startup probe and liveness probe on /health (gcloud run deploy has no probe flags; the default
   # is a TCP startup probe). Applied by exporting the service, adding them, and replacing it.
   probes || echo "warning: HTTP probes not applied (needs python3 + PyYAML); the default TCP startup probe is in place" >&2
