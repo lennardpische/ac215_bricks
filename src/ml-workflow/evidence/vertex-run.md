@@ -10,7 +10,7 @@ Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer
 | pipeline job | `brickedup-train-20261111150917` |
 | run name | `pipeline-smoke-5` |
 | state | **SUCCEEDED**, 20:09 to 21:21 UTC on 2026-11-11 (1 h 12 min) |
-| console | [graph of the run](vertex-pipeline-graph.png) (a diagram drawn from the step table below; the console screenshot is still to be added) |
+| console | [console screenshot of the run](vertex-pipeline-console.png) (runtime graph, 7/8 steps, 1 h 12 min, `validity-gate` branch not triggered); [drawn graph](vertex-pipeline-graph.png) from the step table below |
 | parameters | `scrape_limit=5`, `n_procedural=40`, `max_steps=30`, `dataset_version=pipeline-v1`, `train_config=configs/vertex-l4-qwen1.5b.json`, `validity_threshold=0.8` |
 
 | step | state | UTC | notes |
