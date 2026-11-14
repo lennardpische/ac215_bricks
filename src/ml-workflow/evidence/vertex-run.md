@@ -10,7 +10,7 @@ Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer
 | pipeline job | `brickedup-train-20261111150917` |
 | run name | `pipeline-smoke-5` |
 | state | **SUCCEEDED**, 20:09 to 21:21 UTC on 2026-11-11 (1 h 12 min) |
-| console | [graph of the run](vertex-pipeline-dag.png) |
+| console | [graph of the run](vertex-pipeline-graph.png) (a diagram drawn from the step table below; the console screenshot is still to be added) |
 | parameters | `scrape_limit=5`, `n_procedural=40`, `max_steps=30`, `dataset_version=pipeline-v1`, `train_config=configs/vertex-l4-qwen1.5b.json`, `validity_threshold=0.8` |
 
 | step | state | UTC | notes |
@@ -37,6 +37,22 @@ Project `ac215-bricks`, region `us-central1`, service account `brickedup-trainer
 This model trained on **massing-engine** programs (`eval.json` `engine: massing`; 158 examples, 30 steps), not on
 the BrickSpec `spec-v5` data (4280 examples, 804 steps) behind the CustomJob's 8/8 in
 `src/model-training/vertex/EVIDENCE.md`. The two sets of numbers are not comparable.
+
+All 31 test outputs next to their reference programs (compiled again with the real compiler from
+`models/pipeline-smoke-5/predictions/test.jsonl` in the bucket, 2026-11-13; same 23/31 valid). The 30-step model
+gets plain boxes and towers at roughly the right size; it has not learnt the landmarks' shapes:
+
+![pipeline-smoke-5 outputs vs reference](vertex-pipeline-smoke5.png)
+
+Why the 8 failures failed (each program re-run through the compiler):
+
+| output | failure |
+|---|---|
+| `pantheon#p1`, `brandenburg-gate#p2` | the program is cut off mid-line (`SyntaxError: Unexpected end of input`): generation hit the token cap |
+| `gherkin#p1`, `pisa#p1` | calls an API that does not exist (`p.width is not a function`) |
+| `proc-dome-0001` | invents a primitive (`domedHemisphere is not a function`) |
+| `taj-mahal#p2` | the massing never reaches the ground, so no brick can be placed at any scale |
+| `pantheon#p2`, `pisa#p0` | runs, but the shapes come out at the wrong size: the compiler lands on scale 1:5000 and places 0 bricks |
 
 The gate rejecting this model is the intended outcome: 30 steps on 158 examples is a smoke test, and a
 model that misses the validity bar must not become the candidate the API reads.

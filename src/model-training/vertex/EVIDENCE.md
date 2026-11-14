@@ -111,6 +111,11 @@ and hardware as the second, differing only in that fix:
 
 **8 of 8 compile and validate**, piece counts 512-631 against a 600-piece target, scores 92-95.
 
+The 8 samples rendered next to the teacher reference for the same prompt (each compiled again with the real compiler
+from `samples.jsonl` in the bucket, 2026-11-13; same 8/8 valid):
+
+![qwen15-r16-spec-v5-fix samples vs teacher](evidence/vertex-customjob-samples.png)
+
 Training is essentially unchanged between the two runs, as expected for a fix that touches only the
 post-training check: train loss 0.04482 vs 0.04469 and eval loss 0.17614 vs 0.17101. The train figures agree
 to three decimals; the eval figures do **not** -- they differ by 0.0051, i.e. at the second decimal. That

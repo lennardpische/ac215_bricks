@@ -44,8 +44,8 @@ All 12 compile through `compiler pipeline --engine studio` with 0 errors and 0 f
 |---|---|---|---|
 | Experiment tracking (W&B) | `src/model-training/trainer/train.py` | **done**: all three Vertex CustomJobs logged online to W&B project `brickedup`; loss curves, samples table, run-card artifact ([screenshot](../../src/model-training/vertex/evidence/wandb-runs.png); it shows the first two, the third finished after the capture). The Vertex Pipelines run logs W&B offline to `models/<run>/wandb/` in the bucket | - |
 | Serverless training on Vertex AI | `src/model-training/vertex/` | **done**: 3 CustomJobs SUCCEEDED on 1x L4; 804-step full run on `spec-v5`, re-run with the sample-check fix gives **8/8 samples compiling and validating** ([evidence](../../src/model-training/vertex/EVIDENCE.md), [screenshot](../../src/model-training/vertex/evidence/vertex-custom-jobs.png)) | - |
-| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **done**: public at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`), 4 revisions, redeploy + rollback exercised, 29 public predicts (`cloudrun/evidence/`); `screenshots/cloudrun-swagger-public.png` | - |
-| ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | **done**: run `brickedup-train-20261111150917` SUCCEEDED on Vertex AI Pipelines (collect, train, infer, evaluate and the deploy gate ran; preprocess reused from cache; gate `passed=false` at 0.742 < 0.8, so mark-candidate was correctly skipped) ([evidence](../../src/ml-workflow/evidence/vertex-run.md), [DAG screenshot](../../src/ml-workflow/evidence/vertex-pipeline-dag.png)) | - |
+| Cloud Run deployment | `src/deployment/cloudrun/deploy.sh` | **done**: public at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`), 4 revisions, redeploy + rollback exercised, 29 public predicts (`cloudrun/evidence/`); [Swagger](screenshots/cloudrun-swagger-public.png), [a live `POST /api/v1/predict` answering 200, with its curl](screenshots/cloudrun-predict-200.png) | - |
+| ML workflow (pipeline) | `src/ml-workflow/pipeline.yaml` | **done**: run `brickedup-train-20261111150917` SUCCEEDED on Vertex AI Pipelines (collect, train, infer, evaluate and the deploy gate ran; preprocess reused from cache; gate `passed=false` at 0.742 < 0.8, so mark-candidate was correctly skipped) ([evidence](../../src/ml-workflow/evidence/vertex-run.md), [run graph](../../src/ml-workflow/evidence/vertex-pipeline-graph.png)) | - |
 | Monitoring | `src/api-service` logging + `/metrics`; `src/deployment/monitoring/` | **done**: `monitoring/create.sh` created the email channel, 6 log-based metrics, the dashboard, 4 alert policies and the `/health` uptime check; traffic sent 8 Nov; `screenshots/monitoring-{dashboard,alert-policies,uptime-check}.png` | - |
 | Working, documented, tested API | `src/api-service/docs/API.md`, `/docs` | 68 tests; curl evidence in `src/api-service/evidence/m3-*.txt` | - |
 
@@ -90,29 +90,43 @@ Claude as teacher examples, 13 from `massing.js`). Split by building: 1,337 / 95
 whole family (`arch_gate`) and real landmarks (Chrysler, Gherkin, Turning Torso, Pantheon, Pisa, Bank of China, Taj
 Mahal, Brandenburg Gate, Willis).
 
-**Fine-tuning** (`training/real-run-v1/`): LoRA on dataset v1, run for real on the Mac (SmolLM2-135M, 300 steps;
-Qwen2.5-Coder-0.5B did not fit in memory here). On 40 held-out test prompts, compiled by the real compiler:
+### Small-model results (fine-tuned students)
 
-| held-out test prompts (40) | base model | fine-tuned (LoRA) |
-|---|---|---|
-| real landmarks (20) | 0% valid | **35% valid** |
-| unseen building family (10) | 0% valid | **20% valid** |
-| unseen buildings (10) | 0% valid | **30% valid** |
-| **all 40** | **0%** | **30%** (mean score of valid programs 96) |
+The small models are fine-tuned with LoRA to write **BrickSpec** (a JSON building spec the studio engine compiles),
+then every output is compiled and validated by the real compiler. Each round fixed the previous round's failure:
 
-It learns the format (0% -> 30% buildable) but not yet the dimensions (mean footprint IoU 0.20). The milestone run is
-Qwen2.5-Coder-1.5B-Instruct on a Vertex AI L4 (`src/model-training/vertex/README.md`, about $1-1.5 per run,
-estimated), with a repetition penalty for the main failure mode (runaway repetition).
+| run | base model | where | training | valid outputs | notes |
+|---|---|---|---|---|---|
+| `real-run-v1` | SmolLM2-135M | Mac (MPS) | 300 steps, massing programs | 30% of 40 held-out (base model 0%) | learns the format, not the dimensions |
+| `brickspec-r4` | Qwen2.5-Coder-0.5B | Mac (MPS) | 600 steps, 1.12 epochs, `spec-v5` | **100%** test (53/53) and held-out landmarks (30/30); shape IoU 0.94 | every output buildable; mostly "partly" recognisable |
+| `qwen35-0.8b` | Qwen3.5-0.8B | Mac (MPS) | 177 steps, 0.33 epoch (stopped by the swap guard) | 96% test, 97% held-out single-shot, 100% best-of-8 | first recognisable student outputs (Taj Mahal, Chrysler) |
+| Vertex `qwen15-r16-spec-v5-fix` | Qwen2.5-Coder-1.5B | Vertex AI, 1x L4 | 804 steps, 3 epochs | **8/8** training-time samples compile and validate, scores 92-95 | [EVIDENCE.md](../../src/model-training/vertex/EVIDENCE.md), W&B run `kyd4bxqu`, [the 8 samples rendered](../../src/model-training/vertex/evidence/vertex-customjob-samples.png) |
+
+Held-out real landmarks (never seen in training), best output per building. Columns: Qwen2.5-Coder-0.5B r4
+single-shot, r4 best-of-8, Qwen3.5-0.8B single-shot, Qwen3.5-0.8B best-of-8, and the teacher (Claude-written) reference:
+
+![Held-out landmarks, small models vs teacher](training/qwen35-0.8b/gallery.png)
+
+Close-ups of the two recognisable student outputs (same columns):
+
+![Chrysler](training/qwen35-0.8b/per-building/06-chrysler.png)
+![Taj Mahal](training/qwen35-0.8b/per-building/10-taj-mahal.png)
+
+Honest reading: the students are reliably **buildable** (97-100% valid) and get the overall massing and proportions
+right (shape IoU 0.93-0.97), but by eye most outputs are only "partly" recognisable; the teacher still carries the
+detail (crowns, domes, the Gherkin's curve). Details per run: [training/README.md](training/README.md),
+[brickspec-r4](training/brickspec-r4/README.md), [qwen35-0.8b](training/qwen35-0.8b/README.md).
 
 **Tests**: 442 offline tests across 8 containers pass on this branch (compiler 61, data-collector 39,
 data-processor 91, api-service 68, generator 55, model-evaluation 34, ml-workflow 35, model-training 59).
 Counted with `uv run pytest --collect-only -q` in each package on 2026-11-12.
 
-**Brick Studio's own design loop** (outside the repo, `../studio/docs/DESIGN-LOOP.md`) now renders each version,
-sends the renders and metrics back to Claude, optionally runs a separate critic, and keeps the best version.
+## Who did what
 
-## Who did what (Gianfranco's M3 push)
-
-Built with Claude Code agents working in parallel, one per component, then merged and integration-tested on this
-branch. Teammates' M3 tasks per the course: run the cloud steps above with the project's credentials and capture the
-screenshots; review each component's README and WALKTHROUGH before the TF meeting.
+| member | Milestone 3 work |
+|---|---|
+| Elvin Lo | `src/frontend-app`: Vite/React app with the step-by-step 3D build player (35 tests); frontend on Cloud Run |
+| Joshua Zhang | Vertex AI training runs with W&B (3 CustomJobs on L4), the trainer's compile fix, `ml-workflow` step images and fixes |
+| Lenny Pische | Cloud Run deployment of the API (redeploy, rollback, public traffic), monitoring (dashboard, alerts, uptime check), system diagram, integration merges |
+| Nate Zhang | the first end-to-end Vertex AI Pipelines run and its evidence; reconciling docs with what ran |
+| Gianfranco Randazzo | studio engine in the compiler, generator agent, model-training and model-evaluation code, BrickSpec data and the local fine-tuning experiments |

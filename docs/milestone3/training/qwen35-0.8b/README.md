@@ -74,6 +74,22 @@ There are no false positives, and no `ogive` (the Gherkin) or `masses`.
 
 ## Visual verdict on the held-out landmarks (every panel opened)
 
+![Held-out real landmarks: r4 single | r4 best-of-8 | Qwen3.5 single | Qwen3.5 best-of-8 | teacher](gallery.png)
+
+The two first recognisable student outputs, close up (columns as above):
+
+![Chrysler](per-building/06-chrysler.png)
+
+![Taj Mahal](per-building/10-taj-mahal.png)
+
+v2 features the student used (Pisa's lean, Brandenburg's openings):
+
+![v2 feature outputs](v2-feature-outputs.png)
+
+Training loss:
+
+![loss](loss.png)
+
 Panels: `gallery.png` and `per-building/*.png` (r4 single | r4 best-of-8 | Qwen3.5 single | Qwen3.5 best-of-8 | v2
 teacher), plus `v2-feature-outputs.png`. The r4 verdicts are from `../brickspec-r4/README.md`.
 

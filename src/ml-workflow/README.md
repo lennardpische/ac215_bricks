@@ -8,8 +8,8 @@ order with `docker compose run` (or `uv run`), no GCP needed.
 **Status (Milestone 3).** **Ran end to end on Vertex AI Pipelines, 2026-11-11**: run
 `brickedup-train-20261111150917` (`pipeline-smoke-5`) SUCCEEDED in 1 h 12 min on 1x L4: every step that ran succeeded
 (preprocess was reused from the cache of an earlier run with the same inputs). The gate then did its job and **rejected** the deliberately under-trained model. Details and numbers:
-[evidence/vertex-run.md](evidence/vertex-run.md); the run's graph in the console:
-[evidence/vertex-pipeline-dag.png](evidence/vertex-pipeline-dag.png). It is a smoke run (`n_procedural=40`, `max_steps=30`); it
+[evidence/vertex-run.md](evidence/vertex-run.md); a diagram of the run's steps (drawn from that record; console screenshot to be added):
+[evidence/vertex-pipeline-graph.png](evidence/vertex-pipeline-graph.png). It is a smoke run (`n_procedural=40`, `max_steps=30`); it
 proves the workflow, and the model it trains is not the project's model (that is the `spec-v5` CustomJob in
 `src/model-training/vertex/EVIDENCE.md`).
 
@@ -179,7 +179,7 @@ src/ml-workflow/
 │   └── cli.py         # ml-workflow compile | run | local
 ├── pipeline.yaml      # the compiled spec (committed; a test fails if it is stale)
 ├── cloudbuild.yaml    # builds data-collector, ml-workflow, model-evaluation
-├── evidence/          # local-dry-run.txt, vertex-run.md (the Vertex run), vertex-pipeline-dag.png
+├── evidence/          # local-dry-run.txt, vertex-run.md (the Vertex run), vertex-pipeline-graph.png
 ├── tests/             # compile, DAG tasks + dependencies, gate, local runner, Vertex submit (faked)
 ├── Dockerfile         # pipeline submitter + base image of the gate steps
 └── pyproject.toml, uv.lock

@@ -1,11 +1,39 @@
 # BrickedUp: Agentic Brick Building (AC215 Milestone 3)
 
-> **Milestone 3 (branch `milestone3`)**: start at [docs/milestone3/README.md](docs/milestone3/README.md): the Brick Studio
-> engine as `compiler --engine studio`, the program-writing agent (`src/generator`), fine-tuning with W&B and Vertex AI
-> (`src/model-training`), the benchmark harness (`src/model-evaluation`), the Vertex AI pipeline (`src/ml-workflow`),
-> API v1 with logging and metrics, and Cloud Run deployment (`src/deployment/cloudrun`). Why the model changed:
-> [docs/milestone3/WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md). Everything below describes the Milestone 2 base it builds on.
+# Milestone 3: what changed since Milestone 2, and how to run it
 
+Full write-up, requirement checklist and results: [docs/milestone3/README.md](docs/milestone3/README.md). The
+sections after this one describe the Milestone 2 base that Milestone 3 builds on.
+
+**Changes since Milestone 2**
+- `src/compiler`: a second engine, `--engine studio` (the Brick Studio design language: facades, roofs, setting), next
+  to the unchanged `--engine massing`. Why the model changed: [WHY-THE-SHIFT.md](docs/milestone3/WHY-THE-SHIFT.md).
+- `src/generator` (new): an agent that writes building programs and fixes them against the compiler.
+- `src/model-training` (new): training-data builder and LoRA fine-tuning with **W&B**, runnable as a **Vertex AI**
+  custom job.
+- `src/model-evaluation` (new): benchmark harness (validity, score, shape and height error).
+- `src/ml-workflow` (new): a **Vertex AI Pipelines** pipeline (collect, preprocess, train, infer, evaluate, deploy gate).
+- `src/api-service`: versioned API (`POST /api/v1/predict`, `GET /api/v1/models`), structured Cloud Logging, request
+  ids and Prometheus `/metrics`; deployed on **Cloud Run** (`src/deployment/cloudrun`) with monitoring
+  (`src/deployment/monitoring`).
+- `src/frontend-app` (new): a React app with a step-by-step 3D build player, also on Cloud Run.
+
+| Task | How | Evidence |
+|---|---|---|
+| Reproduce training (W&B + Vertex AI) | [src/model-training/vertex/README.md](src/model-training/vertex/README.md): build the trainer image, set `WANDB_API_KEY`, then `uv run --extra vertex python vertex/submit_job.py --machine l4 --config configs/vertex-l4-qwen1.5b.json --dataset spec-v5 --run-name <name>` | [EVIDENCE.md](src/model-training/vertex/EVIDENCE.md), [W&B runs](src/model-training/vertex/evidence/wandb-runs.png), [Vertex jobs](src/model-training/vertex/evidence/vertex-custom-jobs.png) |
+| Deploy the service (Cloud Run) | [src/deployment/cloudrun/README.md](src/deployment/cloudrun/README.md): `deploy.sh` builds, deploys, smoke-tests and can roll back | [evidence](src/deployment/cloudrun/evidence/), [Swagger](docs/milestone3/screenshots/cloudrun-swagger-public.png) |
+| Run the ML pipeline | [src/ml-workflow/README.md](src/ml-workflow/README.md): `make pipeline-compile`, then `ml-workflow run --project ...`; locally `make pipeline-local PIPELINE_ARGS=--dry-run` | [Vertex Pipelines run](src/ml-workflow/evidence/vertex-run.md) |
+| Monitoring | [src/deployment/monitoring/](src/deployment/monitoring/): log-based metrics, dashboard, 4 alert policies, uptime check | [dashboard](docs/milestone3/screenshots/monitoring-dashboard.png), [alerts](docs/milestone3/screenshots/monitoring-alert-policies.png) |
+| Access the API | public at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`); endpoints, formats and examples in [src/api-service/docs/API.md](src/api-service/docs/API.md) | [live predict answering 200](docs/milestone3/screenshots/cloudrun-predict-200.png) |
+
+```bash
+curl -s -X POST https://brickedup-api-ht7p3a5zja-uc.a.run.app/api/v1/predict \
+  -H 'Content-Type: application/json' -d '{"engine": "massing", "building": "esb"}'
+```
+
+Tests: `make test` runs every container's tests inside its image; the API alone: `cd src/api-service && uv run pytest`.
+
+---
 
 A user names a building. An LLM writes a short *massing program* (the building's shape in metres). A
 deterministic **compiler** turns that into a LEGO model: picks a scale to hit a piece budget, tiles the shape
@@ -98,7 +126,7 @@ Prerequisites: Docker with Compose v2. Full setup, including credentials and the
 [src/deployment/README.md](src/deployment/README.md).
 
 ```bash
-git clone <repo> && cd ac215_bricks && git switch milestone2
+git clone <repo> && cd ac215_bricks && git switch milestone3
 cp .env.example .env            # then add ANTHROPIC_API_KEY; put your GCS key at ~/secrets/brickedup-sa.json
 make build                      # builds all four containers
 make run                        # the whole pipeline, one command (below)
