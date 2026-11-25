@@ -20,8 +20,15 @@ else
 fi
 
 mkdir -p "$out" && chmod a+rwx "$out"   # api-service runs as uid 10001
+extra=()
+# generator's brickspec tests load trainer.best_of_n from model-training's source at /model-training
+# (generator/student.py import_trainer), which loads model_evaluation.geometry from the folder next to it.
+# Both stay out of the image so torch does too.
+if [ "$service" = generator ]; then
+  extra=(-v "$PWD/src/model-training:/model-training:ro" -v "$PWD/src/model-evaluation:/model-evaluation:ro")
+fi
 docker run --rm --entrypoint bash \
-  -v "$PWD/.coveragerc:/ci/.coveragerc:ro" -v "$PWD/$out:/out" \
+  -v "$PWD/.coveragerc:/ci/.coveragerc:ro" -v "$PWD/$out:/out" ${extra[@]+"${extra[@]}"} \
   "$image" -c "
     uv pip install --quiet --python \"\$(command -v python)\" pytest-cov &&
     pytest -q -p no:cacheprovider --cov=$package --cov-config=/ci/.coveragerc \
