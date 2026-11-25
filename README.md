@@ -1,4 +1,11 @@
-# BrickedUp: Agentic Brick Building (AC215 Milestone 3)
+# BrickedUp: Agentic Brick Building (AC215 Milestone 4)
+
+[![CI](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml/badge.svg?branch=milestone4)](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml?query=branch%3Amilestone4)
+
+# Milestone 4: what changed since Milestone 3, and how to run it
+
+Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design document:
+[docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md). Test strategy: [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
 # Milestone 3: what changed since Milestone 2, and how to run it
 
