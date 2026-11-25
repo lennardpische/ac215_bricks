@@ -59,3 +59,14 @@ jobs:
       # Builds the service's image and runs pytest + coverage inside it (same image `make up` and Cloud Run use).
       - name: pytest with coverage, inside the ${{ matrix.service }} image
         run: scripts/test-in-docker.sh ${{ matrix.service }} ${{ matrix.package }} ${{ matrix.min-cov }} coverage-out
+      - name: coverage summary
+        if: always()
+        run: |
+          echo "### ${{ matrix.service }} coverage (gate: ${{ matrix.min-cov }}%)" >> "$GITHUB_STEP_SUMMARY"
+          cat coverage-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ matrix.service }}
+          path: coverage-out/coverage.xml
+          if-no-files-found: ignore
