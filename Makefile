@@ -20,7 +20,7 @@ QUERY ?= how do I support a slab that projects past its support
 # Services that have a Dockerfile today. Add yours here when it builds.
 SERVICES := compiler data-collector data-processor api-service frontend-app
 
-.PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app test shell
+.PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app up test shell
 
 build:
 	$(COMPOSE) build $(SERVICES)
@@ -80,6 +80,13 @@ pipeline:              # compile + validate + export in one go, compiler only
 
 app:                   # the web app on http://localhost:3000 and its API on http://localhost:8000 (Elvin)
 	$(COMPOSE) up api-service frontend-app
+
+# Milestone 4: the whole app in one command from a fresh clone (no .env, no data pull, no keys).
+# Builds, starts in the background and waits until every container is healthy.
+up:
+	mkdir -p data
+	$(COMPOSE) up --build --detach --wait api-service frontend-app
+	@echo "App: http://localhost:$${FRONTEND_PORT:-3000}   API: http://localhost:$${API_PORT:-8000}/docs"
 
 test:                  # every container's tests, inside its own image (offline: no API calls, no GCS)
 	$(COMPOSE) run --rm --entrypoint pytest compiler -q
