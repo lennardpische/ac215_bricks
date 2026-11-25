@@ -26,3 +26,13 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - name: ruff (every Python service, config in ruff.toml)
         run: uvx ruff@${{ env.RUFF_VERSION }} check src/ --output-format=github
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend-app/package-lock.json
+      - name: ESLint (frontend)
+        working-directory: src/frontend-app
+        run: |
+          npm ci
+          npm run lint --if-present
