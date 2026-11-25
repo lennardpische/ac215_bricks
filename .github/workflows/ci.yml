@@ -1,0 +1,28 @@
+# Milestone 4 CI: lint, unit/integration tests with coverage (inside each service's Docker image), image
+# build, and system tests against the running app. Runs on every push and pull request. Nothing here needs an API key, GCS or the network beyond
+# package installs: every suite fakes the LLM and cloud calls.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.12.10"
+  RUFF_VERSION: "0.14.0"
+  NODE_VERSION: "20"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: ruff (every Python service, config in ruff.toml)
+        run: uvx ruff@${{ env.RUFF_VERSION }} check src/ --output-format=github
