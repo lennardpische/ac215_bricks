@@ -7,6 +7,17 @@
 Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design document:
 [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md). Test strategy: [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
+**Changes since Milestone 3**
+- **CI on GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every push and pull request:
+  - `lint`: ruff on every Python service ([ruff.toml](ruff.toml)), ESLint on the frontend;
+  - `test`: one job per Python service, pytest with coverage inside that service's Docker image, a coverage table on each job's summary page and
+    `coverage.xml` as an artifact. **The job fails if `api-service` coverage is under 50%**; the rest are reported;
+  - `test-frontend`: Vitest, inside the frontend image build;
+  - `build`: `make build`, every service image;
+  - `system`: `make up` on a clean runner, then real requests to the API and the frontend (health, catalogue, a
+    build of Giza with the frontend's CORS origin, the model file it returns) and the Playwright browser tests.
+- **One command to run the app**: `make up` from a fresh clone, with no `.env`, no data pull and no API keys.
+
 # Milestone 3: what changed since Milestone 2, and how to run it
 
 Full write-up, requirement checklist and results: [docs/milestone3/README.md](docs/milestone3/README.md). The
