@@ -29,6 +29,18 @@ Then open http://localhost:3000 (the app) and http://localhost:8000/docs (the AP
 Docker with Compose v2. The LLM `generate` path stays off unless `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` are in
 `.env` (see `.env.example`).
 
+**Run the tests**
+
+| What | Command |
+|---|---|
+| Lint | `uvx ruff check src/`, and `npm run lint` in `src/frontend-app` |
+| One service's tests with coverage, inside its Docker image (what CI runs) | `scripts/test-in-docker.sh api-service api_service 50` (coverage in `coverage-out/api-service/`) |
+| Every service's tests in its own image | `make test` |
+| The whole app (what CI's `system` job does) | `make up`, then `curl localhost:8000/health` |
+
+Where results are: the Actions tab, one run per push. Each `test (<service>)` job's summary page has its coverage
+table.
+
 # Milestone 3: what changed since Milestone 2, and how to run it
 
 Full write-up, requirement checklist and results: [docs/milestone3/README.md](docs/milestone3/README.md). The
