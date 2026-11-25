@@ -84,7 +84,9 @@ app:                   # the web app on http://localhost:3000 and its API on htt
 # Milestone 4: the whole app in one command from a fresh clone (no .env, no data pull, no keys).
 # Builds, starts in the background and waits until every container is healthy. `make down` stops it.
 up:
-	mkdir -p data
+	@# api-service runs as uid 10001 and writes /data/outputs. On Linux a freshly made ./data belongs to you,
+	@# so the container could not write there; Docker Desktop (macOS) maps ownership and does not need this.
+	mkdir -p data/outputs && chmod a+rwx data/outputs
 	$(COMPOSE) up --build --detach --wait api-service frontend-app
 	@echo "App: http://localhost:$${FRONTEND_PORT:-3000}   API: http://localhost:$${API_PORT:-8000}/docs"
 
