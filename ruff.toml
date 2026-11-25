@@ -1,0 +1,5 @@
+# Lint config for every Python service (src/*/). CI runs `ruff check src/`.
+# Ruff's default rules (pyflakes + pycodestyle errors), minus three style rules our code uses on purpose.
+target-version = "py312"
+line-length = 120
+
