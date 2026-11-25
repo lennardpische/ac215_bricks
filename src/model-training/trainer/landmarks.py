@@ -80,7 +80,6 @@ def main(argv=None) -> int:
     work = Path(tempfile.mkdtemp(prefix="landmarks-"))
     colors = ldraw_colors()
     results = defaultdict(dict)   # key -> label -> {best..., all: [...]}
-    models = {}                   # (key, label) -> (model, row, res)
     try:
         # reference first (its silhouette is the profile the others are compared with)
         ref_prof = {}
