@@ -70,3 +70,13 @@ jobs:
           name: coverage-${{ matrix.service }}
           path: coverage-out/coverage.xml
           if-no-files-found: ignore
+
+  test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The image's first stage runs `npm test` (Vitest) before `npm run build`; a failing test fails the build.
+      - name: Vitest, inside the frontend-app image build
+        run: >
+          docker build --target build --progress plain
+          --build-context engine=src/compiler/studio/engine src/frontend-app
