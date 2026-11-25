@@ -80,3 +80,10 @@ jobs:
         run: >
           docker build --target build --progress plain
           --build-context engine=src/compiler/studio/engine src/frontend-app
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose build (every service with a Dockerfile)
+        run: make build
