@@ -328,7 +328,6 @@ def obelisk(rng: random.Random, i: int) -> Sample:
     y0 = r1(steps * sh)
     p = rng.choice(STONE_PALETTES)
     body = []
-    parts = []
     for k in range(steps):
         sw = r1(w + 2 * sb * (steps - k))
         body.append(f"prism({{ footprint: rect({n(c - sw / 2)}, {n(c - sw / 2)}, {n(sw)}, {n(sw)}), y0: {n(k * sh)}, height: {n(sh)} }}),")
@@ -468,7 +467,7 @@ def ziggurat(rng: random.Random, i: int) -> Sample:
             nt = k
             break
         rows.append(f"  {{ y0: {n(k * th)}, y1: {n((k + 1) * th)}, w: {n(w)}, d: {n(d)} }},")
-    top_w, top_d = W0 - 2 * inset * (nt - 1), D0 - 2 * inset * (nt - 1)
+    top_w = W0 - 2 * inset * (nt - 1)
     Htiers = r1(nt * th)
     tw = r1(max(3, top_w * 0.45))
     tH = r1(rng.uniform(4, 9)) if temple else 0
@@ -577,7 +576,6 @@ def leaning_prism(rng: random.Random, i: int) -> Sample:
     deg = r1(rng.uniform(3, 15))
     axis = rng.choice(["x", "x", "both"]) if not twin else "x"
     t = math.tan(math.radians(deg))
-    off = t * H
     p = rng.choice(PALETTES)
     imports = ["prism", "rect"]
     fac = facade_js(p["body"], base=p["base"], band=p["band"], band_every=rng.choice([None, 12, 16, 24]),
