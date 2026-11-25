@@ -36,3 +36,26 @@ jobs:
         run: |
           npm ci
           npm run lint --if-present
+
+  test:
+    name: test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # min-cov: CI fails under it. Only api-service (the backend) is gated; the rest are reported.
+        # model-training is linted but not tested here: its suites need torch (multi-GB) and run in its image.
+        include:
+          - { service: api-service,      package: api_service,      min-cov: 50 }
+          - { service: compiler,         package: compiler,         min-cov: 0 }
+          - { service: data-collector,   package: data_collector,   min-cov: 0 }
+          - { service: data-processor,   package: data_processor,   min-cov: 0 }
+          - { service: generator,        package: generator,        min-cov: 0 }
+          - { service: ml-workflow,      package: ml_workflow,      min-cov: 0 }
+          - { service: model-evaluation, package: model_evaluation, min-cov: 0 }
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the service's image and runs pytest + coverage inside it (same image `make up` and Cloud Run use).
+      - name: pytest with coverage, inside the ${{ matrix.service }} image
+        run: scripts/test-in-docker.sh ${{ matrix.service }} ${{ matrix.package }} ${{ matrix.min-cov }} coverage-out
