@@ -18,6 +18,17 @@ Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design docu
     build of Giza with the frontend's CORS origin, the model file it returns) and the Playwright browser tests.
 - **One command to run the app**: `make up` from a fresh clone, with no `.env`, no data pull and no API keys.
 
+**Run the app**
+
+```bash
+git clone https://github.com/lennardpische/ac215_bricks && cd ac215_bricks
+make up        # builds and starts chromadb, api-service and frontend-app, waits until all are healthy
+```
+
+Then open http://localhost:3000 (the app) and http://localhost:8000/docs (the API). `make down` stops it. Needs only
+Docker with Compose v2. The LLM `generate` path stays off unless `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` are in
+`.env` (see `.env.example`).
+
 # Milestone 3: what changed since Milestone 2, and how to run it
 
 Full write-up, requirement checklist and results: [docs/milestone3/README.md](docs/milestone3/README.md). The
