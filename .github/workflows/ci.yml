@@ -109,3 +109,18 @@ jobs:
             -d '{"building": "giza", "target": 100}' | tee predict.json | grep -q '"valid":true'
           grep -qi '^access-control-allow-origin: http://localhost:3000' headers.txt
           curl -fsS -o /dev/null "http://localhost:8000$(python3 -c 'import json; print(json.load(open("predict.json"))["files"]["model"])')"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend-app/package-lock.json
+      - name: end-to-end browser tests (Playwright, when present)
+        working-directory: src/frontend-app
+        run: |
+          npm ci
+          if npm run | grep -q 'test:e2e'; then
+            npx playwright install --with-deps chromium
+            npm run test:e2e
+          else
+            echo "no test:e2e script yet; smoke test above is the system test"
+          fi
