@@ -124,3 +124,9 @@ jobs:
           else
             echo "no test:e2e script yet; smoke test above is the system test"
           fi
+      - name: container logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: make down
+        if: always()
+        run: make down
