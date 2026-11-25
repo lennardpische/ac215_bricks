@@ -15,7 +15,8 @@ if [ "$service" = ml-workflow ]; then
 else
   # compose supplies the extra build contexts (compiler, generator); --profile jobs includes generator etc.
   docker compose --profile jobs build "$service"
-  docker tag "$(docker compose --profile jobs config --images "$service")" "$image"
+  # config --images also lists dependencies (chromadb); keep the one built for this service
+  docker tag "$(docker compose --profile jobs config --images "$service" | grep -- "-$service\$")" "$image"
 fi
 
 mkdir -p "$out" && chmod a+rwx "$out"   # api-service runs as uid 10001
