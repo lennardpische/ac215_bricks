@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import shutil
 import statistics as st
 import sys
@@ -24,7 +23,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .best_of_n import compile_candidate
-from .render import _panel, ldraw_colors, render_model
+from .render import _panel, ldraw_colors
 
 ALIASES = {"brandenburg-gate": "brandenburg"}
 
