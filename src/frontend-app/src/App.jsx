@@ -22,7 +22,7 @@ function linkedBuild() {
 
 // What the page is doing while a build is in flight, for the message over the 3D view.
 const PHASES = {
-  compiling: "Compiling… a studio landmark takes a few seconds the first time; repeats come from the cache.",
+  compiling: "Compiling… the first build of a model takes a few seconds; repeats come from the cache.",
   generating: "Generating…",
   loading: "Downloading the model…",
   drawing: "Drawing the parts…",
@@ -79,7 +79,11 @@ export default function App() {
     if (!models || !want) return;
     linked.current = null;
     const known = models.engines[want.engine]?.programs?.some(p => p.key === want.building);
-    if (!known) { setBuildError(new Error(`The link asks for ${want.engine} building "${want.building}", which this API does not have.`)); return; }
+    if (!known) {
+      setBuildError(Object.assign(new Error(`The link asks for ${want.engine} building "${want.building}", which this API does not have.`),
+                                  { title: "Can't open this link" }));
+      return;
+    }
     setChoice({ engine: want.engine, building: want.building, target: want.target });
     build(want, want.step);
     // Runs once, when the catalogue arrives; build() is a plain function redefined every render.
@@ -133,7 +137,8 @@ export default function App() {
       setScene(built);
     } catch (err) {
       setResult(null);
-      if (!isCancelled(err)) setBuildError(err);   // a cancel is the user's choice, not an error
+      // A cancel is the user's choice, not an error.
+      if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
@@ -208,12 +213,12 @@ export default function App() {
                            generating={generating} busy={busy} />
           </div>
         )}
-        <section className="panel stage">
+        {(models || !loadError) && <section className="panel stage">
           {result && !busy && <h2 className="model-title">{result.name}</h2>}
           {buildError && (
             <div className="error build-error" role="alert">
               <div className="build-error-head">
-                <strong>Build failed</strong>
+                <strong>{buildError.title ?? "Build failed"}</strong>
                 <button type="button" onClick={() => setBuildError(null)}>Dismiss</button>
               </div>
               <p>{buildError.message}</p>
@@ -223,7 +228,7 @@ export default function App() {
           )}
           <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
           {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
-        </section>
+        </section>}
         {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
       </main>
     </div>

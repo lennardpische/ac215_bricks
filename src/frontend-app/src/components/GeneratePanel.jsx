@@ -16,9 +16,10 @@ export default function GeneratePanel({ enabled, reason, engines, name, engine, 
           onSubmit={e => { e.preventDefault(); if (ready) onGenerate(); }}>
       <h2>Any building</h2>
       {!enabled && (
-        <p className="muted small" role="note">
-          Generating is off on this API{reason ? `: ${reason}` : "."} The catalogue above still works.
-        </p>
+        <div className="muted small" role="note">
+          <p>Generating is off on this API. The catalogue above still works.</p>
+          {reason && <details><summary>Why?</summary>{reason}</details>}
+        </div>
       )}
 
       <label htmlFor="gen-name">Building name</label>

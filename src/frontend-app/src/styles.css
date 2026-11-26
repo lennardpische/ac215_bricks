@@ -118,3 +118,5 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 button.primary.secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
 .generate .hint { margin: 8px 0 0; }
 .generate [role="note"] { margin: 0 0 4px; }
+.generate [role="note"] p { margin: 0 0 4px; }
+.generate summary { cursor: pointer; }

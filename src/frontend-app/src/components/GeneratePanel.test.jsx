@@ -57,7 +57,9 @@ describe("GeneratePanel", () => {
 
   it("explains why when generate is off on this API", () => {
     renderPanel({ enabled: false, reason: "set ENABLE_GENERATE=1; it calls a paid LLM", name: "Lowell House" });
-    expect(screen.getByRole("note")).toHaveTextContent("Generating is off on this API: set ENABLE_GENERATE=1; it calls a paid LLM");
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("Generating is off on this API. The catalogue above still works.");
+    expect(note).toHaveTextContent("Why?set ENABLE_GENERATE=1; it calls a paid LLM");   // the reason, folded under "Why?"
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
     expect(screen.getByLabelText("Building name")).toBeDisabled();
   });

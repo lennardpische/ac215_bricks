@@ -48,6 +48,7 @@ describe("App", () => {
     expect(await screen.findByText(/Cannot reach the API at http:\/\/localhost:8000/)).toBeInTheDocument();
     expect(screen.getByText("API unreachable")).toBeInTheDocument();
     expect(screen.queryByLabelText("Landmark")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("viewer")).not.toBeInTheDocument();   // no empty 3D panel under the message
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByLabelText("Landmark")).toBeInTheDocument();
@@ -134,7 +135,9 @@ describe("App", () => {
   it("opens a linked build, and says so when the link names an unknown building", async () => {
     window.history.replaceState(null, "", "/?engine=studio&building=nowhere");
     render(<App />);
-    expect(await screen.findByRole("alert")).toHaveTextContent('studio building "nowhere", which this API does not have');
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Can't open this link");
+    expect(alert).toHaveTextContent('studio building "nowhere", which this API does not have');
     expect(api.predict).not.toHaveBeenCalled();
   });
 
@@ -207,6 +210,7 @@ describe("App: generating a building", () => {
     await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
     await userEvent.click(p.getByRole("button", { name: "Generate" }));
     const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Generation failed");
     expect(alert).toHaveTextContent("generator exited with 1");
     expect(alert).toHaveTextContent("anthropic: overloaded");
   });
