@@ -61,6 +61,8 @@ export default function App() {
     if (!known) { setBuildError(new Error(`The link asks for ${want.engine} building "${want.building}", which this API does not have.`)); return; }
     setChoice({ engine: want.engine, building: want.building, target: want.target });
     build(want, want.step);
+    // Runs once, when the catalogue arrives; build() is a plain function redefined every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [models]);
 
   async function build(request = choice, openAt = null) {
@@ -133,7 +135,7 @@ export default function App() {
           {buildError && (
             <div className="error" role="alert">
               <p>{buildError.message}</p>
-              {buildError.requestId && <p className="muted small">Request id {buildError.requestId} (search it in the API's logs)</p>}
+              {buildError.requestId && <p className="muted small">Request id {buildError.requestId} (search for it in the API logs)</p>}
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}

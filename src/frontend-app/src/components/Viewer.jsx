@@ -12,6 +12,8 @@ export default function Viewer({ scene, step, message, onStage }) {
     if (import.meta.env.DEV) window.__brickStage = stage.current;   // for poking at it from the console in dev
     onStage?.(stage.current);      // the page uses it for "download a render"
     return () => { onStage?.(null); stage.current.dispose(); };
+    // The stage is created once per mount; a new onStage callback each render must not rebuild it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
