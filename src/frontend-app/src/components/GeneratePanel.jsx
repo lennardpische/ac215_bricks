@@ -30,10 +30,12 @@ export default function GeneratePanel({ enabled, reason, engines, name, engine, 
         {engines.map(key => <option key={key} value={key}>{GENERATE_ENGINES[key] ?? key}</option>)}
       </select>
 
+      {/* Separate keys: React must not turn the clicked Cancel button into the submit button while the click is
+          still being handled, or the click would also submit the form and start a new generation. */}
       {generating ? (
-        <button type="button" className="primary secondary" onClick={onCancel}>Cancel</button>
+        <button key="cancel" type="button" className="primary secondary" onClick={onCancel}>Cancel</button>
       ) : (
-        <button type="submit" className="primary" disabled={!ready}>Generate</button>
+        <button key="generate" type="submit" className="primary" disabled={!ready}>Generate</button>
       )}
       {enabled && <p className="muted small hint">An AI agent designs it, then the compiler builds it. Takes about a minute.</p>}
     </form>

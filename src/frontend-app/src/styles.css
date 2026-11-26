@@ -111,7 +111,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
-.elapsed { font-variant-numeric: tabular-nums; }
+.elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .sidebar { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .picker input[type="text"] { box-sizing: border-box; }
