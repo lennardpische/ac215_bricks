@@ -17,6 +17,7 @@ export default function Summary({ result, onRender }) {
       <div className={`status ${v.valid ? "ok" : "bad"}`}>{v.valid ? "Valid: buildable" : "Invalid"}</div>
 
       <dl>
+        {result.mode === "generate" && <><dt>Designed by</dt><dd>AI agent</dd></>}
         <dt>Pieces</dt><dd>{result.pieces.toLocaleString()}</dd>
         {result.scale && <><dt>Scale</dt><dd>{result.scale}</dd></>}
         {result.engine === "massing" && <><dt>Dropped cells</dt><dd className={result.dropped_cells ? "warn" : ""}>{result.dropped_cells}</dd></>}
@@ -34,6 +35,12 @@ export default function Summary({ result, onRender }) {
       <div className="downloads">
         <a className="button" href={apiUrl(result.files.ldr)} download>LDraw model (.ldr)</a>
         <a className="button" href={apiUrl(result.files.parts)} download>Parts list (.csv)</a>
+        {result.program_source && (
+          <a className="button" download={`${result.key ?? "program"}.js`}
+             href={`data:text/javascript;charset=utf-8,${encodeURIComponent(result.program_source)}`}>
+            The agent&apos;s program (.js)
+          </a>
+        )}
         {onRender && <button type="button" className="button" onClick={onRender}>Render of this view (.png)</button>}
       </div>
       <p className="muted small">

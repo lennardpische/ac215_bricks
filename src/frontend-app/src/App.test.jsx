@@ -1,6 +1,6 @@
 // The page as a whole, with the API client and the 3D parts replaced: what the user sees while connecting,
 // building, and when something goes wrong.
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api.js";
@@ -39,7 +39,7 @@ describe("App", () => {
     render(<App />);
     expect(screen.getByRole("status")).toHaveTextContent("Connecting to the API…");
     expect(await screen.findByText("API online")).toBeInTheDocument();
-    expect(screen.getByTestId("viewer")).toHaveTextContent("Pick a building and press Build.");
+    expect(screen.getByTestId("viewer")).toHaveTextContent("Pick a building and press Build");
   });
 
   it("shows why the API can't be reached, and retries", async () => {
@@ -93,7 +93,8 @@ describe("App", () => {
   it("sends the piece budget for massing builds only", async () => {
     api.predict.mockResolvedValue(result());
     render(<App />);
-    await userEvent.selectOptions(await screen.findByLabelText("Engine"), "massing");
+    const catalogue = within(await screen.findByRole("form", { name: "Build from the catalogue" }));
+    await userEvent.selectOptions(catalogue.getByLabelText("Engine"), "massing");
     await chooseAndBuild("giza");
     await screen.findByRole("heading", { name: "Pyramids of Giza" });
     expect(api.predict).toHaveBeenCalledWith({ engine: "massing", building: "giza", target: 1500 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getFile, getHealth, getModels, predict } from "./api.js";
+import { generate, getFile, getHealth, getModels, isCancelled, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
+import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
@@ -22,9 +23,20 @@ function linkedBuild() {
 // What the page is doing while a build is in flight, for the message over the 3D view.
 const PHASES = {
   compiling: "Compiling… a studio landmark takes a few seconds the first time; repeats come from the cache.",
+  generating: "Generating…",
   loading: "Downloading the model…",
   drawing: "Drawing the parts…",
 };
+
+// While generating, the job's stage says more than "Generating…" (GET /api/v1/jobs/{id}).
+function generatingText(name, job) {
+  const stage = {
+    queued: "Waiting for a free slot on the API…",
+    generating: `Designing ${name}: the agent is writing a brick program…`,
+    compiling: `Compiling the program for ${name}…`,
+  }[job?.status === "queued" ? "queued" : job?.stage] ?? `Generating ${name}…`;
+  return job?.message ? `${stage} ${job.message}` : stage;
+}
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -38,7 +50,10 @@ export default function App() {
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
+  const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
+  const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
+  const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
   const [connecting, setConnecting] = useState(false);
@@ -71,16 +86,35 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [models]);
 
-  async function build(request = choice, openAt = null) {
+  // A catalogue building: one POST /predict.
+  function build(request = choice, openAt = null) {
+    const body = { engine: request.engine, building: request.building };
+    if (request.engine === "massing") body.target = request.target;
+    return show("compiling", () => predict(body), openAt);
+  }
+
+  // Any building: a job on the API that the page polls until the agent and the compiler are done.
+  function generateBuilding() {
+    const control = new AbortController();
+    cancelGeneration.current = control;
+    const name = gen.name.trim();
+    setJob({ status: "queued", name });
+    return show("generating", () => generate({ name, engine: genEngine }, {
+      signal: control.signal,
+      onUpdate: update => setJob({ ...update, name }),
+    }));
+  }
+
+  // Get a summary from the API, then download, convert and draw its model. Shared by both ways of building.
+  async function show(firstPhase, getSummary, openAt = null) {
     setBuildError(null);
+    setResult(null);
     setScene(null);
     setModel(null);
     setStartedAt(Date.now());
     try {
-      setPhase("compiling");
-      const body = { engine: request.engine, building: request.building };
-      if (request.engine === "massing") body.target = request.target;
-      const summary = await predict(body);
+      setPhase(firstPhase);
+      const summary = await getSummary();
       setResult(summary);
       // The summary has the scores; the parts themselves are in model.json (a few MB for a studio landmark).
       setPhase("loading");
@@ -99,9 +133,11 @@ export default function App() {
       setScene(built);
     } catch (err) {
       setResult(null);
-      setBuildError(err);
+      if (!isCancelled(err)) setBuildError(err);   // a cancel is the user's choice, not an error
     } finally {
       setPhase(null);
+      setJob(null);
+      cancelGeneration.current = null;
     }
   }
 
@@ -116,10 +152,18 @@ export default function App() {
   // Engines this deployment can actually build from: available and with at least one building.
   const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
+  const generating = job !== null;
+  // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
+  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
+    key === "brickspec" ? health?.engines?.brickspec : models.engines[key]?.available) : [];
+  const genEngine = genEngines.includes(gen.engine) ? gen.engine : genEngines[0];
   let message = null;
-  if (busy) message = <Loading key="build" text={PHASES[phase]} since={startedAt} />;
+  if (busy) {
+    const text = phase === "generating" ? generatingText(job?.name ?? gen.name, job) : PHASES[phase];
+    message = <Loading key="build" text={text} since={startedAt} />;
+  }
   else if (!models && !loadError) message = <Loading key="connect" text="Connecting to the API…" />;
-  else if (!result && !buildError && buildable.length > 0) message = "Pick a building and press Build.";
+  else if (!result && !buildError && buildable.length > 0) message = "Pick a building and press Build, or name any building to generate it.";
 
   return (
     <div className="app">
@@ -150,10 +194,19 @@ export default function App() {
             </ul>
           </div>
         )}
-        {models && buildable.length > 0 && (
-          <Picker models={models} {...choice} busy={busy}
-                  onChange={change => setChoice(c => ({ ...c, ...change }))}
-                  onBuild={() => build()} />
+        {models && (
+          <div className="sidebar">
+            {buildable.length > 0 && (
+              <Picker models={models} {...choice} busy={busy}
+                      onChange={change => setChoice(c => ({ ...c, ...change }))}
+                      onBuild={() => build()} />
+            )}
+            <GeneratePanel enabled={Boolean(models.modes?.generate) && genEngines.length > 0}
+                           reason={health?.generate_reason} engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+                           onChange={change => setGen(g => ({ ...g, ...change }))}
+                           onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
+                           generating={generating} busy={busy} />
+          </div>
         )}
         <section className="panel stage">
           {result && !busy && <h2 className="model-title">{result.name}</h2>}
