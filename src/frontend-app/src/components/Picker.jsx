@@ -17,7 +17,7 @@ export default function Picker({ models, engine, building, target, onChange, onB
 
   return (
     <form className="panel picker" onSubmit={e => { e.preventDefault(); onBuild(); }}>
-      <h2>Building</h2>
+      <h2>From the catalogue</h2>
 
       <label htmlFor="engine">Engine</label>
       <select id="engine" value={engine} onChange={e => onChange({ engine: e.target.value, building: "" })}>
