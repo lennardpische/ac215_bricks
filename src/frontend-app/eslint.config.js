@@ -6,7 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist/", "node_modules/", "public/config.js"] },
+  { ignores: ["dist/", "node_modules/", "public/config.js", "playwright-report/", "test-results/"] },
   js.configs.recommended,
   {
     files: ["**/*.{js,jsx}"],
@@ -27,8 +27,8 @@ export default [
     },
   },
   {
-    // Node-side files: the Vite and ESLint configs.
-    files: ["*.config.js"],
+    // Node-side files: the Vite, ESLint and Playwright configs, and the Playwright tests.
+    files: ["*.config.js", "e2e/**/*.js"],
     languageOptions: { globals: { ...globals.node } },
   },
 ];

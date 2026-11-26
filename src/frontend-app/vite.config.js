@@ -18,5 +18,6 @@ export default defineConfig({
     // The viewer and API-client tests run in plain Node; component tests (src/components, App) need a DOM.
     environmentMatchGlobs: [["src/components/**", "jsdom"], ["src/App.test.jsx", "jsdom"]],
     setupFiles: ["src/test/setup.js"],
+    include: ["src/**/*.test.{js,jsx}"],    // e2e/ is Playwright's (npm run test:e2e), not Vitest's
   },
 });
