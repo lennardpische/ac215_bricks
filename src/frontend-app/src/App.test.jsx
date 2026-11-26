@@ -9,7 +9,7 @@ import { health, models, result } from "./test/fixtures.js";
 
 vi.mock("./api.js", async importOriginal => ({
   ...(await importOriginal()),
-  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(),
+  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(),
 }));
 // WebGL is not available in jsdom: the viewer shows its message only, the player and scene builder are stubs.
 vi.mock("./components/Viewer.jsx", () => ({
@@ -137,4 +137,86 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent('studio building "nowhere", which this API does not have');
     expect(api.predict).not.toHaveBeenCalled();
   });
+
 });
+
+describe("App: generating a building", () => {
+  const generated = () => result({ engine: "studio", mode: "generate", key: "lowell-house", name: "Lowell House",
+                                   run_id: "v1-studio-g-lowell-house-1", program_source: "module.exports = {}" });
+  const generateOn = () => api.getModels.mockResolvedValue(models({ modes: { catalogue: true, program: true, generate: true } }));
+  const panel = async () => within(await screen.findByRole("form", { name: "Generate a building" }));
+
+  it("is off, with the API's reason, when this deployment has no generator", async () => {
+    render(<App />);
+    expect((await panel()).getByRole("note")).toHaveTextContent("mode=generate is turned off");
+    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+  });
+
+  it("generates a named building, shows each stage, then opens it like a catalogue build", async () => {
+    generateOn();
+    let report, finish;
+    api.generate.mockImplementation((body, { onUpdate }) => {
+      report = onUpdate;
+      return new Promise(resolve => { finish = resolve; });
+    });
+    render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "  Lowell House ");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+
+    expect(api.generate).toHaveBeenCalledWith({ name: "Lowell House", engine: "studio" }, expect.anything());
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for a free slot");
+    report({ status: "running", stage: "generating", message: "Critique round 2 of 3" });
+    expect(await screen.findByRole("status")).toHaveTextContent("Designing Lowell House: the agent is writing a brick program… Critique round 2 of 3");
+    report({ status: "running", stage: "compiling" });
+    expect(await screen.findByRole("status")).toHaveTextContent("Compiling the program for Lowell House");
+    // The catalogue build waits while a generation runs.
+    expect(screen.getByRole("button", { name: "Building…" })).toBeDisabled();
+
+    finish(generated());
+    expect(await screen.findByRole("heading", { name: "Lowell House" })).toBeInTheDocument();
+    expect(screen.getByText("AI agent")).toBeInTheDocument();
+    expect(screen.getByText("The agent's program (.js)")).toHaveAttribute("download", "lowell-house.js");
+    expect(screen.getByTestId("player")).toBeInTheDocument();
+    expect(api.getFile).toHaveBeenCalledWith(generated().files.model);
+  });
+
+  it("cancels: the job is aborted and no error is shown", async () => {
+    generateOn();
+    let signal;
+    api.generate.mockImplementation((body, options) => {
+      signal = options.signal;
+      return new Promise((_, reject) => signal.addEventListener("abort", () =>
+        reject(Object.assign(new Error("Generation cancelled"), { name: "AbortError" }))));
+    });
+    render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    await userEvent.click(p.getByRole("button", { name: "Cancel" }));
+    expect(signal.aborted).toBe(true);
+    expect(await p.findByRole("button", { name: "Generate" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows a failed generation's message and log", async () => {
+    generateOn();
+    api.generate.mockRejectedValue(new api.ApiError("generator exited with 1", 502, "anthropic: overloaded"));
+    render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("generator exited with 1");
+    expect(alert).toHaveTextContent("anthropic: overloaded");
+  });
+
+  it("offers the student model only when the API has it", async () => {
+    generateOn();
+    api.getHealth.mockResolvedValue(health({ engines: { massing: true, studio: true, brickspec: true } }));
+    render(<App />);
+    const engines = [...(await panel()).getByLabelText("Engine").options].map(o => o.value);
+    expect(engines).toEqual(["studio", "massing", "brickspec"]);
+  });
+});
+
