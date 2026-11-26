@@ -14,4 +14,9 @@ export default defineConfig({
   resolve: { alias: { "@engine": ENGINE_DIR } },
   server: { port: 3000, strictPort: true, fs: { allow: [".", ENGINE_DIR] } },
   preview: { port: 3000, strictPort: true },
+  test: {
+    // The viewer and API-client tests run in plain Node; component tests (src/components, App) need a DOM.
+    environmentMatchGlobs: [["src/components/**", "jsdom"], ["src/App.test.jsx", "jsdom"]],
+    setupFiles: ["src/test/setup.js"],
+  },
 });
