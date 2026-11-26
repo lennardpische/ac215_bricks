@@ -38,7 +38,7 @@ h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacin
 .topbar { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; flex-wrap: wrap; }
 .tagline, .muted { color: var(--muted); }
 .layout { padding: 0 20px 20px; display: grid; grid-template-columns: 280px 1fr 260px; gap: 12px; align-items: start; }
-.stage { min-height: 420px; display: flex; flex-direction: column; gap: 8px; }
+.stage { min-height: 420px; display: flex; flex-direction: column; gap: 8px; grid-column: 2; }
 .viewer { position: relative; height: 560px; background: var(--viewer); border-radius: 6px; overflow: hidden; }
 .viewer canvas { display: block; width: 100%; height: 100%; }
 .viewer-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none;
@@ -81,6 +81,7 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; padding: 0 16px 16px; }
+  .stage { grid-column: 1; }
 }
 
 .player { display: grid; gap: 8px; }
