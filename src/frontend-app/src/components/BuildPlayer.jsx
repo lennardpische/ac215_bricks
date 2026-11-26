@@ -46,13 +46,13 @@ export default function BuildPlayer({ model, step, onStep }) {
   return (
     <div className="player">
       <div className="player-controls">
-        <button title="Start (empty)" onClick={pause(() => go(0))}>⏮</button>
-        <button title="Previous section (shift+←)" onClick={pause(() => go(prevBoundary(secs, step)))}>«</button>
-        <button title="Previous step (←)" onClick={pause(() => go(step - 1))}>‹</button>
+        <button title="Start (empty)" aria-label="Start" onClick={pause(() => go(0))}>⏮</button>
+        <button title="Previous section (shift+←)" aria-label="Previous section" onClick={pause(() => go(prevBoundary(secs, step)))}>«</button>
+        <button title="Previous step (←)" aria-label="Previous step" onClick={pause(() => go(step - 1))}>‹</button>
         <button className="play" title="Play / pause (space)" onClick={togglePlay}>{playing ? "Pause" : step >= total ? "Replay" : "Play"}</button>
-        <button title="Next step (→)" onClick={pause(() => go(step + 1))}>›</button>
-        <button title="Next section (shift+→)" onClick={pause(() => go(nextBoundary(secs, step, total)))}>»</button>
-        <button title="Finished model" onClick={pause(() => go(total))}>⏭</button>
+        <button title="Next step (→)" aria-label="Next step" onClick={pause(() => go(step + 1))}>›</button>
+        <button title="Next section (shift+→)" aria-label="Next section" onClick={pause(() => go(nextBoundary(secs, step, total)))}>»</button>
+        <button title="Finished model" aria-label="Finished model" onClick={pause(() => go(total))}>⏭</button>
         <label className="speed">
           <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Speed">
             {SPEEDS.map(s => <option key={s} value={s}>{s} step{s > 1 ? "s" : ""}/s</option>)}

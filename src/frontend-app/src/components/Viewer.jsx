@@ -32,7 +32,8 @@ export default function Viewer({ scene, step, message, onStage }) {
   }, [scene, step]);
 
   return (
-    <div className="viewer" ref={holder}>
+    // data-steps: the shown model's step count, for the system tests (and anyone inspecting the page).
+    <div className="viewer" ref={holder} data-steps={scene?.total ?? ""}>
       {message && <div className="viewer-msg">{message}</div>}
     </div>
   );

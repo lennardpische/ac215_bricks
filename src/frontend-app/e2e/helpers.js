@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 
 // A small, quick build: the Giza massing model at a 100-piece budget (the same one CI's smoke test compiles).
-export const QUICK = { engine: "massing", building: "giza", target: 100, name: "Pyramids of Giza" };
+export const QUICK = { engine: "massing", building: "giza", target: 100, name: "Great Pyramid of Giza" };
 
 export async function openApp(page, path = "/") {
   await page.goto(path);
