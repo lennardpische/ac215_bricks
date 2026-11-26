@@ -9,7 +9,7 @@ export default [
   { ignores: ["dist/", "node_modules/", "public/config.js", "playwright-report/", "test-results/"] },
   js.configs.recommended,
   {
-    files: ["**/*.{js,jsx}"],
+    files: ["**/*.{js,jsx,mjs}"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
@@ -27,8 +27,8 @@ export default [
     },
   },
   {
-    // Node-side files: the Vite, ESLint and Playwright configs, and the Playwright tests.
-    files: ["*.config.js", "e2e/**/*.js"],
+    // Node-side files: the Vite, ESLint and Playwright configs, and the Playwright tests and scripts.
+    files: ["*.config.js", "e2e/**/*.js", "scripts/**/*.mjs"],
     languageOptions: { globals: { ...globals.node } },
   },
 ];

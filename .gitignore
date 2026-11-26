@@ -116,6 +116,8 @@ yarn-error.log*
 playwright-report/
 test-results/
 blob-report/
+# demo-GIF frames from src/frontend-app/scripts/capture-docs.mjs (the GIF is committed, not its frames)
+docs/milestone4/screenshots/frames/
 .pnp.*
 .yarn/
 dist/
