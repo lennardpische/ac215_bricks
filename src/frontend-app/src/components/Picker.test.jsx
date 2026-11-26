@@ -33,6 +33,13 @@ describe("Picker", () => {
       ["Choose a building…", "Harvard Hall (Cambridge)", "CCTV Headquarters"]);
   });
 
+  it("says so when the chosen engine has no buildings", () => {
+    const m = models();
+    m.engines.studio.programs = [];
+    render(<Picker models={m} engine="studio" building="" target={1500} onChange={() => {}} onBuild={() => {}} />);
+    expect(screen.getByText("This API has no Brick Studio (detailed) buildings.")).toBeInTheDocument();
+  });
+
   it("switching engine clears the building", async () => {
     const { onChange } = renderPicker({ building: "harvard-hall" });
     await userEvent.selectOptions(screen.getByLabelText("Engine"), "massing");

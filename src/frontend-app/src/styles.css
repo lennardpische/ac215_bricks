@@ -96,3 +96,11 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); display: inline-block; }
 .downloads .button { width: 100%; text-align: left; font: inherit; }
 .panel.error button { margin-top: 8px; }
+.notice { grid-column: 1 / -1; }
+.notice p { margin: 0 0 6px; }
+.notice h2 { color: inherit; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px;
+  background: var(--bg); border-radius: 4px; color: var(--text); }
+.build-error { border: 1px solid var(--bad); border-radius: 6px; padding: 10px 12px; }
+.build-error p { margin: 6px 0 0; }
+.build-error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

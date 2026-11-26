@@ -39,15 +39,19 @@ export default function App() {
   const stage = useRef(null);                     // the 3D stage, for "download a render"
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
+  const [connecting, setConnecting] = useState(false);
   const connect = useCallback(() => {
-    setLoadError(null);
+    // The error panel stays up (with "Retrying…") until an answer arrives.
+    setConnecting(true);
     Promise.all([getHealth(), getModels()])
       .then(([h, m]) => {
+        setLoadError(null);
         setHealth(h);
         setModels(m);
         if (!m.engines.studio?.available) setChoice(c => ({ ...c, engine: "massing" }));
       })
-      .catch(err => setLoadError(err.message));
+      .catch(err => setLoadError(err.message))
+      .finally(() => setConnecting(false));
   }, []);
   useEffect(connect, [connect]);
 
@@ -106,6 +110,8 @@ export default function App() {
     link.click();
   }
 
+  // Engines this deployment can actually build from: available and with at least one building.
+  const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
   let message = null;
   if (busy) message = PHASES[phase];
@@ -120,12 +126,27 @@ export default function App() {
       </header>
       <main className="layout">
         {loadError && (
-          <div className="panel error">
+          <div className="panel error notice" role="alert">
+            <h2>Can&apos;t reach the API</h2>
             <p>{loadError}</p>
-            <button type="button" onClick={connect}>Retry</button>
+            <p className="muted small">
+              Is api-service running? From the repo root, <code>make up</code> starts it with the frontend. Then retry.
+            </p>
+            <button type="button" onClick={connect} disabled={connecting}>{connecting ? "Retrying…" : "Retry"}</button>
           </div>
         )}
-        {models && (
+        {models && buildable.length === 0 && (
+          <div className="panel notice" role="status">
+            <h2>Nothing to build</h2>
+            <p>This API answered, but it has no buildings it can compile.</p>
+            <ul className="messages">
+              {Object.entries(models.engines).map(([key, e]) => (
+                <li key={key}>{key}: {e.available ? "no buildings in its catalogue" : (e.reason ?? "not available")}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {models && buildable.length > 0 && (
           <Picker models={models} {...choice} busy={busy}
                   onChange={change => setChoice(c => ({ ...c, ...change }))}
                   onBuild={() => build()} />
@@ -133,7 +154,11 @@ export default function App() {
         <section className="panel stage">
           {result && !busy && <h2 className="model-title">{result.name}</h2>}
           {buildError && (
-            <div className="error" role="alert">
+            <div className="error build-error" role="alert">
+              <div className="build-error-head">
+                <strong>Build failed</strong>
+                <button type="button" onClick={() => setBuildError(null)}>Dismiss</button>
+              </div>
               <p>{buildError.message}</p>
               {buildError.requestId && <p className="muted small">Request id {buildError.requestId} (search for it in the API logs)</p>}
               {buildError.log && <pre className="log">{buildError.log}</pre>}

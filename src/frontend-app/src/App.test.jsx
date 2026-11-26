@@ -53,6 +53,31 @@ describe("App", () => {
     expect(screen.queryByText(/Cannot reach the API/)).not.toBeInTheDocument();
   });
 
+  it("says what to do while the API is down, and that it is retrying", async () => {
+    api.getHealth.mockRejectedValueOnce(new api.ApiError("Cannot reach the API", 0));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Can't reach the API" })).toBeInTheDocument();
+    expect(screen.getByText("make up")).toBeInTheDocument();
+    let answer;
+    api.getHealth.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("button", { name: "Retrying…" })).toBeDisabled();
+    answer(health());
+    expect(await screen.findByLabelText("Landmark")).toBeInTheDocument();
+  });
+
+  it("explains an API with nothing to build instead of an empty form", async () => {
+    const m = models();
+    m.engines.studio = { available: false, reason: "the installed compiler has no --engine studio", programs: [] };
+    m.engines.massing.programs = [];
+    api.getModels.mockResolvedValue(m);
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Nothing to build" })).toBeInTheDocument();
+    expect(screen.getByText("studio: the installed compiler has no --engine studio")).toBeInTheDocument();
+    expect(screen.getByText("massing: no buildings in its catalogue")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Landmark")).not.toBeInTheDocument();
+  });
+
   it("builds the chosen building and shows its summary and player", async () => {
     api.predict.mockResolvedValue(studioResult());
     render(<App />);
@@ -82,6 +107,15 @@ describe("App", () => {
     expect(alert).toHaveTextContent("Request id req-9");
     expect(alert).toHaveTextContent("Error: wall at z=12 floats");
     expect(screen.queryByText("Valid: buildable")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the API's answer for a building it does not know", async () => {
+    api.predict.mockRejectedValue(new api.ApiError("unknown building 'harvard-hall' for engine studio", 404));
+    render(<App />);
+    await chooseAndBuild();
+    expect(await screen.findByRole("alert")).toHaveTextContent("unknown building 'harvard-hall' for engine studio");
   });
 
   it("shows the progress message while a build is running", async () => {

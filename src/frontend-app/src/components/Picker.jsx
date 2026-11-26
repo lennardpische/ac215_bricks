@@ -31,6 +31,7 @@ export default function Picker({ models, engine, building, target, onChange, onB
           <option key={p.key} value={p.key}>{p.city ? `${p.name} (${p.city})` : p.name}</option>
         ))}
       </select>
+      {programs.length === 0 && <p className="muted small">This API has no {ENGINE_LABELS[engine] ?? engine} buildings.</p>}
 
       {/* Only massing takes a budget: studio programs are full landmark sets designed at a fixed scale. */}
       {engine === "massing" && (
