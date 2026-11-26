@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getFile, getHealth, getModels, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
+import Loading from "./components/Loading.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
@@ -36,6 +37,7 @@ export default function App() {
   const [step, setStep] = useState(null);         // build player position: steps done (scene.total = finished)
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
+  const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
   const stage = useRef(null);                     // the 3D stage, for "download a render"
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
@@ -73,6 +75,7 @@ export default function App() {
     setBuildError(null);
     setScene(null);
     setModel(null);
+    setStartedAt(Date.now());
     try {
       setPhase("compiling");
       const body = { engine: request.engine, building: request.building };
@@ -114,8 +117,9 @@ export default function App() {
   const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
   let message = null;
-  if (busy) message = PHASES[phase];
-  else if (!result && !buildError) message = models ? "Pick a building and press Build." : null;
+  if (busy) message = <Loading key="build" text={PHASES[phase]} since={startedAt} />;
+  else if (!models && !loadError) message = <Loading key="connect" text="Connecting to the API…" />;
+  else if (!result && !buildError && buildable.length > 0) message = "Pick a building and press Build.";
 
   return (
     <div className="app">

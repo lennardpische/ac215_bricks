@@ -104,3 +104,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .build-error { border: 1px solid var(--bad); border-radius: 6px; padding: 10px 12px; }
 .build-error p { margin: 6px 0 0; }
 .build-error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.loading { display: inline-flex; align-items: center; gap: 10px; max-width: 420px; }
+.spinner { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border);
+  border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.elapsed { font-variant-numeric: tabular-nums; }

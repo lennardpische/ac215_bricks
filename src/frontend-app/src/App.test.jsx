@@ -37,6 +37,7 @@ async function chooseAndBuild(building = "harvard-hall") {
 describe("App", () => {
   it("connects, then asks the user to pick a building", async () => {
     render(<App />);
+    expect(screen.getByRole("status")).toHaveTextContent("Connecting to the API…");
     expect(await screen.findByText("API online")).toBeInTheDocument();
     expect(screen.getByTestId("viewer")).toHaveTextContent("Pick a building and press Build.");
   });
@@ -123,7 +124,7 @@ describe("App", () => {
     api.predict.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     render(<App />);
     await chooseAndBuild();
-    expect(screen.getByTestId("viewer")).toHaveTextContent(/Compiling/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Compiling/);
     expect(screen.getByRole("button", { name: "Building…" })).toBeDisabled();
     finish(studioResult());
     await waitFor(() => expect(screen.getByRole("button", { name: "Build" })).toBeEnabled());
