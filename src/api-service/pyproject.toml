@@ -26,3 +26,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["api_service"]
+
+[tool.pytest.ini_options]
+# Integration tests cross a process or component boundary (here: the API against the real compiler, run as a
+# subprocess inside this image). They are collected by default; `-m "not integration"` skips them on a machine
+# without Node. See docs/milestone4/TESTING.md.
+markers = ["integration: crosses a component boundary (the real compiler, a live ChromaDB)"]
