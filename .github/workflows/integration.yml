@@ -2,8 +2,8 @@
 #
 # Separate from ci.yml on purpose. ci.yml runs each service's pytest inside that service's own image, one
 # service per job with nothing else running. Two of the three integration suites need something that is not in
-# their image: a reachable ChromaDB, and (for the generator) the data_processor package. So they skip there --
-# 10 of 32 -- and a green matrix job says nothing about them.
+# their image: a reachable ChromaDB, and (for the generator) the data_processor package. So they skip there,
+# and a green matrix job says nothing about them.
 #
 # This job gives them what they need: a real chromadb container from docker-compose.yml, and data_processor
 # brought in at run time by `make test-integration`. See docs/milestone4/TESTING.md.
@@ -65,7 +65,10 @@ jobs:
         run: node --version
 
       - name: integration tests
-        run: make test-integration 2>&1 | tee integration.log
+        # pipefail: without it the step's exit status is tee's, so a failing test would not fail this step.
+        run: |
+          set -o pipefail
+          make test-integration 2>&1 | tee integration.log
 
       - name: fail on skips or a short run
         run: |

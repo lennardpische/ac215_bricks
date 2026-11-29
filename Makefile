@@ -20,7 +20,7 @@ QUERY ?= how do I support a slab that projects past its support
 # Services that have a Dockerfile today. Add yours here when it builds.
 SERVICES := compiler data-collector data-processor api-service frontend-app
 
-.PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app test shell
+.PHONY: build restore-corpus run scrape pull-data caption embed query compile validate export pipeline app test test-integration shell
 
 build:
 	$(COMPOSE) build $(SERVICES)

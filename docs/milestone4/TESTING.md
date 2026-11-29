@@ -21,13 +21,13 @@ below.
 
 | tool | used for | where |
 |---|---|---|
-| **pytest** | every Python suite | all seven Python services |
+| **pytest** | every Python suite | the seven Python services in CI (`model-training` has its own, run in its image) |
 | **pytest-cov** | line coverage, XML for CI | installed in CI, not a project dependency |
 | **Vitest** | frontend component and helper tests | `src/frontend-app` |
 | **Playwright** | browser end-to-end tests (Elvin) | `src/frontend-app` |
-| **ruff** | Python linting (Lenny) | `src/`, config in `ruff.toml` |
-| **ESLint** | frontend linting (Elvin) | `src/frontend-app` |
-| **GitHub Actions** | runs all of it on every push and PR (Lenny) | `.github/workflows/ci.yml` |
+| **ruff** | Python linting (Lenny) | `src/`, config in `ruff.toml` — *on `m4/lenny`, not yet merged* |
+| **ESLint** | frontend linting (Elvin) | `src/frontend-app` — *on `m4/elvin`, not yet merged* |
+| **GitHub Actions** | integration job (`integration.yml`); lint/test/build/system (`ci.yml`, *on `m4/lenny`*) | `.github/workflows/` |
 
 ## Where the tests are
 
@@ -54,7 +54,9 @@ cd src/<service> && uv run pytest --collect-only -q | tail -1
 
 ## Integration tests
 
-Four suites, 36 tests, all offline — no API keys, no GCS, no network. Run them all with:
+Four suites, 36 tests. No API keys and no GCS. No network either, except the very first run on a host: Chroma
+downloads the embedding model (~90 MB) on demand, and only the images bake it in — which is why the CI job
+caches it. Run them all with:
 
 ```bash
 make test-integration
@@ -66,6 +68,11 @@ Each is marked `integration` and registered in its service's `pyproject.toml`, s
 cd src/api-service && uv run pytest -m integration        # just the integration tests
 cd src/api-service && uv run pytest -m "not integration"  # everything else
 ```
+
+**In `data-processor`, write `-m "not integration and not e2e"` instead.** A `-m` on the command line *replaces*
+the one in `addopts`, it does not combine with it — so a bare `-m "not integration"` undoes that package's
+`addopts = -m 'not e2e'` guard and re-collects the live-Anthropic test (91 collected instead of 90). It skips
+without a key, but `.env` has one. `make test-integration` passes `-m "integration and not e2e"` for this reason.
 
 They are collected by default, so a plain `uv run pytest` runs both halves.
 
@@ -80,8 +87,10 @@ response by hand — `pieces` from `len(bricks)`, `colours` from the distinct `c
 `droppedCells` — and every one of those can drift from its source without any existing test going red.
 
 So the response is compared against five artefacts written by different code paths in the compiler: `model.json`,
-`validation.json`, the `.ldr`, the parts CSV and the run's `metrics.csv`. For `giza` at a 100-piece target all
-five independently say **101 pieces**. They also check that every URL in `files` is served and parses, that a
+`validation.json`, the `.ldr`, the parts CSV and the run's `metrics.csv`. For `giza` at a 100-piece target **four
+of them independently say 101 pieces** — `model.json`'s brick list, the `.ldr`'s part lines, the parts CSV's
+quantities and the `metrics.csv` row. `validation.json` carries no piece count on the massing path (its `pieces`
+is the studio engine's fallback in `outputs.py`), so it corroborates `valid`, `score` and the error list instead. They also check that every URL in `files` is served and parses, that a
 cache hit does not rewrite the folder it already handed out, and that a second target is an independent run.
 
 ### `api-service` × the real generator binary — 4 tests
@@ -189,15 +198,20 @@ Owned by Lenny (`system` job) and Elvin (Playwright); on `m4/lenny` and `m4/elvi
 Run the same thing locally:
 
 ```bash
-make up                                   # frontend :3000, API :8000
+make up                                   # frontend :3000, API :8000   (on m4/lenny)
 curl -fsS http://localhost:8000/health
 make down
 ```
 
+On this branch the equivalent is `make app`, which starts the same two services; `make up`/`make down` arrive
+with Lenny's one-command-startup work.
+
 ## Running everything by hand
 
 ```bash
-# all Python suites, each inside its own container image (what CI does)
+# four Python suites (compiler, data-collector, data-processor, api-service) inside their own images,
+# plus the frontend's Vitest via its image build. generator, ml-workflow and model-evaluation are not in
+# this target; CI's matrix covers all seven.
 make test
 
 # integration only, across the three services that have them
@@ -216,6 +230,7 @@ cd src/api-service && uv run pytest tests/test_integration_compiler.py -q -k cac
 cd src/api-service && uv run --with pytest-cov pytest -q --cov=api_service --cov-report=term
 
 # one service's suite inside its image, with the coverage gate CI applies
+# (scripts/test-in-docker.sh lives on m4/lenny with ci.yml; it is not on this branch yet)
 scripts/test-in-docker.sh api-service api_service 50
 
 # frontend
@@ -226,8 +241,26 @@ cd src/data-processor && DATA_DIR=./data ANTHROPIC_API_KEY=sk-... uv run pytest 
 ```
 
 Integration tests **skip themselves** rather than fail when their dependency is missing: no Node for the
-compiler, no embedding model or Chroma for the retrieval suites, no `data_processor` in the generator image. A
-machine without them still gets a green run, with the reason printed.
+compiler, no Chroma or embedding model for the retrieval suites, no `data_processor` or generator CLI where
+those are not installed. A machine without them still gets a green run; add `-rs` to print the reasons.
+
+That is a hazard as well as a convenience — a suite that skips proves nothing, and a green tick looks the same
+either way. It is why `.github/workflows/integration.yml` supplies every dependency and then **fails if any test
+skipped, or if the total is not 36**.
+
+## A hazard worth knowing about
+
+The HTTP tests write into whatever Chroma `CHROMA_HOST` points at. They originally used `store.collection()`'s
+default name, `manual_steps` — the production collection — seeding it and dropping it. Pointed at the compose
+stack, that destroyed the 19-chunk corpus `make embed` builds, and `make query` then answered from test
+fixtures with nothing looking wrong.
+
+They now take a disposable collection per run through `CHROMA_COLLECTION` (`store.collection_name()`), assert
+the override took, and drop it afterwards. If you add a test that writes to Chroma, do the same: never write to
+the default collection name on a server you did not start yourself.
+
+If a run ever does clobber the index, `make restore-corpus && make embed` puts it back from the committed
+captions — no API key needed.
 
 ## Coverage
 
@@ -237,7 +270,7 @@ The rest are reported, not enforced.
 
 ### Coverage is not the point, and here is the measurement that shows it
 
-Running the api-service suite with and without the 12 integration tests gives the **same 95%**, and
+Running the api-service suite with and without the 16 integration tests gives the **same 95%**, and
 `outputs.py` sits at 98% either way. The integration tests add **zero lines of coverage**.
 
 They execute the same lines. They assert different things about them.
@@ -246,8 +279,8 @@ So the suites were checked by mutation instead — break the code on purpose, se
 
 | mutation | existing unit tests | integration tests |
 |---|---|---|
-| `outputs.summary()` reports `len(bricks) + 1` | **88 pass** | **4 fail** |
-| `data_processor.query.search` renames `mode` → `strategy` | **15 pass** (incl. the "mocked index" test) | **4 fail** |
+| `outputs.summary()` reports `len(bricks) + 1` | **88 pass** | **5 fail** |
+| `data_processor.query.search` renames `mode` → `strategy` | 15 pass, **1 fails** (the contract test added after) | **4 fail** |
 | `chunks.document()` drops the parts tail | 3 fail | 3 fail |
 | `expand_to_page` loses its booklet filter | 1 fail | 1 fail |
 | `chunks.metadata()` leaves `parts` as a list | 1 fail | 1 fail |
@@ -258,13 +291,20 @@ dependency, not finding what unit tests miss.
 
 The top two rows are why the layer exists. In both, a real bug reaches production while a green suite says
 nothing — the first because the API's own arithmetic is never compared to its source, the second because the
-test's fake *is* the contract it claims to verify.
+test's fake *was* the contract it claimed to verify.
+
+Row 2 is deliberately in the past tense. Finding it is what prompted
+`test_the_mocked_index_is_held_to_the_real_data_processor_api`, a four-second unit test that binds the calls
+`techniques()` makes against the real signatures — so that rename now fails the fast suite too, which is where
+it should have failed all along. The integration test found the gap; the cheaper test keeps it closed. It uses
+`importorskip`, so it guards dev machines and `make test-integration`, not CI's matrix.
 
 ## Why integration tests, in one line each
 
 - A **stub returns what you told it to.** `test_techniques_with_a_mocked_index` hands `techniques()` a fake
   `search` that takes `mode=`. Rename that parameter in the real `data_processor` and generator retrieval dies
-  silently — and the test still passes, because it was never talking to the real thing.
+  silently — and that test still passes, because it was never talking to the real thing. A signature-contract
+  test now catches it as well, but only because running against the real package revealed it first.
 - A **round trip through a dict is not a round trip through Chroma.** Chroma accepts only str/int/float/bool;
   a fake accepts anything.
 - **Agreement between components is nobody's unit test.** The compiler is right, the API is right, and the API

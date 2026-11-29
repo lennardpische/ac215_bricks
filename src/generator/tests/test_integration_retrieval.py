@@ -2,9 +2,10 @@
 
 `test_retrieve.py::test_techniques_with_a_mocked_index` builds a fake `data_processor` module out of
 `types.ModuleType` and hands it a `search` that returns a literal. It proves `techniques()` formats whatever it
-is given -- and it would keep passing if `store.collection()` lost its arguments, if `query.search` stopped
-accepting `mode=`, or if hits stopped carrying `id` and `document`. The fake is the contract, so the contract
-cannot break.
+is given, not that the real package still looks like that. A companion unit test added later,
+`test_the_mocked_index_is_held_to_the_real_data_processor_api`, binds the calls `techniques()` makes against the
+real signatures and so catches a rename -- but only where `data_processor` is importable, which is not the
+generator image.
 
 These tests use the real `data_processor` against a real on-disk Chroma, so the whole seam is live: Chroma
 computes the vectors, `query.search` runs its own hybrid ranking over them, and `retrieve.techniques` consumes
@@ -12,10 +13,11 @@ the hits by the keys they actually have. The last test then follows the text one
 the model is sent -- retrieval that never reaches the LLM is retrieval that does nothing, and nothing between
 `techniques()` and `prompts.task_prompt` is checked anywhere else.
 
-`data_processor` is a dev-only dependency of this package (see pyproject). That is deliberate and is itself part
-of the contract: it stays out of the generator image, so in production `techniques()` takes the documented
-degradation path and returns a `skipped` reason instead of failing. The last test covers that path with the
-package present but no index behind it.
+`data_processor` is deliberately NOT a dependency of this package, not even a dev one: its path source cannot
+resolve inside the generator build context, so declaring it breaks `uv sync --frozen` and the image stops
+building (see pyproject). `make test-integration` supplies it at run time with `--with-editable
+../data-processor`. It therefore stays out of the generator image, so in production `techniques()` takes the
+documented degradation path and returns a `skipped` reason instead of failing -- which one test covers.
 
 The LLM is a `FakeClient` throughout: no API key, no network. Run with
 
@@ -84,16 +86,25 @@ def indexed(tmp_path_factory):
     every test below sets DATA_DIR for itself, and a module-scoped fixture that kept CHROMA_HOST deleted would
     silently skip the HTTP tests further down.
     """
-    dp_embed = pytest.importorskip("data_processor.embed", reason="data_processor is a dev-only dependency")
+    dp_embed = pytest.importorskip("data_processor.embed", reason="data_processor is supplied at run time "
+                                   "(--with-editable ../data-processor); it is not a dependency of this package")
     store = pytest.importorskip("data_processor.store")
     data_dir = tmp_path_factory.mktemp("dp-data")
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATA_DIR", str(data_dir))
         mp.delenv("CHROMA_HOST", raising=False)
         try:
-            dp_embed.embed_records(records(), collection=store.collection(), log=None)
-        except Exception as e:
+            col = store.collection()
+        except Exception as e:                      # chromadb itself unusable here
             pytest.skip(f"a real ChromaDB is not available here: {e}")
+        try:
+            dp_embed.embed_records(records(), collection=col, log=None)
+        except Exception as e:
+            # Only the embedding model's first use can fail environmentally (it downloads on demand);
+            # anything else is a real regression and must fail rather than skip.
+            if "onnx" in str(e).lower() or "download" in str(e).lower() or isinstance(e, (OSError, ConnectionError)):
+                pytest.skip(f"the embedding model is not available here: {e}")
+            raise
     return data_dir
 
 

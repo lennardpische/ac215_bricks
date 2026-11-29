@@ -23,9 +23,12 @@ the generator needs to run at all (Node, the compiler, `js/ENCODING.md`, the mas
 test can show because the stub needs none of it.
 
 Skips where `brickedup-generator` is not on PATH, which is the normal state outside the image: it is deliberately
-not a dependency of this package. Run it the way CI does:
+not a dependency of this package. `make test-integration` supplies it at run time:
 
-    scripts/test-in-docker.sh api-service api_service 50
+    cd src/api-service && uv run --with-editable ../generator pytest -m integration
+
+It also runs inside the api-service image, where the CLI is already installed, via the `test` job in
+`.github/workflows/ci.yml` (on `m4/lenny`, which carries `scripts/test-in-docker.sh`).
 """
 
 import json
@@ -91,8 +94,11 @@ def test_a_job_runs_the_real_generator_and_the_real_compiler(client, tmp_path):
     assert result["mode"] == "generate" and result["engine"] == "massing"
     assert result["valid"] is True and result["pieces"] > 0
     assert result["key"] == KEY
-    # Proof it was the real binary with a scripted model, not a stub: the generator reports its own client.
+    # `generator.client == "fake"` is NOT proof the real binary ran -- test_jobs.py's Python stub writes the
+    # same field. What rules the stub out here is that nothing overrides GENERATOR_CMD, so the command really is
+    # the installed CLI (asserted below), and the trace test that follows, which a stub could not satisfy.
     assert result["generator"]["client"] == "fake"
+    assert shutil.which(settings.generator_cmd()), "GENERATOR_CMD does not resolve to an installed binary"
 
 
 def test_the_generator_left_a_real_agent_trace(client):
@@ -136,3 +142,5 @@ def test_predict_runs_the_same_chain_synchronously(client):
     body = r.json()
     assert body["mode"] == "generate" and body["valid"] is True and body["pieces"] > 0
     assert body["generator"]["client"] == "fake"
+    # Same chain, same program: a scripted model is deterministic, so the two entry points must agree.
+    assert body["key"] == KEY and body["pieces"] > 0

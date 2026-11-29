@@ -19,8 +19,10 @@ Retrieval into a collection of one is vacuous -- everything matches -- and `rank
 most of a tiny corpus at or below zero, so under about four documents BM25 returns nothing and hybrid quietly
 degrades to dense. The decoys give the lexical half a corpus, and make "it came back first" mean something.
 
-Marked `integration`. No network and no API key: the image bakes the embedding model in (see the Dockerfile),
-and these use an on-disk Chroma under tmp_path, never the compose service. Run them with
+Marked `integration`. No API key, and no network once the embedding model is cached (the image bakes it in;
+on a host Chroma downloads it on first use). Most run against an on-disk Chroma under tmp_path; the four at the
+bottom of the file use the HTTP transport when CHROMA_HOST points at a server, in a collection of their own.
+Run them with
 
     uv run pytest -m integration
 """
@@ -93,9 +95,17 @@ def collection(tmp_path_factory):
         mp.delenv("CHROMA_HOST", raising=False)
         try:
             col = store.collection()
-            n = embed.embed_records(RECORDS, collection=col, log=None)
-        except Exception as e:                      # no embedding model on this machine, or no Chroma
+        except Exception as e:                      # chromadb itself unusable here
             pytest.skip(f"a real ChromaDB is not available here: {e}")
+        # Past this point a failure is a real one. Embedding is the code under test, so it must not come back
+        # as a skip -- only the first use of the model can fail for an environmental reason (it is downloaded
+        # on demand), and that is the one case converted below.
+        try:
+            n = embed.embed_records(RECORDS, collection=col, log=None)
+        except Exception as e:
+            if "onnx" in str(e).lower() or "download" in str(e).lower() or isinstance(e, (OSError, ConnectionError)):
+                pytest.skip(f"the embedding model is not available here: {e}")
+            raise
         assert n == len(RECORDS)
     return col
 

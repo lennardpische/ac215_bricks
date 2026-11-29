@@ -88,8 +88,9 @@ def test_the_mocked_index_is_held_to_the_real_data_processor_api():
     passing while generator retrieval dies. This binds the exact calls techniques() makes against the real
     signatures, which costs nothing -- no Chroma, no index, no vectors -- and fails the moment the API moves.
 
-    importorskip because data_processor is a dev-only dependency and is absent from the generator image, where
-    techniques() is meant to take its documented degradation path instead.
+    importorskip because data_processor is not a dependency of this package at all (declaring it breaks the
+    image build) and is absent from the generator image, where techniques() is meant to take its documented
+    degradation path instead. So this guard protects dev machines and `make test-integration`, not CI's matrix.
     """
     dpq = pytest.importorskip("data_processor.query")
     store = pytest.importorskip("data_processor.store")
