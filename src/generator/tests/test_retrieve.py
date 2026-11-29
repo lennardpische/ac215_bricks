@@ -1,4 +1,5 @@
 import builtins
+import inspect
 
 import pytest
 
@@ -79,3 +80,18 @@ def test_techniques_with_a_mocked_index(monkeypatch):
     monkeypatch.setenv("CHROMA_HOST", "chromadb")
     text, info = R.techniques("cantilever")
     assert "cantilever" in text and info["ids"] == ["s1"]
+
+
+def test_the_mocked_index_is_held_to_the_real_data_processor_api():
+    """test_techniques_with_a_mocked_index fabricates data_processor out of types.ModuleType, so nothing ties
+    its fake to the package it stands in for: rename a parameter in the real query.search and that test keeps
+    passing while generator retrieval dies. This binds the exact calls techniques() makes against the real
+    signatures, which costs nothing -- no Chroma, no index, no vectors -- and fails the moment the API moves.
+
+    importorskip because data_processor is a dev-only dependency and is absent from the generator image, where
+    techniques() is meant to take its documented degradation path instead.
+    """
+    dpq = pytest.importorskip("data_processor.query")
+    store = pytest.importorskip("data_processor.store")
+    inspect.signature(store.collection).bind()
+    inspect.signature(dpq.search).bind("COLL", "cantilever", n=4, mode="hybrid")
