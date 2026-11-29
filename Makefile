@@ -96,12 +96,14 @@ test:                  # every container's tests, inside its own image (offline:
 # Six of them cover store.client()'s HTTP branch (what compose uses) and skip unless a server answers:
 #   cd src/data-processor && uv run chroma run --path /tmp/chroma --port 8111 &
 #   CHROMA_HOST=localhost CHROMA_PORT=8111 make test-integration
-# The generator suite needs data_processor, which is a dev-only dependency and so is absent from that image;
-# it skips itself there, and runs under `uv run` locally. That is why this target uses uv, not compose.
+# data_processor is deliberately NOT a dependency of the generator: its path source cannot resolve inside the
+# generator build context, so declaring it breaks `uv sync --frozen` and the image stops building. It is brought
+# in at run time with --with-editable instead. Without it the generator suite skips itself, which is also what
+# happens in CI and in production -- the image has no data_processor, so techniques() degrades.
 test-integration:
 	cd src/api-service    && uv run pytest -q -m integration
 	cd src/data-processor && uv run pytest -q -m integration
-	cd src/generator      && uv run pytest -q -m integration
+	cd src/generator      && uv run --with-editable ../data-processor pytest -q -m integration
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler

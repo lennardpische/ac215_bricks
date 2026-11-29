@@ -121,13 +121,27 @@ def test_every_retrieved_line_is_a_real_document_from_the_index(local_index):
 
 
 def test_without_an_index_it_degrades_instead_of_failing(tmp_path, monkeypatch):
-    """Production behaviour: data_processor installed here, but the generator image has no index and no
-    CHROMA_HOST. The generator must carry on and record why, not raise."""
+    """Production behaviour, and it has two shapes depending on where this runs.
+
+    In the generator image `data_processor` is not installed at all, so `techniques()` returns on its import
+    guard. Under `make test-integration` the package is present but there is no index and no CHROMA_HOST, so
+    the `processed/chroma` existence check catches it instead. Both are correct; the contract they share is
+    that the generator carries on with empty text and a recorded reason, and never raises.
+
+    This test deliberately does not skip when the package is missing: the no-package path is the one that runs
+    in CI, so it is the one most worth asserting.
+    """
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.delenv("CHROMA_HOST", raising=False)
     text, info = R.techniques("anything at all")
     assert text == ""
-    assert "no CHROMA_HOST and no local index" in info["skipped"]
+    assert info["skipped"]
+    try:
+        import data_processor         # noqa: F401
+    except ImportError:
+        assert "not installed" in info["skipped"], info
+    else:
+        assert "no CHROMA_HOST and no local index" in info["skipped"], info
 
 
 def test_the_retrieved_text_reaches_the_prompt_the_model_is_sent(indexed, obelisk, tmp_path, monkeypatch):

@@ -22,13 +22,15 @@ generator = "generator.cli:main"
 
 [tool.uv.sources]
 brickedup-compiler = { path = "../compiler", editable = true }
-# Dev only, for tests/test_integration_retrieval.py: the real retrieval path imports data_processor when it is
-# present and degrades to a "skipped" reason when it is not. Keeping it out of [project.dependencies] keeps
-# chromadb out of the generator image, which is what makes the degradation path the production behaviour.
-brickedup-data-processor = { path = "../data-processor", editable = true }
 
 [dependency-groups]
-dev = ["pytest>=8", "numpy>=1.26", "matplotlib>=3.8", "brickedup-data-processor"]
+dev = ["pytest>=8", "numpy>=1.26", "matplotlib>=3.8"]
+# data_processor is NOT declared here on purpose. Its path source (../data-processor) does not exist inside the
+# generator build context, so `uv sync --frozen` in the Dockerfile cannot resolve it and the image fails to
+# build. tests/test_integration_retrieval.py brings it in at run time instead:
+#   uv run --with-editable ../data-processor pytest -m integration
+# which is what `make test-integration` does. Without it the suite skips itself, which is also the production
+# behaviour: the generator image has no data_processor, so techniques() takes its documented degradation path.
 
 [build-system]
 requires = ["hatchling"]
