@@ -1,11 +1,14 @@
 """FastAPI app. `api-service` (or `uvicorn api_service.main:app`) serves it on $PORT (default 8000).
 
-    GET  /                                        the page (static/index.html; its JS calls the routes below)
+    GET  /                                        where things are: the docs, the health check, the frontend
     GET  /health                                 liveness, polled by the compose healthcheck and Cloud Run's probes
     GET  /metrics                                Prometheus metrics (request counts, latency histograms, errors, predictions)
     GET  /api/v1/health                          readiness detail: node, engines, modes
     GET  /api/v1/models                          programs per engine, modes this deployment serves, limits
     POST /api/v1/predict                         {building | program | name+spec, engine, mode, target} -> model summary
+    POST /api/v1/jobs                            start a generation (mode=generate) in the background -> 202 + job
+    GET  /api/v1/jobs/{id}                       job status and stage; the /predict body when it succeeds
+    DELETE /api/v1/jobs/{id}                     cancel a queued or running job
     GET  /api/buildings                           (M2) the compiler's building catalogue (key, name, city)
     POST /api/generate                            (M2) {building, target, force} -> compile, validate, export -> summary
     GET  /api/runs                                every compiled building on disk (from each run's metrics.csv)
@@ -16,36 +19,31 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import catalog, observability as obs, outputs, predict as predict_mod, runner, settings
-from .schemas import STEPPED_TOWER, ErrorResponse, ModelsResponse, PredictRequest, PredictResponse
-
-STATIC = Path(__file__).parent / "static"
+from . import catalog, jobs, observability as obs, outputs, predict as predict_mod, runner, settings
+from .schemas import STEPPED_TOWER, ErrorResponse, JobResponse, ModelsResponse, PredictRequest, PredictResponse
 
 obs.configure_logging()
 
 DESCRIPTION = """BrickedUp turns a building into a buildable LEGO model: a program (massing solids, or the Brick Studio
 design language) is compiled to bricks, validated and exported as LDraw + a parts list.
 
-**v1** (`/api/v1/*`) is the Milestone 3 API: `POST /api/v1/predict` builds a model from a catalogue key, from
-program source you send, or (when enabled) from a building name via the LLM generator. The M2 routes
-(`/api/generate`, `/api/buildings`, ...) still work and back the web page. Full guide with curl examples:
-`src/api-service/docs/API.md`."""
+**v1** (`/api/v1/*`): `POST /api/v1/predict` builds a model from a catalogue key, from program source you send, or
+(when enabled) from a building name via the LLM generator. Generating takes tens of seconds, so the browser uses
+`POST /api/v1/jobs` instead and polls `GET /api/v1/jobs/{id}`. The M2 routes (`/api/generate`, `/api/buildings`, ...)
+still work. Full guide with curl examples: `src/api-service/docs/API.md`."""
 
 app = FastAPI(title="BrickedUp", version="1.0.0", description=DESCRIPTION)
 app.add_middleware(obs.ObservabilityMiddleware)
 # The frontend is a separate service (src/frontend-app), so the browser calls this API from another origin. Only the
 # origins in ALLOWED_ORIGINS may; added last so it runs first and answers preflight (OPTIONS) requests itself.
-app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins(), allow_methods=["GET", "POST"],
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins(), allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 ERRORS = {code: {"model": ErrorResponse, "description": text} for code, text in {
     404: "unknown building key for this engine",
@@ -66,8 +64,11 @@ class GenerateRequest(BaseModel):
 
 
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+def index() -> dict:
+    """The API has no page of its own; the app is src/frontend-app. Point people to the docs and the frontend."""
+    origins = settings.allowed_origins()
+    return {"service": "BrickedUp API", "docs": "/docs", "openapi": "/openapi.json", "health": "/health",
+            "frontend": origins[0] if origins else None}
 
 
 @app.get("/health", tags=["ops"])
@@ -137,6 +138,50 @@ def predict(req: PredictRequest = Body(openapi_examples=PREDICT_EXAMPLES)) -> di
         return JSONResponse({"detail": e.detail}, status_code=e.status)
     except outputs.BadPath as e:
         raise HTTPException(400, str(e)) from e
+
+
+JOB_ERRORS = {code: {"model": ErrorResponse, "description": text} for code, text in {
+    404: "unknown job id (never existed, or finished more than JOBS_TTL_S ago)",
+    409: "the job already finished (DELETE only)",
+    422: "invalid request, or a mode other than generate",
+    429: "too many jobs queued or running (JOBS_MAX_RUNNING + JOBS_MAX_QUEUED)",
+    501: "generate is off on this deployment, the generator is not installed, or the engine is not in this build",
+}.items()}
+
+
+def _job_error(e: jobs.JobError) -> JSONResponse:
+    return JSONResponse({"detail": e.detail}, status_code=e.status)
+
+
+@app.post("/api/v1/jobs", tags=["v1"], status_code=202, response_model=JobResponse, responses=JOB_ERRORS)
+def start_job(req: PredictRequest = Body(openapi_examples={k: PREDICT_EXAMPLES[k] for k in ("generate", "brickspec")})):
+    """Start generating a building in the background and return at once. Poll `GET /api/v1/jobs/{id}` until
+    `status` is `succeeded` (then `result` is the /predict body), `failed` (then `error` is `{status, detail}`) or
+    `cancelled`. Validation and the "is generate on" check happen here, so those errors come back immediately."""
+    try:
+        job = jobs.store.submit(req)
+    except jobs.JobError as e:
+        return _job_error(e)
+    return JSONResponse(job, status_code=202, headers={"Location": f"/api/v1/jobs/{job['id']}"})
+
+
+@app.get("/api/v1/jobs/{job_id}", tags=["v1"], response_model=JobResponse, responses=JOB_ERRORS)
+def get_job(job_id: str):
+    """A job's status (`queued`, `running`, `succeeded`, `failed`, `cancelled`), stage while running (`generating`
+    or `compiling`), elapsed seconds, and the result or error once it is final."""
+    try:
+        return jobs.store.get(job_id)
+    except jobs.JobError as e:
+        return _job_error(e)
+
+
+@app.delete("/api/v1/jobs/{job_id}", tags=["v1"], response_model=JobResponse, responses=JOB_ERRORS)
+def cancel_job(job_id: str):
+    """Cancel a queued or running job: its generator or compiler subprocess is killed and it ends `cancelled`."""
+    try:
+        return jobs.store.cancel(job_id)
+    except jobs.JobError as e:
+        return _job_error(e)
 
 
 # ---------------------------------------------------------------- M2 routes (unchanged behaviour)
