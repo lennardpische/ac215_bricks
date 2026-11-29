@@ -90,7 +90,9 @@ test:                  # every container's tests, inside its own image (offline:
 
 # Integration tests only (`-m integration`): the suites that cross a component boundary rather than stubbing it.
 # Offline, no API keys. See docs/milestone4/TESTING.md for what each one covers.
-#   api-service     the API against the real compiler, which its image already ships
+#   api-service     the API against the real compiler, and a job driving the real generator binary
+#                   (--with-editable ../generator: the generator ships in that image but is not a dependency
+#                   of this package, so on the host it has to be supplied the same way data_processor is)
 #   data-processor  embed -> a real on-disk ChromaDB -> query, with the embedding model baked into the image
 #   generator       retrieval through the real data_processor and Chroma, with the LLM faked
 # Six of them cover store.client()'s HTTP branch (what compose uses) and skip unless a server answers:
@@ -101,7 +103,7 @@ test:                  # every container's tests, inside its own image (offline:
 # in at run time with --with-editable instead. Without it the generator suite skips itself, which is also what
 # happens in CI and in production -- the image has no data_processor, so techniques() degrades.
 test-integration:
-	cd src/api-service    && uv run pytest -q -m integration
+	cd src/api-service    && uv run --with-editable ../generator pytest -q -m integration
 	cd src/data-processor && uv run pytest -q -m integration
 	cd src/generator      && uv run --with-editable ../data-processor pytest -q -m integration
 

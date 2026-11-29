@@ -10,7 +10,7 @@ them are given so they can be re-checked rather than taken on trust.
 | layer | what it is here | where it lives | how many |
 |---|---|---|---|
 | **unit** | one function or one route, with everything it depends on stubbed | `src/<service>/tests/` | 403 Python + 35 Vitest |
-| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 32 |
+| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 36 |
 | **system** | the whole app as a user gets it: `make up`, then requests against the running stack | `.github/workflows/ci.yml` (`system` job), Playwright in `src/frontend-app` | see *System tests* |
 
 Unit tests are the bulk and should stay that way: they are fast, they pin behaviour precisely, and they fail with
@@ -33,7 +33,7 @@ below.
 
 | service | tests | notes |
 |---|---|---|
-| `api-service` | **100** (88 unit + 12 integration) | 95% line coverage; the only service with a CI coverage gate (50%) |
+| `api-service` | **104** (88 unit + 16 integration) | 95% line coverage; the only service with a CI coverage gate (50%) |
 | `data-processor` | **104** (90 unit + 13 integration + 1 `e2e`) | `e2e` calls the live Anthropic API and is deselected by default |
 | `compiler` | 61 | |
 | `generator` | **63** (56 unit + 7 integration) | |
@@ -43,7 +43,7 @@ below.
 | `frontend-app` | 35 (Vitest) | run inside the image build, so a failing test fails the build |
 | `model-training` | not run in CI | its suites need torch (multi-GB); they run in the model-training image |
 
-**436 Python tests** across the seven services in CI — 403 unit, 32 integration, 1 `e2e` — plus 35 Vitest in the
+**440 Python tests** across the seven services in CI — 403 unit, 36 integration, 1 `e2e` — plus 35 Vitest in the
 frontend.
 
 Re-count any row with:
@@ -54,7 +54,7 @@ cd src/<service> && uv run pytest --collect-only -q | tail -1
 
 ## Integration tests
 
-Three suites, 32 tests, all offline — no API keys, no GCS, no network. Run them all with:
+Four suites, 36 tests, all offline — no API keys, no GCS, no network. Run them all with:
 
 ```bash
 make test-integration
@@ -83,6 +83,31 @@ So the response is compared against five artefacts written by different code pat
 `validation.json`, the `.ldr`, the parts CSV and the run's `metrics.csv`. For `giza` at a 100-piece target all
 five independently say **101 pieces**. They also check that every URL in `files` is served and parses, that a
 cache hit does not rewrite the folder it already handed out, and that a second target is an independent run.
+
+### `api-service` × the real generator binary — 4 tests
+
+`tests/test_integration_generate.py`. Every other test of `mode=generate` replaces the generator with a small
+Python stub through `GENERATOR_CMD` — including `test_jobs.py::test_generator_fake_script_runs_the_generator_without_the_llm`,
+which despite its name runs the stub and only checks that `--fake-script` was passed along. So the stub is well
+covered and `brickedup-generator` itself had never been executed through the API, although the image installs it
+and the frontend's generate button is what runs it.
+
+```
+POST /api/v1/jobs
+  -> api-service spawns `brickedup-generator` as a subprocess
+       -> the agent's own draft/compile/fix loop, with only the LLM scripted
+  -> api-service compiles the program it wrote, with the real compiler
+  -> GET /api/v1/jobs/{id} returns the finished build
+```
+
+Only the LLM is faked, through `GENERATOR_FAKE_SCRIPT`, so this needs no API key and costs nothing. The tests
+poll the job the way the frontend does, check the finished build is as real as a catalogue one (four artefacts,
+all fetchable, numbers matching the compiler's own), and read the agent's trace for `llm_request` / `llm_reply` /
+compile events — a stub writes a file and stops, so the trace is what distinguishes "the generator ran" from
+"something wrote a program". `/predict` is covered alongside `/jobs`, since both entry points must agree.
+
+A side effect worth having: it proves the image carries what the generator needs to run at all — Node, the
+compiler, `js/ENCODING.md`, the massing examples — which no stub-based test can show.
 
 ### `data-processor` × a real ChromaDB — 13 tests
 
