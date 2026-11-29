@@ -88,6 +88,18 @@ test:                  # every container's tests, inside its own image (offline:
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
 	$(COMPOSE) build frontend-app      # the frontend's 35 tests run inside its image build (npm test)
 
+# Integration tests only (`-m integration`): the suites that cross a component boundary rather than stubbing it.
+# Offline, no API keys. See docs/milestone4/TESTING.md for what each one covers.
+#   api-service     the API against the real compiler, which its image already ships
+#   data-processor  embed -> a real on-disk ChromaDB -> query, with the embedding model baked into the image
+#   generator       retrieval through the real data_processor and Chroma, with the LLM faked
+# The generator suite needs data_processor, which is a dev-only dependency and so is absent from that image;
+# it skips itself there, and runs under `uv run` locally. That is why this target uses uv, not compose.
+test-integration:
+	cd src/api-service    && uv run pytest -q -m integration
+	cd src/data-processor && uv run pytest -q -m integration
+	cd src/generator      && uv run pytest -q -m integration
+
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler
 

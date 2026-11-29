@@ -22,9 +22,13 @@ generator = "generator.cli:main"
 
 [tool.uv.sources]
 brickedup-compiler = { path = "../compiler", editable = true }
+# Dev only, for tests/test_integration_retrieval.py: the real retrieval path imports data_processor when it is
+# present and degrades to a "skipped" reason when it is not. Keeping it out of [project.dependencies] keeps
+# chromadb out of the generator image, which is what makes the degradation path the production behaviour.
+brickedup-data-processor = { path = "../data-processor", editable = true }
 
 [dependency-groups]
-dev = ["pytest>=8", "numpy>=1.26", "matplotlib>=3.8"]
+dev = ["pytest>=8", "numpy>=1.26", "matplotlib>=3.8", "brickedup-data-processor"]
 
 [build-system]
 requires = ["hatchling"]
@@ -32,3 +36,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["generator"]
+
+[tool.pytest.ini_options]
+# Integration crosses a component boundary: the real data_processor against a real on-disk ChromaDB, with the
+# LLM faked. Offline. Skips itself when data_processor (a dev-only dependency) or Chroma is unavailable.
+markers = ["integration: crosses a component boundary (a real ChromaDB via data_processor)"]
