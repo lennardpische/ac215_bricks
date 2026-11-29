@@ -17,7 +17,7 @@ a free-text building to the LLM, which writes a massing program that goes throug
 
 Press Generate with Washington Monument, 1500 pieces:
 
-1. **Page (`static/app.js`)** sends `POST /api/generate {"building": "washington", "target": 1500}`.
+1. **Page (`static/app.js`, the Milestone 2 page; removed in Milestone 4, where the app is `src/frontend-app`)** sent `POST /api/generate {"building": "washington", "target": 1500}`.
 2. **`main.py`** checks the key against the catalogue. `catalog.py` got that catalogue once at startup by asking
    Node to list `massing.js`'s `BUILDINGS`. An unknown key gives 404 before anything runs. Pydantic rejects a
    target outside 60..20000, the range the compiler clamps to, with 422.

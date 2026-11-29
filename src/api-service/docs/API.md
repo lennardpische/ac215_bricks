@@ -11,18 +11,28 @@ one FastAPI app; the compiler (Node + `src/compiler`) runs inside the same conta
 In the examples, `B=http://localhost:8000` (or the Cloud Run URL). If the service is IAM-only (not public), add
 `-H "Authorization: Bearer $(gcloud auth print-identity-token)"` to each `curl`.
 
-## Endpoints
+## API contract
 
-| Method and path | What it does |
-|---|---|
-| `POST /api/v1/predict` | Build one model from a catalogue key, from program source, or with the LLM generator. Returns pieces, score, validity, studio's liveliness metrics and file URLs |
-| `GET /api/v1/models` | The programs each engine can build by key, which modes this deployment serves, and the limits |
-| `GET /api/v1/health` | Readiness detail: Node version, engines and modes available, Cloud Run revision |
-| `GET /health` | Liveness: `{"status": "ok"}`. Used by the compose healthcheck and the Cloud Run probes |
-| `GET /metrics` | Prometheus metrics (see "Monitoring" below) |
-| `GET /api/outputs/{run_id}/{key}` | Summary of a compiled model |
-| `GET /api/outputs/{run_id}/{key}/{file}` | `model.json`, `validation.json`, `<key>.ldr` or `<key>-parts.csv`. Any other name is 400 |
-| `GET /api/buildings`, `POST /api/generate`, `GET /api/runs` | The Milestone 2 routes, unchanged; the web page at `/` uses them |
+Every route the service answers. Bodies are JSON unless noted; every response carries an `X-Request-ID` header.
+Errors are `{"detail": ...}` (a message, `{error, log}` for compiler failures, or pydantic's list for 422).
+
+| Method | Path | Request | Success | Errors | Used by |
+|---|---|---|---|---|---|
+| `POST` | `/api/v1/predict` | `PredictRequest`: `building`, `program` or `name` (+ `engine`, `target`, `spec`, `agent`) | `200` model summary (below) | 404, 413, 422, 500, 501, 502, 504 | frontend (catalogue builds), curl |
+| `POST` | `/api/v1/jobs` | `PredictRequest` with `mode` = `generate` | `202` job, `Location: /api/v1/jobs/{id}` | 422, 429, 501 | frontend (Generate panel) |
+| `GET` | `/api/v1/jobs/{id}` | | `200` job; `result` = the predict body once `succeeded` | 404 | frontend, polled every 1.5 s |
+| `DELETE` | `/api/v1/jobs/{id}` | | `200` job, ends `cancelled` | 404, 409 | frontend (Cancel) |
+| `GET` | `/api/v1/models` | | `200` programs per engine, modes served, limits | | frontend (picker, Generate on or off) |
+| `GET` | `/api/v1/health` | | `200` Node version, engines, generate on or off, Cloud Run revision | | ops |
+| `GET` | `/health` | | `200` `{"status": "ok"}` | | compose healthcheck, Cloud Run probes, uptime check |
+| `GET` | `/metrics` | | `200` Prometheus text | | monitoring |
+| `GET` | `/api/outputs/{run_id}/{key}` | | `200` summary of a compiled model | 400, 404 | frontend (deep links) |
+| `GET` | `/api/outputs/{run_id}/{key}/{file}` | `file` = `model.json`, `validation.json`, `<key>.ldr`, `<key>-parts.csv` | `200` the file | 400, 404 | frontend (viewer, downloads) |
+| `GET` | `/` | | `200` links to `/docs`, `/health` and the frontend | | people who open the API URL |
+| `GET` | `/docs`, `/openapi.json` | | Swagger UI, OpenAPI schema | | developers |
+| `GET`, `POST` | `/api/buildings`, `/api/generate`, `/api/runs` | | Milestone 2 routes, unchanged | | M2 scripts |
+
+The API serves no page of its own: the app is `src/frontend-app`, a separate service. `GET /` only says where to go.
 
 ## POST /api/v1/predict
 
@@ -134,6 +144,51 @@ The compiler is deterministic, so the run id is the cache key: `v1-<engine>-<key
 catalogue key, `v1-<engine>-p<sha256[:12]>-t<target>-v<version>` for program source (the hash covers the source
 and its key). A repeat returns `cached: true` in milliseconds. Generate runs are never cached
 (`v1-<engine>-g-<slug>-<random>`), since the LLM is not deterministic.
+
+## Generate jobs: POST/GET/DELETE /api/v1/jobs
+
+Generating a building takes tens of seconds (the LLM agent, then the compiler), too long for one browser request,
+so the frontend starts a job and polls it. The design and the reasons are in `docs/milestone4/GENERATE-JOBS.md`.
+`POST /api/v1/predict` with `mode=generate` still works and blocks until the model is built.
+
+**Start.** `POST /api/v1/jobs` takes the same body as `/predict` with `mode` = `generate` (or just `name`). It checks
+the body, that generate is on and that the engine exists, then answers `202` at once:
+
+```json
+{"id": "j-3f9c2a71b04e", "status": "queued", "stage": null, "message": null,
+ "request": {"mode": "generate", "name": "Lowell House", "engine": "studio", "target": 1500, "version": "0", "force": false},
+ "created_at": "2026-11-28T15:04:05Z", "updated_at": "2026-11-28T15:04:05Z", "elapsed_s": 0.0, "result": null, "error": null}
+```
+
+**Poll.** `GET /api/v1/jobs/{id}` returns the same object as it changes:
+
+| Field | Values |
+|---|---|
+| `status` | `queued`, then `running`, then one of `succeeded`, `failed`, `cancelled` (final) |
+| `stage` | while running: `generating` (the agent writes the program), then `compiling` (the compiler builds it); `null` otherwise |
+| `message` | one line for the UI, e.g. `Writing the program` |
+| `elapsed_s` | seconds since the job was created (stops when it finishes) |
+| `result` | when `succeeded`: exactly the body `POST /api/v1/predict` returns |
+| `error` | when `failed`: `{status, detail}`, the status code and detail `/predict` would have answered (502 generator failed or wrote a program that does not compile, 504 timed out) |
+
+**Cancel.** `DELETE /api/v1/jobs/{id}` kills the generator or compiler subprocess and the job ends `cancelled`;
+`409` if it had already finished.
+
+**Limits.** `JOBS_MAX_RUNNING` jobs run at once (default 2); up to `JOBS_MAX_QUEUED` more wait as `queued` (default
+10), past that `POST` answers `429`. Finished jobs are kept for `JOBS_TTL_S` (default 3600 s), then `GET` answers
+`404`; their output files stay in `DATA_DIR`. Jobs live in the API process, so a restart forgets them, and they need
+one instance (fine for `make up`; on Cloud Run they need `--max-instances 1` or shared state, an M5 item).
+
+**Without an API key.** `GENERATOR_FAKE_SCRIPT=/path/script.json` (with `ENABLE_GENERATE=1`) runs the generator with
+its scripted model (`--client fake`, or `--student-fake` for `brickspec`) instead of the Claude API: the whole job
+path, with the real compiler, at no cost. The tests and CI's system job use it.
+
+```bash
+id=$(curl -s -X POST $B/api/v1/jobs -H 'Content-Type: application/json' -d '{"name": "Lowell House", "engine": "studio"}' | jq -r .id)
+curl -s $B/api/v1/jobs/$id | jq '{status, stage, elapsed_s}'      # repeat until status is final
+curl -s $B/api/v1/jobs/$id | jq .result.files                      # the model's files once it succeeded
+curl -s -X DELETE $B/api/v1/jobs/$id                                # or cancel it
+```
 
 ## curl examples
 
@@ -247,6 +302,8 @@ the dashboard and alert policies: `src/deployment/monitoring/README.md`.
 | `NODE_MAX_OLD_SPACE` | `512` | V8 heap cap (MB) for program compiles |
 | `ENABLE_GENERATE` | off | `1` turns on mode=generate |
 | `GENERATOR_CMD` / `GENERATOR_MODEL` / `GENERATOR_TIMEOUT` | `generator` / unset / `900` | The generator CLI, its `--model`, its timeout |
+| `GENERATOR_FAKE_SCRIPT` | unset | A scripted-model file: generate runs without the LLM (tests, CI) |
+| `JOBS_MAX_RUNNING` / `JOBS_MAX_QUEUED` / `JOBS_TTL_S` | `2` / `10` / `3600` | Generate jobs running at once, queued on top before 429, seconds a finished job is kept |
 | `ANTHROPIC_API_KEY` | unset | Read by the generator only; on Cloud Run it comes from Secret Manager |
 | `STUDENT_ADAPTER` / `STUDENT_BASE` / `STUDENT_DEVICE` | unset / run card / `auto` | engine=brickspec: the student's LoRA adapter dir, base model id, torch device (read by the generator) |
 | `STUDENT_FAKE` / `TEACHER_FAKE` | unset | engine=brickspec: scripted FakeStudent rounds / FakeClient teacher script instead of the real models (tests, demos) |
