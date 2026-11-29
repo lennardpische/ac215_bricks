@@ -93,6 +93,9 @@ test:                  # every container's tests, inside its own image (offline:
 #   api-service     the API against the real compiler, which its image already ships
 #   data-processor  embed -> a real on-disk ChromaDB -> query, with the embedding model baked into the image
 #   generator       retrieval through the real data_processor and Chroma, with the LLM faked
+# Six of them cover store.client()'s HTTP branch (what compose uses) and skip unless a server answers:
+#   cd src/data-processor && uv run chroma run --path /tmp/chroma --port 8111 &
+#   CHROMA_HOST=localhost CHROMA_PORT=8111 make test-integration
 # The generator suite needs data_processor, which is a dev-only dependency and so is absent from that image;
 # it skips itself there, and runs under `uv run` locally. That is why this target uses uv, not compose.
 test-integration:

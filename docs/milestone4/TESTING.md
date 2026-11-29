@@ -9,8 +9,8 @@ them are given so they can be re-checked rather than taken on trust.
 
 | layer | what it is here | where it lives | how many |
 |---|---|---|---|
-| **unit** | one function or one route, with everything it depends on stubbed | `src/<service>/tests/` | 402 Python + 35 Vitest |
-| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 26 |
+| **unit** | one function or one route, with everything it depends on stubbed | `src/<service>/tests/` | 403 Python + 35 Vitest |
+| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 32 |
 | **system** | the whole app as a user gets it: `make up`, then requests against the running stack | `.github/workflows/ci.yml` (`system` job), Playwright in `src/frontend-app` | see *System tests* |
 
 Unit tests are the bulk and should stay that way: they are fast, they pin behaviour precisely, and they fail with
@@ -34,16 +34,16 @@ below.
 | service | tests | notes |
 |---|---|---|
 | `api-service` | **100** (88 unit + 12 integration) | 95% line coverage; the only service with a CI coverage gate (50%) |
-| `data-processor` | **100** (90 unit + 9 integration + 1 `e2e`) | `e2e` calls the live Anthropic API and is deselected by default |
+| `data-processor` | **104** (90 unit + 13 integration + 1 `e2e`) | `e2e` calls the live Anthropic API and is deselected by default |
 | `compiler` | 61 | |
-| `generator` | **60** (55 unit + 5 integration) | |
+| `generator` | **63** (56 unit + 7 integration) | |
 | `data-collector` | 39 | |
 | `ml-workflow` | 35 | |
 | `model-evaluation` | 34 | |
 | `frontend-app` | 35 (Vitest) | run inside the image build, so a failing test fails the build |
 | `model-training` | not run in CI | its suites need torch (multi-GB); they run in the model-training image |
 
-**429 Python tests** across the seven services in CI — 402 unit, 26 integration, 1 `e2e` — plus 35 Vitest in the
+**436 Python tests** across the seven services in CI — 403 unit, 32 integration, 1 `e2e` — plus 35 Vitest in the
 frontend.
 
 Re-count any row with:
@@ -54,7 +54,7 @@ cd src/<service> && uv run pytest --collect-only -q | tail -1
 
 ## Integration tests
 
-Three suites, 26 tests, all offline — no API keys, no GCS, no network. Run them all with:
+Three suites, 32 tests, all offline — no API keys, no GCS, no network. Run them all with:
 
 ```bash
 make test-integration
@@ -84,7 +84,7 @@ So the response is compared against five artefacts written by different code pat
 five independently say **101 pieces**. They also check that every URL in `files` is served and parses, that a
 cache hit does not rewrite the folder it already handed out, and that a second target is an independent run.
 
-### `data-processor` × a real ChromaDB — 9 tests
+### `data-processor` × a real ChromaDB — 13 tests
 
 `tests/test_integration_chroma.py`. Eight chunks over two sets and two booklets are embedded through the
 production path and queried back, with Chroma computing the vectors (all-MiniLM-L6-v2, baked into the image).
@@ -98,7 +98,7 @@ The corpus size is deliberate. Retrieval into a collection of one is vacuous —
 lexical half returns nothing and hybrid quietly degrades to dense. Two decoys share page 12 with the target so
 that a missing booklet filter would pull them in.
 
-### `generator` × a real ChromaDB, LLM faked — 5 tests
+### `generator` × a real ChromaDB, LLM faked — 7 tests
 
 `tests/test_integration_retrieval.py`. The generator asks `data_processor` for manual-step chunks and puts them
 in the prompt. The existing unit test builds a fake `data_processor` out of `types.ModuleType` — so the fake *is*
@@ -111,6 +111,33 @@ which chunks a generated building was shown. Retrieval that never reaches the LL
 One test covers the **production** path instead: `data_processor` is a dev-only dependency of the generator, so
 it is absent from the generator image, and `techniques()` must degrade to a `skipped` reason rather than fail.
 Keeping `chromadb` out of that image is what makes the degradation path real, so it is tested as a feature.
+
+### Both Chroma transports
+
+`store.client()` has two branches, and they are different clients against different Chroma implementations:
+
+```python
+CHROMA_HOST set  ->  chromadb.HttpClient(...)        # every deployed service: compose sets it
+otherwise        ->  chromadb.PersistentClient(...)  # a folder under DATA_DIR
+```
+
+Exercising one says nothing about the other, so **both are covered**: 6 of the 20 Chroma tests re-run the corpus,
+the searches and the `$and` page filter over HTTP, and check that `store.client()` really does prefer the host
+even when `DATA_DIR` is perfectly writable. The generator pair goes further and proves `techniques()` reaches a
+server with no local index anywhere — the exact path `docker compose` takes.
+
+They **skip when nothing is listening**, so they run in a compose-backed CI job and stay quiet on a laptop. To
+run them by hand without Docker, Chroma's own CLI is enough:
+
+```bash
+cd src/data-processor && uv run chroma run --path /tmp/chroma --port 8111 &
+CHROMA_HOST=localhost CHROMA_PORT=8111 make test-integration
+```
+
+A fixture note worth keeping in mind if you add to these files: a module-scoped fixture that holds a
+`MonkeyPatch.context()` open across its `yield` keeps that patched environment for the whole module. Both
+on-disk fixtures delete `CHROMA_HOST`, so holding the context silently skipped every HTTP test below them. They
+now release it before handing the value back, and the on-disk tests set their own environment.
 
 ## System tests
 
@@ -139,6 +166,10 @@ make test
 
 # integration only, across the three services that have them
 make test-integration
+
+# the same, including the HTTP-transport tests (needs a Chroma server; skipped without one)
+cd src/data-processor && uv run chroma run --path /tmp/chroma --port 8111 &
+CHROMA_HOST=localhost CHROMA_PORT=8111 make test-integration
 
 # one service, on the host
 cd src/api-service && uv run pytest -q

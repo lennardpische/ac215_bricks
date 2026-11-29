@@ -72,6 +72,10 @@ def collection(tmp_path_factory):
     `store.client()` falls back to a PersistentClient under DATA_DIR when CHROMA_HOST is unset, so pointing
     DATA_DIR at tmp_path exercises `store.client` and `store.collection` -- including the cosine-space metadata
     -- rather than constructing a collection by hand.
+
+    The patched environment is released before yielding, not held for the life of the module: the collection
+    object carries its own client, so nothing below needs DATA_DIR, and a module-scoped fixture that kept
+    CHROMA_HOST deleted would silently skip every HTTP test further down this file.
     """
     data_dir = tmp_path_factory.mktemp("data")
     with pytest.MonkeyPatch.context() as mp:
@@ -83,7 +87,7 @@ def collection(tmp_path_factory):
         except Exception as e:                      # no embedding model on this machine, or no Chroma
             pytest.skip(f"a real ChromaDB is not available here: {e}")
         assert n == len(RECORDS)
-        yield col
+    return col
 
 
 def ids(hits):
@@ -164,3 +168,80 @@ def test_an_edited_chunk_overwrites_the_old_text(collection):
     got = collection.get(ids=[chunks.chunk_id("21005-1", 1, 10, "1")], include=["documents"])
     assert "DARK tan baseplate" in got["documents"][0]
     assert collection.count() == len(RECORDS)
+
+
+# ---------------------------------------------------------------- the HTTP transport
+
+# `store.client()` has two branches: CHROMA_HOST set -> HttpClient (what docker compose gives every service),
+# otherwise a PersistentClient on disk (everything above). They are different Chroma clients talking to
+# different implementations, so exercising one says nothing about the other -- and compose, Cloud Run and the
+# Vertex pipeline all use the HTTP one.
+#
+# These run against whatever CHROMA_HOST points at and skip when nothing is listening, so they run in a
+# compose-backed CI job and stay quiet on a laptop. To run them by hand:
+#
+#     uv run chroma run --path /tmp/chroma --port 8111 &
+#     CHROMA_HOST=localhost CHROMA_PORT=8111 uv run pytest -m integration
+
+def _http_collection():
+    """The collection over HTTP, or None if CHROMA_HOST is unset or nothing answers there."""
+    import os
+    if not os.environ.get("CHROMA_HOST"):
+        return None
+    try:
+        import chromadb
+        c = chromadb.HttpClient(host=os.environ["CHROMA_HOST"], port=int(os.environ.get("CHROMA_PORT", "8000")))
+        c.heartbeat()
+        return c
+    except Exception:
+        return None
+
+
+@pytest.fixture(scope="module")
+def served():
+    """The same corpus, embedded through store.collection()'s HTTP branch.
+
+    The collection name is fixed (`manual_steps`), and the server outlives the test run, so it is dropped first:
+    a leftover collection from an earlier run would make `count()` meaningless and could mask a failed upsert.
+    """
+    client = _http_collection()
+    if client is None:
+        pytest.skip("no CHROMA_HOST, or nothing listening there (set CHROMA_HOST/CHROMA_PORT to run these)")
+    try:
+        client.delete_collection(store.COLLECTION)
+    except Exception:
+        pass                                            # not there yet; fine
+    col = store.collection(client)
+    embed.embed_records(RECORDS, collection=col, log=None)
+    yield col
+
+
+def test_the_http_transport_holds_the_whole_corpus(served):
+    assert served.count() == len(RECORDS)
+
+
+def test_search_works_the_same_way_over_http(served):
+    """Retrieval must not depend on the transport: same corpus, same query, same chunk first."""
+    assert ids(query.search(served, "4211085", n=3, mode="bm25"))[:1] == [TERRACE]
+    assert TERRACE in ids(query.search(served, "balcony jutting out above the water", n=3, mode="dense"))
+
+
+def test_the_where_filter_works_over_http(served):
+    """`expand_to_page`'s $and filter is server-side here rather than in-process, so it is a different code
+    path on Chroma's side than the on-disk client's."""
+    hit = query.search(served, "4211085", n=1, mode="bm25")[0]
+    page = query.expand_to_page(served, hit)
+    assert [r["metadata"]["step"] for r in page] == ["2", "4a", "10"]
+    assert {r["metadata"]["booklet"] for r in page} == {1}
+
+
+def test_store_collection_picks_the_http_client_when_chroma_host_is_set(monkeypatch, tmp_path):
+    """The branch itself: with CHROMA_HOST set, `store.client()` must not fall back to a local folder, even
+    when DATA_DIR points somewhere perfectly writable."""
+    if _http_collection() is None:
+        pytest.skip("no CHROMA_HOST, or nothing listening there")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    client = store.client()
+    assert type(client).__name__ != "PersistentClient"
+    assert client.heartbeat() > 0
+    assert not (tmp_path / "processed" / "chroma").exists(), "it created a local index despite CHROMA_HOST"

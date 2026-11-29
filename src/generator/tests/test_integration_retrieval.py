@@ -68,7 +68,12 @@ def indexed(tmp_path_factory):
     """A real Chroma index under DATA_DIR, built through data_processor's own embed path.
 
     DATA_DIR rather than CHROMA_HOST because that is the branch `techniques()` guards with its
-    `processed/chroma` existence check, and it needs no compose service.
+    `processed/chroma` existence check, and it needs no compose service. The HTTP branch is covered at the
+    bottom of this file.
+
+    The patched environment is released before the value is handed back, not held for the life of the module:
+    every test below sets DATA_DIR for itself, and a module-scoped fixture that kept CHROMA_HOST deleted would
+    silently skip the HTTP tests further down.
     """
     dp_embed = pytest.importorskip("data_processor.embed", reason="data_processor is a dev-only dependency")
     store = pytest.importorskip("data_processor.store")
@@ -80,10 +85,19 @@ def indexed(tmp_path_factory):
             dp_embed.embed_records(records(), collection=store.collection(), log=None)
         except Exception as e:
             pytest.skip(f"a real ChromaDB is not available here: {e}")
-        yield data_dir
+    return data_dir
 
 
-def test_techniques_returns_real_hits_from_a_real_index(indexed):
+@pytest.fixture
+def local_index(indexed, monkeypatch):
+    """Point `techniques()` at the on-disk index, explicitly. CHROMA_HOST may be set in the environment (it is
+    in CI, and when these are run against a server), and it takes priority inside `store.client()`."""
+    monkeypatch.setenv("DATA_DIR", str(indexed))
+    monkeypatch.delenv("CHROMA_HOST", raising=False)
+    return indexed
+
+
+def test_techniques_returns_real_hits_from_a_real_index(local_index):
     """The live path: Chroma's vectors, data_processor's hybrid ranking, our formatting. A fake cannot show
     that the hit dicts still carry the keys `techniques()` reads off them."""
     text, info = R.techniques("monument obelisk Washington Monument tapering square shaft", n=4)
@@ -94,7 +108,7 @@ def test_techniques_returns_real_hits_from_a_real_index(indexed):
     assert "stepping each course" in text
 
 
-def test_every_retrieved_line_is_a_real_document_from_the_index(indexed):
+def test_every_retrieved_line_is_a_real_document_from_the_index(local_index):
     """Each formatted line must be a chunk that is actually in the collection, not something assembled on the
     way out: the generator shows these to the model as fact."""
     text, _ = R.techniques("pyramidion cap on a square shaft", n=4)
@@ -156,3 +170,63 @@ def test_the_trace_records_which_chunks_were_retrieved(indexed, obelisk, tmp_pat
     ids = retrieve_event["techniques"]["ids"]
     assert ids and all(i.count("/") == 3 for i in ids), ids      # set/booklet/page/step chunk ids
     assert TAPER in ids
+
+
+# ---------------------------------------------------------------- over HTTP, as compose runs it
+
+# `techniques()` branches on CHROMA_HOST: when it is set it skips the local `processed/chroma` existence check
+# and goes straight to `store.collection()`, which builds an HttpClient. That is the branch every deployed
+# service takes -- docker compose sets CHROMA_HOST=chromadb on this service -- and it is a different client
+# against a different Chroma implementation than the on-disk tests above.
+#
+# Skips when nothing is listening, so it runs in a compose-backed CI job and stays quiet on a laptop:
+#
+#     uv run chroma run --path /tmp/chroma --port 8111 &
+#     CHROMA_HOST=localhost CHROMA_PORT=8111 uv run pytest -m integration
+
+def _served_collection():
+    """The collection over HTTP, loaded with the corpus, or None if nothing answers at CHROMA_HOST."""
+    import os
+    if not os.environ.get("CHROMA_HOST"):
+        return None
+    try:
+        import chromadb
+        from data_processor import embed as dp_embed, store
+        client = chromadb.HttpClient(host=os.environ["CHROMA_HOST"],
+                                     port=int(os.environ.get("CHROMA_PORT", "8000")))
+        client.heartbeat()
+        col = store.collection(client)
+        dp_embed.embed_records(records(), collection=col, log=None)
+        return col
+    except Exception:
+        return None
+
+
+@pytest.fixture(scope="module")
+def served():
+    col = _served_collection()
+    if col is None:
+        pytest.skip("no CHROMA_HOST, or nothing listening there (set CHROMA_HOST/CHROMA_PORT to run these)")
+    return col
+
+
+def test_techniques_reaches_a_chroma_server_over_http(served, tmp_path, monkeypatch):
+    """With CHROMA_HOST set and no local index anywhere, retrieval must still work: the host branch has to be
+    taken, and `store.collection()` has to reach the server rather than making a folder."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))       # deliberately empty: no processed/chroma here
+    text, info = R.techniques("monument obelisk Washington Monument tapering square shaft", n=4)
+    assert "skipped" not in info, info
+    assert TAPER in info["ids"]
+    assert "stepping each course" in text
+    assert not (tmp_path / "processed" / "chroma").exists(), "it fell back to a local index despite CHROMA_HOST"
+
+
+def test_the_served_chunks_reach_the_prompt(served, obelisk, tmp_path, monkeypatch):
+    """The compose path end to end: chromadb service -> data_processor -> techniques() -> the model's prompt."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    spec_file, (_, _, fixed) = obelisk
+    client = FakeClient([fixed])
+    cfg = agent.Config(engine="massing", target=400, max_fix=0, n_examples=2, full_examples=1,
+                       use_techniques=True, data_dir=tmp_path / "compile")
+    agent.generate("Washington Monument", client, tmp_path / "out", cfg, spec_file=spec_file)
+    assert "stepping each course" in client.seen[0]["text"]
