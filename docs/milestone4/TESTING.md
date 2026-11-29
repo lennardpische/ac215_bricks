@@ -108,9 +108,20 @@ These run the real package against a real index, then follow the text one step f
 into `FakeClient.seen[0]`, the prompt a real model would have received, and into the trace event that records
 which chunks a generated building was shown. Retrieval that never reaches the LLM is retrieval that does nothing.
 
-One test covers the **production** path instead: `data_processor` is a dev-only dependency of the generator, so
-it is absent from the generator image, and `techniques()` must degrade to a `skipped` reason rather than fail.
-Keeping `chromadb` out of that image is what makes the degradation path real, so it is tested as a feature.
+One test covers the **production** path instead: `data_processor` is not a dependency of the generator at all,
+so it is absent from that image and `techniques()` must degrade to a `skipped` reason rather than fail. That
+test does not skip when the package is missing — the no-package path is the one CI runs, so it is the one most
+worth asserting.
+
+`data_processor` cannot be *declared* as a dependency, even a dev one: its path source (`../data-processor`)
+does not exist inside the generator build context, so `uv sync --frozen` in the Dockerfile cannot resolve it and
+the image stops building. It is brought in at run time instead, which is what `make test-integration` does:
+
+```bash
+cd src/generator && uv run --with-editable ../data-processor pytest -m integration
+```
+
+Without it the suite skips itself, which is also the production behaviour.
 
 ### Both Chroma transports
 
