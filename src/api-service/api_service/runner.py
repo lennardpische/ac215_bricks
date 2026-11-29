@@ -26,6 +26,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -123,6 +124,30 @@ _LIMITER = (
 )
 
 
+# A generate job (jobs.py) runs in a worker thread and must be able to kill the subprocess that thread is waiting
+# on. It registers a callback here for its thread; run_command hands it each Popen it starts.
+_thread = threading.local()
+
+
+@contextlib.contextmanager
+def on_process_start(callback):
+    """While active, run_command calls callback(popen) in this thread for every subprocess it starts."""
+    _thread.on_start = callback
+    try:
+        yield
+    finally:
+        _thread.on_start = None
+
+
+def kill_group(p: subprocess.Popen) -> None:
+    """Kill p and everything it started (every run_command child leads its own process group)."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        with contextlib.suppress(ProcessLookupError):
+            p.kill()
+
+
 def run_command(cmd: list[str], timeout: float, untrusted: bool) -> subprocess.CompletedProcess:
     """Runs cmd and returns its output. Untrusted runs get the scrubbed env, rlimits and their own process group
     (start_new_session), so a timeout kills node as well as the python wrapper."""
@@ -131,13 +156,13 @@ def run_command(cmd: list[str], timeout: float, untrusted: bool) -> subprocess.C
         argv = [sys.executable, "-c", _LIMITER, str(int(timeout) + 5), *cmd]
         kwargs = {"env": _sandbox_env(), "cwd": tempfile.gettempdir()}
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, **kwargs)
+    callback = getattr(_thread, "on_start", None)
+    if callback is not None:
+        callback(p)
     try:
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            p.kill()
+        kill_group(p)
         out, err = p.communicate()
         raise subprocess.TimeoutExpired(cmd, timeout, output=out, stderr=err) from None
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)

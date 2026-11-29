@@ -117,7 +117,16 @@ def agent_block(summary: dict) -> dict:
     return {k: summary.get(k) for k in AGENT_KEYS}
 
 
-def generate(req: PredictRequest) -> tuple[runner.Result, dict, str | None]:
+@dataclass
+class Generated:
+    """What the generator left behind, before the compile: the run id, its output folder and its process output."""
+    run_id: str
+    out: Path
+    log: str
+
+
+def run_generator(req: PredictRequest) -> Generated:
+    """First half of mode=generate: the LLM generator (or the brickspec student agent) writes a program or spec."""
     ok, reason = generator_status()
     if not ok:
         raise PredictError(501, reason, "unavailable")
@@ -133,10 +142,16 @@ def generate(req: PredictRequest) -> tuple[runner.Result, dict, str | None]:
         cmd += ["--spec", str(spec)]
     if settings.generator_model():
         cmd += ["--model", settings.generator_model()]
+    fake = settings.generator_fake_script()
     if req.engine == "brickspec":
         a = req.agent or AgentOptions()
         cmd += ["--client", "student", "--n", str(a.n), "--repair-rounds", str(a.repair_rounds), "--fallback", a.fallback,
                 "--target", str(req.target), "--data-dir", str(settings.data_dir().resolve())]
+        if fake:
+            cmd += ["--student-fake", fake]
+    elif fake:
+        # GENERATOR_FAKE_SCRIPT: the generator's scripted model instead of the Claude API, for tests and CI (no key, no cost)
+        cmd += ["--client", "fake", "--fake-script", fake]
     log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine})
     try:
         # The generator is our own code and needs ANTHROPIC_API_KEY, so it gets the full environment. The program
@@ -146,25 +161,34 @@ def generate(req: PredictRequest) -> tuple[runner.Result, dict, str | None]:
         raise PredictError(504, f"generator timed out after {e.timeout:.0f} s") from e
     if p.returncode != 0:
         raise PredictError(502, {"error": f"generator exited with {p.returncode}", "log": (p.stdout + p.stderr)[-4000:]})
+    return Generated(run_id, out, p.stdout + p.stderr)
+
+
+def compile_generated(req: PredictRequest, gen: Generated) -> tuple[runner.Result, dict, str | None]:
+    """Second half of mode=generate: compile what the generator wrote, through the untrusted path."""
     if req.engine == "brickspec":
-        return _generated_spec(req, run_id, out, p)
-    programs = sorted(f for f in out.glob("*.js"))
+        return _generated_spec(req, gen.run_id, gen.out, gen.log)
+    programs = sorted(f for f in gen.out.glob("*.js"))
     if not programs:
-        raise PredictError(502, {"error": "generator wrote no <key>.js program", "log": (p.stdout + p.stderr)[-4000:]})
+        raise PredictError(502, {"error": "generator wrote no <key>.js program", "log": gen.log[-4000:]})
     prog = programs[0]
     source = prog.read_text()
     check_program(source)
-    summaries = sorted(out.glob("*.summary.json"))
+    summaries = sorted(gen.out.glob("*.summary.json"))
     summary = json.loads(summaries[0].read_text()) if summaries else {}
     # A program the generator wrote that does not compile is an upstream failure: 502.
-    return _run(req, run_id, program=prog, bad_input_status=502), summary, source
+    return _run(req, gen.run_id, program=prog, bad_input_status=502), summary, source
 
 
-def _generated_spec(req: PredictRequest, run_id: str, out: Path, p) -> tuple[runner.Result, dict, None]:
+def generate(req: PredictRequest) -> tuple[runner.Result, dict, str | None]:
+    return compile_generated(req, run_generator(req))
+
+
+def _generated_spec(req: PredictRequest, run_id: str, out: Path, gen_log: str) -> tuple[runner.Result, dict, None]:
     """The student agent wrote OUT/<key>.spec.json ({name, height_m, footprint_m, spec}); compile it like a program."""
     specs = sorted(out.glob("*.spec.json"))
     if not specs:
-        raise PredictError(502, {"error": "the student agent wrote no <key>.spec.json", "log": (p.stdout + p.stderr)[-4000:]})
+        raise PredictError(502, {"error": "the student agent wrote no <key>.spec.json", "log": gen_log[-4000:]})
     check_program(specs[0].read_text())        # same size / text limits as a posted program
     summaries = sorted(out.glob("*.summary.json"))
     summary = json.loads(summaries[0].read_text()) if summaries else {}
@@ -179,7 +203,11 @@ def predict(req: PredictRequest) -> dict:
         result = program(req)
     else:
         result, generator_summary, source = generate(req)
+    return respond(req, result, generator_summary, source)
 
+
+def respond(req: PredictRequest, result: runner.Result, generator_summary: dict | None = None, source: str | None = None) -> dict:
+    """The /predict response body for a finished build (also a job's `result`); records the prediction metrics."""
     s = outputs.summary(result.run_id, result.building)
     val = s["validation"]
     obs.PREDICTIONS.labels(req.engine, req.mode, "cached" if result.cached else "ok" if val.get("valid") else "invalid").inc()
