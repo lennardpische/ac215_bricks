@@ -88,7 +88,10 @@ test:                  # every container's tests, inside its own image (offline:
 	$(COMPOSE) run --rm --no-deps --entrypoint pytest api-service -q
 	$(COMPOSE) build frontend-app      # the frontend's 35 tests run inside its image build (npm test)
 
-# Integration tests only (`-m integration`): the suites that cross a component boundary rather than stubbing it.
+# Integration tests only: the suites that cross a component boundary rather than stubbing it.
+# `-m "integration and not e2e"`, not plain `-m integration`: a command-line -m REPLACES the -m in a pyproject's
+# addopts, so data-processor's `addopts = -m 'not e2e'` guard would not apply here. No test carries both markers
+# today; this is what keeps it that way, because e2e calls the live Anthropic API and costs money.
 # Offline, no API keys. See docs/milestone4/TESTING.md for what each one covers.
 #   api-service     the API against the real compiler, and a job driving the real generator binary
 #                   (--with-editable ../generator: the generator ships in that image but is not a dependency
@@ -103,9 +106,9 @@ test:                  # every container's tests, inside its own image (offline:
 # in at run time with --with-editable instead. Without it the generator suite skips itself, which is also what
 # happens in CI and in production -- the image has no data_processor, so techniques() degrades.
 test-integration:
-	cd src/api-service    && uv run --with-editable ../generator pytest -q -m integration
-	cd src/data-processor && uv run pytest -q -m integration
-	cd src/generator      && uv run --with-editable ../data-processor pytest -q -m integration
+	cd src/api-service    && uv run --with-editable ../generator pytest -q -m "integration and not e2e"
+	cd src/data-processor && uv run pytest -q -m "integration and not e2e"
+	cd src/generator      && uv run --with-editable ../data-processor pytest -q -m "integration and not e2e"
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler

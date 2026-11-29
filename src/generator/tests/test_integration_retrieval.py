@@ -23,6 +23,7 @@ The LLM is a `FakeClient` throughout: no API key, no network. Run with
 """
 
 import json
+import uuid
 
 import pytest
 
@@ -32,6 +33,14 @@ from generator.llm import FakeClient
 pytestmark = pytest.mark.integration
 
 SNAPSHOT = "test-snapshot"
+
+
+@pytest.fixture(scope="module")
+def monkeypatch_module():
+    """pytest's own `monkeypatch` is function-scoped; the HTTP fixture below is module-scoped."""
+    mp = pytest.MonkeyPatch()
+    yield mp
+    mp.undo()
 
 # Manual chunks an obelisk query should reach. The first is the target; the rest are a corpus, not padding --
 # retrieval into a collection of one is vacuous, and BM25 scores a term present in most of a tiny corpus at or
@@ -198,30 +207,57 @@ def test_the_trace_records_which_chunks_were_retrieved(indexed, obelisk, tmp_pat
 #     uv run chroma run --path /tmp/chroma --port 8111 &
 #     CHROMA_HOST=localhost CHROMA_PORT=8111 uv run pytest -m integration
 
-def _served_collection():
-    """The collection over HTTP, loaded with the corpus, or None if nothing answers at CHROMA_HOST."""
+def _reachable_client():
+    """A live HTTP client, or None if CHROMA_HOST is unset, data_processor is missing, or nothing answers.
+
+    Only those three cases return None. Anything that goes wrong *after* a server has answered is a real
+    failure and is left to raise, because a fixture that turns every error into a skip can go green for
+    reasons that are bugs.
+    """
     import os
     if not os.environ.get("CHROMA_HOST"):
         return None
     try:
         import chromadb
-        from data_processor import embed as dp_embed, store
+        import data_processor                                      # noqa: F401
+    except ImportError:
+        return None
+    try:
         client = chromadb.HttpClient(host=os.environ["CHROMA_HOST"],
                                      port=int(os.environ.get("CHROMA_PORT", "8000")))
         client.heartbeat()
-        col = store.collection(client)
-        dp_embed.embed_records(records(), collection=col, log=None)
-        return col
     except Exception:
         return None
+    return client
 
 
 @pytest.fixture(scope="module")
-def served():
-    col = _served_collection()
-    if col is None:
-        pytest.skip("no CHROMA_HOST, or nothing listening there (set CHROMA_HOST/CHROMA_PORT to run these)")
-    return col
+def served(monkeypatch_module):
+    """The corpus in a collection of this run's own, over HTTP.
+
+    Never the default `manual_steps`: a server reached over CHROMA_HOST is somebody's real index, and this
+    fixture writes into whatever it is given. Pointed at the compose stack it destroyed the corpus `make embed`
+    had built. `CHROMA_COLLECTION` keeps the production path (`store.collection()`) while sending it somewhere
+    disposable, and the collection is dropped afterwards.
+    """
+    client = _reachable_client()
+    if client is None:
+        pytest.skip("no CHROMA_HOST, nothing listening there, or no data_processor "
+                    "(set CHROMA_HOST/CHROMA_PORT and install data_processor to run these)")
+    from data_processor import embed as dp_embed, store
+
+    name = f"test_integration_{uuid.uuid4().hex[:12]}"
+    monkeypatch_module.setenv("CHROMA_COLLECTION", name)
+    col = store.collection(client)
+    assert col.name == name, f"the override did not take: working in {col.name!r}"
+    dp_embed.embed_records(records(), collection=col, log=None)
+    try:
+        yield col
+    finally:
+        try:
+            client.delete_collection(name)
+        except Exception as e:
+            print(f"warning: could not drop the test collection {name}: {e}")
 
 
 def test_techniques_reaches_a_chroma_server_over_http(served, tmp_path, monkeypatch):

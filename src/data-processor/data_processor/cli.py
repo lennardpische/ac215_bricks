@@ -127,7 +127,7 @@ def cmd_embed(args) -> int:
     col = store.collection()
     print(f"embedding {len(records)} chunks from {path}", file=sys.stderr)
     n = embed.embed_records(records, collection=col)
-    print(f"embedded {n} chunks into collection '{store.COLLECTION}' "
+    print(f"embedded {n} chunks into collection '{store.collection_name()}' "
           f"({col.count()} total)", file=sys.stderr)
     return 0
 
@@ -138,7 +138,7 @@ def cmd_query(args) -> int:
 
     col = store.collection()
     if col.count() == 0:
-        print(f"data-processor: collection '{store.COLLECTION}' is empty -- run `embed` first",
+        print(f"data-processor: collection '{store.collection_name()}' is empty -- run `embed` first",
               file=sys.stderr)
         return 1
 

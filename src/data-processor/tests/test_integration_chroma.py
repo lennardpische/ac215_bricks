@@ -25,6 +25,8 @@ and these use an on-disk Chroma under tmp_path, never the compose service. Run t
     uv run pytest -m integration
 """
 
+import uuid
+
 import pytest
 
 from data_processor import chunks, embed, query, store
@@ -32,6 +34,14 @@ from data_processor import chunks, embed, query, store
 pytestmark = pytest.mark.integration
 
 SNAPSHOT = "test-snapshot"
+
+
+@pytest.fixture(scope="module")
+def monkeypatch_module():
+    """pytest's own `monkeypatch` is function-scoped; the HTTP fixture below is module-scoped."""
+    mp = pytest.MonkeyPatch()
+    yield mp
+    mp.undo()
 
 
 def rec(set_num, name, booklet, page, step, text, parts=()):
@@ -198,22 +208,31 @@ def _http_collection():
 
 
 @pytest.fixture(scope="module")
-def served():
+def served(monkeypatch_module):
     """The same corpus, embedded through store.collection()'s HTTP branch.
 
-    The collection name is fixed (`manual_steps`), and the server outlives the test run, so it is dropped first:
-    a leftover collection from an earlier run would make `count()` meaningless and could mask a failed upsert.
+    Into a collection of its own, never `manual_steps`. A server reached over CHROMA_HOST is somebody's real
+    index -- the compose stack holds the corpus `make embed` built -- and this fixture both seeds and drops what
+    it works in. Writing to the default name destroyed that corpus once already. `CHROMA_COLLECTION` keeps the
+    production code path (`store.collection()` and its cosine metadata) while pointing it somewhere disposable,
+    and the collection is dropped again afterwards so the server is left as it was found.
     """
     client = _http_collection()
     if client is None:
         pytest.skip("no CHROMA_HOST, or nothing listening there (set CHROMA_HOST/CHROMA_PORT to run these)")
-    try:
-        client.delete_collection(store.COLLECTION)
-    except Exception:
-        pass                                            # not there yet; fine
+    name = f"test_integration_{uuid.uuid4().hex[:12]}"
+    monkeypatch_module.setenv("CHROMA_COLLECTION", name)
+    # Deliberately outside a try: past this point a failure is a real one, and must not come back as a skip.
     col = store.collection(client)
+    assert col.name == name, f"the override did not take: working in {col.name!r}"
     embed.embed_records(RECORDS, collection=col, log=None)
-    yield col
+    try:
+        yield col
+    finally:
+        try:
+            client.delete_collection(name)
+        except Exception as e:
+            print(f"warning: could not drop the test collection {name}: {e}")
 
 
 def test_the_http_transport_holds_the_whole_corpus(served):
