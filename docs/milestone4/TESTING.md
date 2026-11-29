@@ -1,0 +1,204 @@
+# Testing
+
+How BrickedUp is tested, what each layer is for, and how to run any of it by hand.
+
+Counts and numbers in this document were measured on `m4/josh` at the time of writing; the commands that produced
+them are given so they can be re-checked rather than taken on trust.
+
+## The three layers
+
+| layer | what it is here | where it lives | how many |
+|---|---|---|---|
+| **unit** | one function or one route, with everything it depends on stubbed | `src/<service>/tests/` | 402 Python + 35 Vitest |
+| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 26 |
+| **system** | the whole app as a user gets it: `make up`, then requests against the running stack | `.github/workflows/ci.yml` (`system` job), Playwright in `src/frontend-app` | see *System tests* |
+
+Unit tests are the bulk and should stay that way: they are fast, they pin behaviour precisely, and they fail with
+a short diagnosis. The other two layers exist because of the specific things a stub cannot tell you, set out
+below.
+
+## Tools
+
+| tool | used for | where |
+|---|---|---|
+| **pytest** | every Python suite | all seven Python services |
+| **pytest-cov** | line coverage, XML for CI | installed in CI, not a project dependency |
+| **Vitest** | frontend component and helper tests | `src/frontend-app` |
+| **Playwright** | browser end-to-end tests (Elvin) | `src/frontend-app` |
+| **ruff** | Python linting (Lenny) | `src/`, config in `ruff.toml` |
+| **ESLint** | frontend linting (Elvin) | `src/frontend-app` |
+| **GitHub Actions** | runs all of it on every push and PR (Lenny) | `.github/workflows/ci.yml` |
+
+## Where the tests are
+
+| service | tests | notes |
+|---|---|---|
+| `api-service` | **100** (88 unit + 12 integration) | 95% line coverage; the only service with a CI coverage gate (50%) |
+| `data-processor` | **100** (90 unit + 9 integration + 1 `e2e`) | `e2e` calls the live Anthropic API and is deselected by default |
+| `compiler` | 61 | |
+| `generator` | **60** (55 unit + 5 integration) | |
+| `data-collector` | 39 | |
+| `ml-workflow` | 35 | |
+| `model-evaluation` | 34 | |
+| `frontend-app` | 35 (Vitest) | run inside the image build, so a failing test fails the build |
+| `model-training` | not run in CI | its suites need torch (multi-GB); they run in the model-training image |
+
+**429 Python tests** across the seven services in CI — 402 unit, 26 integration, 1 `e2e` — plus 35 Vitest in the
+frontend.
+
+Re-count any row with:
+
+```bash
+cd src/<service> && uv run pytest --collect-only -q | tail -1
+```
+
+## Integration tests
+
+Three suites, 26 tests, all offline — no API keys, no GCS, no network. Run them all with:
+
+```bash
+make test-integration
+```
+
+Each is marked `integration` and registered in its service's `pyproject.toml`, so either half can be selected:
+
+```bash
+cd src/api-service && uv run pytest -m integration        # just the integration tests
+cd src/api-service && uv run pytest -m "not integration"  # everything else
+```
+
+They are collected by default, so a plain `uv run pytest` runs both halves.
+
+### `api-service` × the real compiler — 12 tests
+
+`tests/test_integration_compiler.py`. The API image ships Node and the compiler, and `/api/v1/predict` shells out
+to `compiler pipeline`. The unit suite already drives that path, but it asserts only that a build *succeeded*:
+200, `valid`, `pieces > 0`.
+
+What these add is that the API **reports what the compiler actually produced**. `outputs.summary()` re-derives the
+response by hand — `pieces` from `len(bricks)`, `colours` from the distinct `color` values, `dropped_cells` from
+`droppedCells` — and every one of those can drift from its source without any existing test going red.
+
+So the response is compared against five artefacts written by different code paths in the compiler: `model.json`,
+`validation.json`, the `.ldr`, the parts CSV and the run's `metrics.csv`. For `giza` at a 100-piece target all
+five independently say **101 pieces**. They also check that every URL in `files` is served and parses, that a
+cache hit does not rewrite the folder it already handed out, and that a second target is an independent run.
+
+### `data-processor` × a real ChromaDB — 9 tests
+
+`tests/test_integration_chroma.py`. Eight chunks over two sets and two booklets are embedded through the
+production path and queried back, with Chroma computing the vectors (all-MiniLM-L6-v2, baked into the image).
+
+Covers dense retrieval from a paraphrase with no shared rare token; BM25 on an exact part number — the half dense
+retrieval is worst at; metadata surviving Chroma's str/int/float/bool coercion; `expand_to_page`'s `$and` filter
+keeping to one booklet while sorting step 10 after step 2; and `upsert` replacing rather than duplicating.
+
+The corpus size is deliberate. Retrieval into a collection of one is vacuous — everything matches — and
+`rank_bm25` scores a term appearing in most of a tiny corpus at or below zero, so below about four documents the
+lexical half returns nothing and hybrid quietly degrades to dense. Two decoys share page 12 with the target so
+that a missing booklet filter would pull them in.
+
+### `generator` × a real ChromaDB, LLM faked — 5 tests
+
+`tests/test_integration_retrieval.py`. The generator asks `data_processor` for manual-step chunks and puts them
+in the prompt. The existing unit test builds a fake `data_processor` out of `types.ModuleType` — so the fake *is*
+the contract, and the contract cannot break (see *Why integration tests* below).
+
+These run the real package against a real index, then follow the text one step further than anything else does:
+into `FakeClient.seen[0]`, the prompt a real model would have received, and into the trace event that records
+which chunks a generated building was shown. Retrieval that never reaches the LLM is retrieval that does nothing.
+
+One test covers the **production** path instead: `data_processor` is a dev-only dependency of the generator, so
+it is absent from the generator image, and `techniques()` must degrade to a `skipped` reason rather than fail.
+Keeping `chromadb` out of that image is what makes the degradation path real, so it is tested as a feature.
+
+## System tests
+
+Owned by Lenny (`system` job) and Elvin (Playwright); on `m4/lenny` and `m4/elvin` pending merge into
+`milestone4`. The job runs `make up` from a clean checkout with no `.env` and no data pull, then:
+
+- `GET /health` and `GET /api/v1/models`;
+- the frontend served at `:3000`;
+- a real `POST /api/v1/predict` sent with the frontend's `Origin`, checking the CORS header comes back and that
+  the artefact URL in the response is fetchable;
+- Playwright against the running stack, when `npm run test:e2e` is defined.
+
+Run the same thing locally:
+
+```bash
+make up                                   # frontend :3000, API :8000
+curl -fsS http://localhost:8000/health
+make down
+```
+
+## Running everything by hand
+
+```bash
+# all Python suites, each inside its own container image (what CI does)
+make test
+
+# integration only, across the three services that have them
+make test-integration
+
+# one service, on the host
+cd src/api-service && uv run pytest -q
+cd src/api-service && uv run pytest -q -m integration
+cd src/api-service && uv run pytest tests/test_integration_compiler.py -q -k cache
+
+# with coverage, as CI measures it (pytest-cov is not a project dependency)
+cd src/api-service && uv run --with pytest-cov pytest -q --cov=api_service --cov-report=term
+
+# one service's suite inside its image, with the coverage gate CI applies
+scripts/test-in-docker.sh api-service api_service 50
+
+# frontend
+cd src/frontend-app && npm ci && npm test
+
+# the live-API test, which is skipped by default (costs money)
+cd src/data-processor && DATA_DIR=./data ANTHROPIC_API_KEY=sk-... uv run pytest -m e2e -s
+```
+
+Integration tests **skip themselves** rather than fail when their dependency is missing: no Node for the
+compiler, no embedding model or Chroma for the retrieval suites, no `data_processor` in the generator image. A
+machine without them still gets a green run, with the reason printed.
+
+## Coverage
+
+CI runs one job per service and writes `coverage.xml` plus a markdown table into the job summary. Only
+`api-service` is gated — the backend the spec counts — and it fails under **50%**. It currently sits at **95%**.
+The rest are reported, not enforced.
+
+### Coverage is not the point, and here is the measurement that shows it
+
+Running the api-service suite with and without the 12 integration tests gives the **same 95%**, and
+`outputs.py` sits at 98% either way. The integration tests add **zero lines of coverage**.
+
+They execute the same lines. They assert different things about them.
+
+So the suites were checked by mutation instead — break the code on purpose, see which tests notice:
+
+| mutation | existing unit tests | integration tests |
+|---|---|---|
+| `outputs.summary()` reports `len(bricks) + 1` | **88 pass** | **4 fail** |
+| `data_processor.query.search` renames `mode` → `strategy` | **15 pass** (incl. the "mocked index" test) | **4 fail** |
+| `chunks.document()` drops the parts tail | 3 fail | 3 fail |
+| `expand_to_page` loses its booklet filter | 1 fail | 1 fail |
+| `chunks.metadata()` leaves `parts` as a list | 1 fail | 1 fail |
+
+The bottom three rows are the honest half of the result: the `data-processor` unit suite is thorough, and the
+integration tests mostly confirm what it already catches. Their value there is running against the real
+dependency, not finding what unit tests miss.
+
+The top two rows are why the layer exists. In both, a real bug reaches production while a green suite says
+nothing — the first because the API's own arithmetic is never compared to its source, the second because the
+test's fake *is* the contract it claims to verify.
+
+## Why integration tests, in one line each
+
+- A **stub returns what you told it to.** `test_techniques_with_a_mocked_index` hands `techniques()` a fake
+  `search` that takes `mode=`. Rename that parameter in the real `data_processor` and generator retrieval dies
+  silently — and the test still passes, because it was never talking to the real thing.
+- A **round trip through a dict is not a round trip through Chroma.** Chroma accepts only str/int/float/bool;
+  a fake accepts anything.
+- **Agreement between components is nobody's unit test.** The compiler is right, the API is right, and the API
+  can still report the wrong number, because no single unit owns the comparison.
