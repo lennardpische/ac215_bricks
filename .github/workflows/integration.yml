@@ -1,0 +1,93 @@
+# Integration tests: the suites that cross a component boundary instead of stubbing it.
+#
+# Separate from ci.yml on purpose. ci.yml runs each service's pytest inside that service's own image, one
+# service per job with nothing else running. Two of the three integration suites need something that is not in
+# their image: a reachable ChromaDB, and (for the generator) the data_processor package. So they skip there --
+# 10 of 32 -- and a green matrix job says nothing about them.
+#
+# This job gives them what they need: a real chromadb container from docker-compose.yml, and data_processor
+# brought in at run time by `make test-integration`. See docs/milestone4/TESTING.md.
+#
+# The last step is the point of the whole file. These tests are written to skip rather than fail when their
+# dependency is missing, which is what keeps them harmless in ci.yml -- but it also means this job would go
+# green while testing nothing at all. So it fails if any test skipped, and fails if the total is not what we
+# expect. A suite that silently stops running is the failure this is here to catch.
+
+name: Integration
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.12.10"
+  CHROMA_HOST: localhost
+  # docker-compose.yml publishes chromadb as ${CHROMA_PORT:-8001}:8000, so this sets both sides at once.
+  CHROMA_PORT: "8001"
+  EXPECTED_TESTS: "32"
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      # Chroma downloads all-MiniLM-L6-v2 (~90 MB of ONNX) the first time it embeds anything. The image bakes
+      # it in, but these suites run on the host, so cache it rather than fetching it on every push.
+      - name: cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chroma
+          key: chroma-onnx-all-MiniLM-L6-v2
+
+      - name: start chromadb
+        run: |
+          docker compose up -d chromadb
+          for i in $(seq 1 30); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' mlops-chromadb)" = healthy ] && {
+              echo "chromadb healthy after ~$((i * 5))s"; exit 0; }
+            sleep 5
+          done
+          echo "::error::chromadb never became healthy"; docker compose logs chromadb; exit 1
+
+      # api-service needs Node for the compiler; ubuntu-latest ships it. Fail loudly rather than let the
+      # suite skip itself, which is exactly the silence this job exists to prevent.
+      - name: check Node is present for the compiler
+        run: node --version
+
+      - name: integration tests
+        run: make test-integration 2>&1 | tee integration.log
+
+      - name: fail on skips or a short run
+        run: |
+          set -u
+          if grep -qE '[0-9]+ skipped' integration.log; then
+            echo "::error::an integration test skipped -- its dependency was missing, so it tested nothing"
+            grep -E '[0-9]+ skipped' integration.log
+            exit 1
+          fi
+          total=$(grep -oE '^[0-9]+ passed' integration.log | awk '{s += $1} END {print s + 0}')
+          echo "$total integration tests passed (expected $EXPECTED_TESTS)"
+          if [ "$total" -ne "$EXPECTED_TESTS" ]; then
+            echo "::error::expected $EXPECTED_TESTS integration tests, $total ran. If this is a deliberate"
+            echo "::error::change, update EXPECTED_TESTS in this workflow and the counts in docs/milestone4/TESTING.md."
+            exit 1
+          fi
+          echo "### $total integration tests passed, none skipped" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: chromadb logs
+        if: failure()
+        run: docker compose logs --no-color chromadb
+
+      - name: stop chromadb
+        if: always()
+        run: docker compose down -v
