@@ -12,6 +12,8 @@ export default function Viewer({ scene, step, message, onStage }) {
     if (import.meta.env.DEV) window.__brickStage = stage.current;   // for poking at it from the console in dev
     onStage?.(stage.current);      // the page uses it for "download a render"
     return () => { onStage?.(null); stage.current.dispose(); };
+    // The stage is created once per mount; a new onStage callback each render must not rebuild it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -30,7 +32,8 @@ export default function Viewer({ scene, step, message, onStage }) {
   }, [scene, step]);
 
   return (
-    <div className="viewer" ref={holder}>
+    // data-steps: the shown model's step count, for the system tests (and anyone inspecting the page).
+    <div className="viewer" ref={holder} data-steps={scene?.total ?? ""}>
       {message && <div className="viewer-msg">{message}</div>}
     </div>
   );

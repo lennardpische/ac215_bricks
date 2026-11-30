@@ -114,6 +114,12 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+# Playwright output (src/frontend-app)
+playwright-report/
+test-results/
+blob-report/
+# demo-GIF frames from src/frontend-app/scripts/capture-docs.mjs (the GIF is committed, not its frames)
+docs/milestone4/screenshots/frames/
 .pnp.*
 .yarn/
 dist/

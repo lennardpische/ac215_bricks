@@ -38,7 +38,7 @@ h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacin
 .topbar { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; flex-wrap: wrap; }
 .tagline, .muted { color: var(--muted); }
 .layout { padding: 0 20px 20px; display: grid; grid-template-columns: 280px 1fr 260px; gap: 12px; align-items: start; }
-.stage { min-height: 420px; display: flex; flex-direction: column; gap: 8px; }
+.stage { min-height: 420px; display: flex; flex-direction: column; gap: 8px; grid-column: 2; }
 .viewer { position: relative; height: 560px; background: var(--viewer); border-radius: 6px; overflow: hidden; }
 .viewer canvas { display: block; width: 100%; height: 100%; }
 .viewer-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none;
@@ -81,6 +81,7 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; padding: 0 16px 16px; }
+  .stage { grid-column: 1; }
 }
 
 .player { display: grid; gap: 8px; }
@@ -96,3 +97,26 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); display: inline-block; }
 .downloads .button { width: 100%; text-align: left; font: inherit; }
 .panel.error button { margin-top: 8px; }
+.notice { grid-column: 1 / -1; }
+.notice p { margin: 0 0 6px; }
+.notice h2 { color: inherit; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px;
+  background: var(--bg); border-radius: 4px; color: var(--text); }
+.build-error { border: 1px solid var(--bad); border-radius: 6px; padding: 10px 12px; }
+.build-error p { margin: 6px 0 0; }
+.build-error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.loading { display: inline-flex; align-items: center; gap: 10px; max-width: 420px; }
+.spinner { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border);
+  border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.sidebar { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.picker input[type="text"] { box-sizing: border-box; }
+button.primary.secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
+.generate .hint { margin: 8px 0 0; }
+.generate [role="note"] { margin: 0 0 4px; }
+.generate [role="note"] p { margin: 0 0 4px; }
+.generate summary { cursor: pointer; }
