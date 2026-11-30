@@ -4,8 +4,7 @@
 
 # Milestone 4: what changed since Milestone 3, and how to run it
 
-Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design document:
-[docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md). Test strategy: [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
+Design document: [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md). Test strategy: [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
 **Changes since Milestone 3**
 - **CI on GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every push and pull request:
