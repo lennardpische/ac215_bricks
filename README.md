@@ -16,6 +16,14 @@ Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design docu
   - `build`: `make build`, every service image;
   - `system`: `make up` on a clean runner, then real requests to the API and the frontend (health, catalogue, a
     build of Giza with the frontend's CORS origin, the model file it returns) and the Playwright browser tests.
+- **Integration tests** ([.github/workflows/integration.yml](.github/workflows/integration.yml), `make test-integration`),
+  on every push and pull request. These cross component boundaries: api-service with the real compiler and
+  generator, data-processor embedding into and querying a real ChromaDB, and generator retrieval through
+  data-processor and Chroma with the LLM faked. Unlike the unit tests they run **on the runner, not inside a
+  service image**, next to a real ChromaDB container from `docker-compose.yml`. They need two things no single
+  service image has: a reachable ChromaDB, and the generator suite also needs the `data_processor` package, brought
+  in at run time. Inside the service images they skip themselves, so the job fails if any of them skips or if fewer
+  than the expected count ran. Details in [TESTING.md](docs/milestone4/TESTING.md).
 - **One command to run the app**: `make up` from a fresh clone, with no `.env`, no data pull and no API keys.
 
 **Run the app**
@@ -36,6 +44,7 @@ Docker with Compose v2. The LLM `generate` path stays off unless `ENABLE_GENERAT
 | Lint | `uvx ruff check src/`, and `npm run lint` in `src/frontend-app` |
 | One service's tests with coverage, inside its Docker image (what CI runs) | `scripts/test-in-docker.sh api-service api_service 50` (coverage in `coverage-out/api-service/`) |
 | Every service's tests in its own image | `make test` |
+| Integration tests (what CI's `Integration` workflow does) | `docker compose up -d chromadb`, then `CHROMA_HOST=localhost CHROMA_PORT=8001 make test-integration` |
 | The whole app (what CI's `system` job does) | `make up`, then `curl localhost:8000/health` |
 
 Where results are: the Actions tab, one run per push. Each `test (<service>)` job's summary page has its coverage
