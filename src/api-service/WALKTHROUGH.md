@@ -38,7 +38,7 @@ Press Generate with Washington Monument, 1500 pieces:
    - **`colors.js`** maps LDraw colour codes to hex.
    - The Gallery tab re-reads `GET /api/runs`.
 
-## Decisions and why (likely questions)
+## Decisions and why
 
 - **Why is the frontend inside api-service, not in `frontend-app`?**
   - The M2 requirement is a minimal skeleton with basic UI and backend interaction. One static page needs no

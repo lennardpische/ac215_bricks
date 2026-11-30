@@ -59,7 +59,7 @@ Costs about $0.024 a page — a rendered page is ~2,400 image tokens plus a ~1,0
 system prompt, and roughly 300 tokens come back. A bare `caption` with no `--max-pages` is
 all fifteen booklets, 2,376 pages, about $57.
 
-## Decisions and why (likely questions)
+## Decisions and why
 
 **Why a vision model and not a PDF text extractor?**
 Because there is no text. We checked: `page.get_text()` on page 12 returns eleven

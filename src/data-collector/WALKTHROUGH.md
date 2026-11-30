@@ -90,7 +90,7 @@ into their `./data/raw/`. Their container reads `/data/raw/LATEST` exactly as if
 log. `.gitignore` blocks `.env`, `*.json` and `secrets/` as a second line of defence. Scraping itself needs no
 secret at all; only upload/download do.
 
-## Decisions and why (likely questions)
+## Decisions and why
 
 **Sources**
 - **Why Architecture (theme 252)?** Our product is buildings. Architecture sets are professional designers
@@ -210,7 +210,7 @@ problems were fixed and re-fetched with `--only`: Pat Neff Hall (no article; our
 off) and Christ the Redeemer (no outline in OSM, so it fell back to a 23 m2 shed 17 m away; now a bare "nearest"
 match must be within 10 m, and Elizabeth Tower took its benchmark slot).
 
-**Decisions (likely questions)**
+**Decisions**
 - **Why Wikipedia + OSM?** Wikipedia gives a stable identity (title, Wikidata id), coordinates and a short
   description; OSM is the only open, global source of building outlines with `height` / `building:levels` /
   `roof:shape`. Both are free, no key, and licensed for reuse (CC BY-SA, ODbL), recorded on every record.
