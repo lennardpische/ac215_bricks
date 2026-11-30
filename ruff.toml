@@ -1,0 +1,11 @@
+# Lint config for every Python service (src/*/). CI runs `ruff check src/`.
+# Ruff's default rules (pyflakes + pycodestyle errors), minus three style rules our code uses on purpose.
+target-version = "py312"
+line-length = 120
+
+[lint]
+ignore = [
+    "E741",  # `l` as a name (lines, lengths) is common across our code
+    "E731",  # lambda assigned to a name, used for small fakes in tests
+    "E702",  # several statements on one line, used in short geometry helpers
+]

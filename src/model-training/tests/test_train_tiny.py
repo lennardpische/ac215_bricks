@@ -1,6 +1,5 @@
 """2-step LoRA train on a tiny random Llama (a few MB). Skipped if the model cannot be downloaded."""
 import json
-import os
 import shutil
 
 import pytest
@@ -21,7 +20,7 @@ def tiny_available():
 
 def test_two_step_train_and_infer(tiny_available, contract_dir, monkeypatch):
     from trainer.config import parse_config
-    from trainer.infer import compile_program, load_model, generate_program
+    from trainer.infer import load_model, generate_program
     from trainer.train import train
 
     monkeypatch.setenv("WANDB_MODE", "offline")

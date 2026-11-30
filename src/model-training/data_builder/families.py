@@ -328,7 +328,6 @@ def obelisk(rng: random.Random, i: int) -> Sample:
     y0 = r1(steps * sh)
     p = rng.choice(STONE_PALETTES)
     body = []
-    parts = []
     for k in range(steps):
         sw = r1(w + 2 * sb * (steps - k))
         body.append(f"prism({{ footprint: rect({n(c - sw / 2)}, {n(c - sw / 2)}, {n(sw)}, {n(sw)}), y0: {n(k * sh)}, height: {n(sh)} }}),")
@@ -468,7 +467,7 @@ def ziggurat(rng: random.Random, i: int) -> Sample:
             nt = k
             break
         rows.append(f"  {{ y0: {n(k * th)}, y1: {n((k + 1) * th)}, w: {n(w)}, d: {n(d)} }},")
-    top_w, top_d = W0 - 2 * inset * (nt - 1), D0 - 2 * inset * (nt - 1)
+    top_w = W0 - 2 * inset * (nt - 1)
     Htiers = r1(nt * th)
     tw = r1(max(3, top_w * 0.45))
     tH = r1(rng.uniform(4, 9)) if temple else 0
@@ -480,7 +479,7 @@ def ziggurat(rng: random.Random, i: int) -> Sample:
         sw = r1(max(3, W0 * 0.12))
         imports += ["union", "prism", "rect"]
         body = ["const tiers = stages(["] + rows + [f"], {n(cx)}, {n(cz)});",
-                f"// central stair up the south face to the top terrace",
+                "// central stair up the south face to the top terrace",
                 f"const stair = prism({{ footprint: rect({n(cx - sw / 2)}, {n(cz - D0 / 2)}, {n(sw)}, {n(D0 / 2)}), y0: 0, height: {n(Htiers)} }});",
                 "return union(tiers, stair);"]
     else:
@@ -577,7 +576,6 @@ def leaning_prism(rng: random.Random, i: int) -> Sample:
     deg = r1(rng.uniform(3, 15))
     axis = rng.choice(["x", "x", "both"]) if not twin else "x"
     t = math.tan(math.radians(deg))
-    off = t * H
     p = rng.choice(PALETTES)
     imports = ["prism", "rect"]
     fac = facade_js(p["body"], base=p["base"], band=p["band"], band_every=rng.choice([None, 12, 16, 24]),
@@ -588,7 +586,7 @@ def leaning_prism(rng: random.Random, i: int) -> Sample:
         W = r1(2 * s + gap)
         D = r1(d)
         body = [f"const lean = Math.tan({n(deg)} * Math.PI / 180);",
-                f"return union(",
+                "return union(",
                 f"  prism({{ footprint: rect(0, 0, {n(s)}, {n(d)}), y0: 0, height: {n(H)}, shear: {{ dx: lean, dz: 0 }} }}),",
                 f"  prism({{ footprint: rect({n(W - s)}, 0, {n(s)}, {n(d)}), y0: 0, height: {n(H)}, shear: {{ dx: -lean, dz: 0 }} }})",
                 ");"]
@@ -671,7 +669,7 @@ def arch_gate(rng: random.Random, i: int) -> Sample:
     W, D, H = r1(Wb + 2), r1(Db + 2), Hb
     cx, cz = W / 2, D / 2
     body = [ln[6:] if ln.startswith("      ") else ln for ln in VAULT_JS.split("\n")]
-    body += [f"const block = union(",
+    body += ["const block = union(",
              f"  prism({{ footprint: rect(1, 1, {n(Wb)}, {n(Db)}), y0: 0, height: {n(Hbody)} }}),",
              f"  prism({{ footprint: rect(2, 2, {n(Wb - 2)}, {n(Db - 2)}), y0: {n(Hbody)}, height: {n(attic)} }})   // attic",
              ");"]
@@ -838,9 +836,9 @@ def campus_quad(rng: random.Random, i: int) -> Sample:
             "const parts = [];",
             "for (const [x, z, w, d] of ranges) {",
             f"  parts.push(prism({{ footprint: rect(x, z, w, d), y0: 0, height: {n(hb)} }}));",
-            f"  const alongX = w >= d;",
+            "  const alongX = w >= d;",
             f"  parts.push(frustum({{ cx: x + w / 2, cz: z + d / 2, y0: {n(hb)}, height: {n(roofh)},",
-            f"    w0: w, w1: alongX ? Math.max(1, w - d) : 1, d0: d, d1: alongX ? 1 : Math.max(1, d - w) }}));",
+            "    w0: w, w1: alongX ? Math.max(1, w - d) : 1, d0: d, d1: alongX ? 1 : Math.max(1, d - w) }));",
             "}"]
     H = r1(hb + roofh)
     th = 0
@@ -849,7 +847,7 @@ def campus_quad(rng: random.Random, i: int) -> Sample:
         th = r1(rng.uniform(25, 55))
         tx = r1(W / 2 - ts / 2)
         cup = rng.random() < 0.5
-        body.append(f"// clock tower over the middle of the south range")
+        body.append("// clock tower over the middle of the south range")
         body.append(f"parts.push(prism({{ footprint: rect({n(tx)}, {n((dpt - ts) / 2)}, {n(ts)}, {n(ts)}), y0: 0, height: {n(th)} }}));")
         if cup:
             imports.append("dome")

@@ -84,7 +84,7 @@ def podium_cylinder(rng, i, sdesc, scheme):
         parts.append(f"        dome({{ cx: {cx}, cz: {cz}, r: {r}, y0: {hp + ht} }})")
     body = "      return union(\n" + ",\n".join(parts) + "\n      );\n"
     prompt = (f"Cylindrical tower of radius {r} m rising {ht} m from the centre of a {w} x {d} m podium {hp} m high"
-              + (f", capped by a hemispherical dome" if dome else ", flat roof") + f"; {H} m overall. {sdesc.capitalize()}.")
+              + (", capped by a hemispherical dome" if dome else ", flat roof") + f"; {H} m overall. {sdesc.capitalize()}.")
     return name, prompt, _header(name, scheme, w, d, H, "prism, cylinder, dome, union, rect") + body + _FOOTER
 
 

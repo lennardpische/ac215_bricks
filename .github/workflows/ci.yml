@@ -1,0 +1,132 @@
+# Milestone 4 CI: lint, unit/integration tests with coverage (inside each service's Docker image), image
+# build, and system tests against the running app. Runs on every push and pull request. Nothing here needs an API key, GCS or the network beyond
+# package installs: every suite fakes the LLM and cloud calls.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.12.10"
+  RUFF_VERSION: "0.14.0"
+  NODE_VERSION: "20"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: ruff (every Python service, config in ruff.toml)
+        run: uvx ruff@${{ env.RUFF_VERSION }} check src/ --output-format=github
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend-app/package-lock.json
+      - name: ESLint (frontend)
+        working-directory: src/frontend-app
+        run: |
+          npm ci
+          npm run lint --if-present
+
+  test:
+    name: test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # min-cov: CI fails under it. Only api-service (the backend) is gated; the rest are reported.
+        # model-training is linted but not tested here: its suites need torch (multi-GB) and run in its image.
+        include:
+          - { service: api-service,      package: api_service,      min-cov: 50 }
+          - { service: compiler,         package: compiler,         min-cov: 0 }
+          - { service: data-collector,   package: data_collector,   min-cov: 0 }
+          - { service: data-processor,   package: data_processor,   min-cov: 0 }
+          - { service: generator,        package: generator,        min-cov: 0 }
+          - { service: ml-workflow,      package: ml_workflow,      min-cov: 0 }
+          - { service: model-evaluation, package: model_evaluation, min-cov: 0 }
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the service's image and runs pytest + coverage inside it (same image `make up` and Cloud Run use).
+      - name: pytest with coverage, inside the ${{ matrix.service }} image
+        run: scripts/test-in-docker.sh ${{ matrix.service }} ${{ matrix.package }} ${{ matrix.min-cov }} coverage-out
+      - name: coverage summary
+        if: always()
+        run: |
+          echo "### ${{ matrix.service }} coverage (gate: ${{ matrix.min-cov }}%)" >> "$GITHUB_STEP_SUMMARY"
+          cat coverage-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ matrix.service }}
+          path: coverage-out/coverage.xml
+          if-no-files-found: ignore
+
+  test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The image's first stage runs `npm test` (Vitest) before `npm run build`; a failing test fails the build.
+      - name: Vitest, inside the frontend-app image build
+        run: >
+          docker build --target build --progress plain
+          --build-context engine=src/compiler/studio/engine src/frontend-app
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose build (every service with a Dockerfile)
+        run: make build
+
+  system:
+    # The full app as a user gets it: `make up` from a clean checkout, then requests against it.
+    needs: [lint, test, test-frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: make up (no .env, no data pull)
+        run: make up
+      - name: smoke test API and frontend
+        run: |
+          set -eux
+          curl -fsS http://localhost:8000/health
+          curl -fsS http://localhost:8000/api/v1/models | grep -q '"giza"'
+          curl -fsS http://localhost:3000/ | grep -qi '<div id="root"'
+          # A real build through the API, called the way the browser calls it (CORS origin of the frontend).
+          curl -fsS -D headers.txt -X POST http://localhost:8000/api/v1/predict \
+            -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+            -d '{"building": "giza", "target": 100}' | tee predict.json | grep -q '"valid":true'
+          grep -qi '^access-control-allow-origin: http://localhost:3000' headers.txt
+          curl -fsS -o /dev/null "http://localhost:8000$(python3 -c 'import json; print(json.load(open("predict.json"))["files"]["model"])')"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend-app/package-lock.json
+      - name: end-to-end browser tests (Playwright, when present)
+        working-directory: src/frontend-app
+        run: |
+          npm ci
+          if npm run | grep -q 'test:e2e'; then
+            npx playwright install --with-deps chromium
+            npm run test:e2e
+          else
+            echo "no test:e2e script yet; smoke test above is the system test"
+          fi
+      - name: container logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: make down
+        if: always()
+        run: make down

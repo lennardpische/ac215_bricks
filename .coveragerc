@@ -1,0 +1,5 @@
+# Used by CI (`pytest --cov-config=../../.coveragerc` from src/<service>/).
+# Several suites run their CLI as a subprocess (`python -m compiler.cli ...`); without this, the code those
+# tests exercise counts as uncovered.
+[run]
+patch = subprocess

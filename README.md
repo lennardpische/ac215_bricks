@@ -1,4 +1,54 @@
-# BrickedUp: Agentic Brick Building (AC215 Milestone 3)
+# BrickedUp: Agentic Brick Building (AC215 Milestone 4)
+
+[![CI](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml/badge.svg?branch=milestone4)](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml?query=branch%3Amilestone4)
+
+# Milestone 4: what changed since Milestone 3, and how to run it
+
+Plan and owners: [docs/milestone4/PLAN.md](docs/milestone4/PLAN.md). Design document:
+[docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md). Test strategy: [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
+
+**Changes since Milestone 3**
+- **CI on GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every push and pull request:
+  - `lint`: ruff on every Python service ([ruff.toml](ruff.toml)), ESLint on the frontend;
+  - `test`: one job per Python service, pytest with coverage inside that service's Docker image, a coverage table on each job's summary page and
+    `coverage.xml` as an artifact. **The job fails if `api-service` coverage is under 50%**; the rest are reported;
+  - `test-frontend`: Vitest, inside the frontend image build;
+  - `build`: `make build`, every service image;
+  - `system`: `make up` on a clean runner, then real requests to the API and the frontend (health, catalogue, a
+    build of Giza with the frontend's CORS origin, the model file it returns) and the Playwright browser tests.
+- **Integration tests** ([.github/workflows/integration.yml](.github/workflows/integration.yml), `make test-integration`),
+  on every push and pull request. These cross component boundaries: api-service with the real compiler and
+  generator, data-processor embedding into and querying a real ChromaDB, and generator retrieval through
+  data-processor and Chroma with the LLM faked. Unlike the unit tests they run **on the runner, not inside a
+  service image**, next to a real ChromaDB container from `docker-compose.yml`. They need two things no single
+  service image has: a reachable ChromaDB, and the generator suite also needs the `data_processor` package, brought
+  in at run time. Inside the service images they skip themselves, so the job fails if any of them skips or if fewer
+  than the expected count ran. Details in [TESTING.md](docs/milestone4/TESTING.md).
+- **One command to run the app**: `make up` from a fresh clone, with no `.env`, no data pull and no API keys.
+
+**Run the app**
+
+```bash
+git clone https://github.com/lennardpische/ac215_bricks && cd ac215_bricks
+make up        # builds and starts chromadb, api-service and frontend-app, waits until all are healthy
+```
+
+Then open http://localhost:3000 (the app) and http://localhost:8000/docs (the API). `make down` stops it. Needs only
+Docker with Compose v2. The LLM `generate` path stays off unless `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` are in
+`.env` (see `.env.example`).
+
+**Run the tests**
+
+| What | Command |
+|---|---|
+| Lint | `uvx ruff check src/`, and `npm run lint` in `src/frontend-app` |
+| One service's tests with coverage, inside its Docker image (what CI runs) | `scripts/test-in-docker.sh api-service api_service 50` (coverage in `coverage-out/api-service/`) |
+| Every service's tests in its own image | `make test` |
+| Integration tests (what CI's `Integration` workflow does) | `docker compose up -d chromadb`, then `CHROMA_HOST=localhost CHROMA_PORT=8001 make test-integration` |
+| The whole app (what CI's `system` job does) | `make up`, then `curl localhost:8000/health` |
+
+Where results are: the Actions tab, one run per push. Each `test (<service>)` job's summary page has its coverage
+table.
 
 # Milestone 3: what changed since Milestone 2, and how to run it
 
