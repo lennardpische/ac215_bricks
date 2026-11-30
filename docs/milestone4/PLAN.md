@@ -2,7 +2,7 @@
 
 Spec: https://harvard-iacs.github.io/2026-AC215/milestone4/
 Due **Mon 1 Dec 2026, 10:00 PM ET**: full commit hash of branch `milestone4` on Canvas, plus a 15-minute slide
-presentation to our TF with Q&A. Every one of us must be able to answer on every part, so read each other's PRs.
+presentation with Q&A. Every one of us must be able to answer on every part, so read each other's PRs.
 
 This branch starts from the tip of `milestone3` (d56effd), the version we submitted.
 

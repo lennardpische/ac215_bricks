@@ -19,7 +19,7 @@
 > `make pull-data ONLY=manuals` fetches just the PDFs (+ manifest). Needs the GCS key set up as in
 > [Credentials](#credentials). Layout of the snapshot: [Output](#output).
 
-Step 1 of the pipeline. The reasoning behind every choice, and likely TF questions: [WALKTHROUGH.md](WALKTHROUGH.md). Pulls the raw material every later step learns from into one **versioned snapshot**,
+Step 1 of the pipeline. The reasoning behind every choice, and likely questions: [WALKTHROUGH.md](WALKTHROUGH.md). Pulls the raw material every later step learns from into one **versioned snapshot**,
 `/data/raw/<snapshot-id>/`, and optionally copies it to `gs://ac215-bricks-data/raw/<snapshot-id>/`.
 
 | Source | What | Why we need it | Access |

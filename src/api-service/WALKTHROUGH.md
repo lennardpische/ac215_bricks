@@ -1,4 +1,4 @@
-# api-service walkthrough (read this before the TF meeting)
+# api-service walkthrough
 
 Five minutes on what happens when someone presses Generate, and why the app is built this way. Commands and
 endpoints are in [README.md](README.md).
@@ -38,7 +38,7 @@ Press Generate with Washington Monument, 1500 pieces:
    - **`colors.js`** maps LDraw colour codes to hex.
    - The Gallery tab re-reads `GET /api/runs`.
 
-## Decisions and why (likely TF questions)
+## Decisions and why (likely questions)
 
 - **Why is the frontend inside api-service, not in `frontend-app`?**
   - The M2 requirement is a minimal skeleton with basic UI and backend interaction. One static page needs no

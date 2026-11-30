@@ -1,4 +1,4 @@
-# Compiler walkthrough (read this before the TF meeting)
+# Compiler walkthrough
 
 Five minutes on what happens to one building inside the compiler container, and the "why" behind it.
 Format details are in `js/ENCODING.md`; commands are in `README.md`.
@@ -64,7 +64,7 @@ its 371 gallery models show an agent loop can write it. Keeping it behind the sa
 generator, evaluation, pipeline and API do not care which engine produced a model, and the old benchmark still runs.
 **Why vendor instead of import?** Brick Studio is not in this repo; a dated copy makes the container reproducible.
 
-## Why it is built this way (likely TF questions)
+## Why it is built this way (likely questions)
 
 - **Why not have the LLM place bricks directly?** A 3,000-piece model is 3,000 coordinates; LLMs drift, collide
   and float parts. A massing program is ~10 lines in the units sources use (metres, angles, heights), and the

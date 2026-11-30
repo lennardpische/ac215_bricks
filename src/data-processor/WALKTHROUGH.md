@@ -1,4 +1,4 @@
-# Data-processor walkthrough (read this before the TF meeting)
+# Data-processor walkthrough
 
 Josh's container. Turns the LEGO instruction booklets that data-collector scraped into a
 ChromaDB collection you can search by building technique.
@@ -59,7 +59,7 @@ Costs about $0.024 a page — a rendered page is ~2,400 image tokens plus a ~1,0
 system prompt, and roughly 300 tokens come back. A bare `caption` with no `--max-pages` is
 all fifteen booklets, 2,376 pages, about $57.
 
-## Decisions and why (likely TF questions)
+## Decisions and why (likely questions)
 
 **Why a vision model and not a PDF text extractor?**
 Because there is no text. We checked: `page.get_text()` on page 12 returns eleven
