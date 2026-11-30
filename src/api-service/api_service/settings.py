@@ -13,6 +13,11 @@ ENABLE_GENERATE     "1"/"true" turns on mode=generate (the LLM generator; costs 
 GENERATOR_CMD       the generator command (default `generator`, workstream D's CLI)
 GENERATOR_MODEL     passed as --model when set
 GENERATOR_TIMEOUT   seconds one generator run may take (default 900)
+GENERATOR_FAKE_SCRIPT  path to a scripted-model file: the generator runs with --client fake (or --student-fake for
+                    brickspec) instead of calling the LLM. For tests and CI only; still needs ENABLE_GENERATE=1
+JOBS_MAX_RUNNING    generate jobs (POST /api/v1/jobs) that run at once (default 2); the rest wait as `queued`
+JOBS_MAX_QUEUED     queued jobs allowed on top of the running ones before POST answers 429 (default 10)
+JOBS_TTL_S          seconds a finished job is kept for GET before it is forgotten (default 3600)
 LOG_FORMAT          json (default; Cloud Logging structured logs) or text (for reading on a laptop)
 LOG_LEVEL           INFO (default), DEBUG, WARNING, ...
 GOOGLE_CLOUD_PROJECT  when set, trace ids are written in Cloud Logging's projects/<p>/traces/<id> form
@@ -91,3 +96,19 @@ def allowed_origins() -> list[str]:
 
 def gcp_project() -> str | None:
     return os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCP_PROJECT_ID") or None
+
+
+def generator_fake_script() -> str | None:
+    return os.environ.get("GENERATOR_FAKE_SCRIPT") or None
+
+
+def jobs_max_running() -> int:
+    return max(1, int(os.environ.get("JOBS_MAX_RUNNING", "2")))
+
+
+def jobs_max_queued() -> int:
+    return max(0, int(os.environ.get("JOBS_MAX_QUEUED", "10")))
+
+
+def jobs_ttl_s() -> float:
+    return float(os.environ.get("JOBS_TTL_S", "3600"))

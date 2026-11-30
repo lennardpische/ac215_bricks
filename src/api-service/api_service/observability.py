@@ -19,6 +19,8 @@ Metrics (prometheus_client, served at GET /metrics):
     brickedup_compile_duration_seconds{engine,mode}             histogram of compiler subprocess time
     brickedup_program_rejected_total{reason}                    counter (too_large | not_text | ...)
     brickedup_requests_in_progress                              gauge
+    brickedup_jobs_total{engine,status}                         counter of finished generate jobs (succeeded | failed | cancelled)
+    brickedup_jobs_active{status}                               gauge of jobs queued or running now
 `route` is the route template (/api/outputs/{run_id}/{building}), never the raw path, so labels stay bounded.
 """
 
@@ -48,6 +50,8 @@ PREDICTIONS = Counter("brickedup_predictions_total", "/api/v1/predict outcomes",
 SCORE = Histogram("brickedup_prediction_score", "Validator score of predicted models", ["engine"], buckets=(10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100))
 PIECES = Histogram("brickedup_prediction_pieces", "Pieces in predicted models", ["engine"], buckets=(100, 250, 500, 1000, 1500, 2500, 5000, 10000, 20000))
 COMPILE_SECONDS = Histogram("brickedup_compile_duration_seconds", "Compiler subprocess time", ["engine", "mode"], buckets=LATENCY_BUCKETS)
+JOBS = Counter("brickedup_jobs_total", "Finished generate jobs by final status", ["engine", "status"])
+JOBS_ACTIVE = Gauge("brickedup_jobs_active", "Generate jobs queued or running now", ["status"])
 PROGRAM_REJECTED = Counter("brickedup_program_rejected_total", "Program sources refused before running", ["reason"])
 
 

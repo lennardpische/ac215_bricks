@@ -27,4 +27,9 @@ packages = ["data_processor"]
 pythonpath = ["tests"]
 # e2e calls the real Anthropic API; deselected by default so `pytest` stays offline.
 addopts = "-m 'not e2e'"
-markers = ["e2e: hits the live Anthropic API and the pulled snapshot"]
+markers = [
+    "e2e: hits the live Anthropic API and the pulled snapshot",
+    # Integration runs offline: a real ChromaDB on disk under tmp_path, with the embedding model the image
+    # bakes in. Collected by default; it skips itself if no Chroma or model is available.
+    "integration: crosses a component boundary (a real ChromaDB, real vectors)",
+]

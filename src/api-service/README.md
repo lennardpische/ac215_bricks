@@ -52,7 +52,8 @@ curl -O localhost:8000/api/outputs/app-washington-t1500-v0/washington/washington
 
 | Method and path | What it does |
 |---|---|
-| `GET /` | The page (`api_service/static/`) |
+| `GET /` | Links to `/docs`, `/health` and the frontend (the app itself is `src/frontend-app`) |
+| `POST /api/v1/jobs`, `GET`/`DELETE /api/v1/jobs/{id}` | Generate a building in the background and poll it (see `docs/API.md`) |
 | `GET /health` | `{"status": "ok"}`, polled by the compose healthcheck and Cloud Run's probes |
 | `GET /metrics` | Prometheus metrics |
 | `POST /api/v1/predict`, `GET /api/v1/models`, `GET /api/v1/health` | API v1, see [docs/API.md](docs/API.md) |

@@ -157,3 +157,27 @@ class ModelsResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: Any = Field(description="a message, or {error, log} for compiler failures")
+
+
+class JobError(BaseModel):
+    status: int = Field(description="the HTTP status /api/v1/predict would have answered (502 generator failed, 504 timed out, ...)")
+    detail: Any = Field(description="what /api/v1/predict would have put in `detail`: a message, or {error, log}")
+
+
+class JobResponse(BaseModel):
+    """A generate job (POST/GET/DELETE /api/v1/jobs). docs/milestone4/GENERATE-JOBS.md has the contract."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "id": "j-3f9c2a71b04e", "status": "running", "stage": "generating", "message": "Writing the program",
+        "request": {"mode": "generate", "name": "Lowell House", "engine": "studio"}, "created_at": "2026-11-28T15:04:05Z",
+        "updated_at": "2026-11-28T15:04:06Z", "elapsed_s": 26.4, "result": None, "error": None}]})
+
+    id: str = Field(description="j- plus 12 hex characters; the build's own run id is in result.run_id")
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    stage: Literal["generating", "compiling"] | None = Field(None, description="while running: the LLM writes the program, then the compiler builds it")
+    message: str | None = Field(None, description="one human-readable line about progress")
+    request: dict[str, Any]
+    created_at: str
+    updated_at: str
+    elapsed_s: float
+    result: PredictResponse | None = Field(None, description="when succeeded: exactly the body POST /api/v1/predict returns")
+    error: JobError | None = Field(None, description="when failed")

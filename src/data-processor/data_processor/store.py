@@ -17,6 +17,17 @@ from . import config
 COLLECTION = "manual_steps"
 
 
+def collection_name() -> str:
+    """The collection to work in. `CHROMA_COLLECTION` overrides the default.
+
+    This exists so tests can take their own namespace. A test that writes through `collection()` writes into
+    whatever Chroma `CHROMA_HOST` points at, and the integration suites both seed and delete what they find --
+    pointed at the compose stack, that destroys the real `manual_steps` index. The name is read on every call,
+    not captured at import, so it can be set per test.
+    """
+    return os.environ.get("CHROMA_COLLECTION") or COLLECTION
+
+
 # Connects to ChromaDB over HTTP in the container, or to a local folder otherwise.
 def client():
     host = os.environ.get("CHROMA_HOST")
@@ -37,4 +48,4 @@ def collection(c=None):
     embedding model is ever swapped for one that does not normalize.
     """
     c = c or client()
-    return c.get_or_create_collection(name=COLLECTION, metadata={"hnsw:space": "cosine"})
+    return c.get_or_create_collection(name=collection_name(), metadata={"hnsw:space": "cosine"})
