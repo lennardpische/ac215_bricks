@@ -2,7 +2,8 @@
 # api-service container: FastAPI + the static page, with Node and the compiler inside so predictions can run
 # `compiler pipeline` itself. Same shape as src/compiler/Dockerfile. Runs the same under compose and Cloud Run.
 # Build with compose (it supplies the `compiler` build context), or by hand from the repo root:
-#   docker build --build-context compiler=src/compiler --build-context generator=src/generator -t api-service src/api-service
+#   docker build --build-context compiler=src/compiler --build-context generator=src/generator \
+#     --build-context data-processor=src/data-processor -t api-service src/api-service
 # For Cloud Run (x86_64): add --platform linux/amd64. src/deployment/cloudrun/ has the scripted build + deploy.
 FROM python:3.12-slim-bookworm
 # uv binary, copied from its official image. Pinned so builds are reproducible.
@@ -43,6 +44,22 @@ RUN uv pip install --python /app/.venv/bin/python "anthropic>=2.3.0" "httpx>=0.2
 # /data is bind-mounted by compose; on Cloud Run it is the container's (in-memory) filesystem or a GCS volume.
 RUN useradd --system --uid 10001 --home-dir /home/app --create-home app \
     && mkdir -p /data /tmp/brickedup-locks && chown -R app:app /data /tmp/brickedup-locks /app
+# RAG: the generator retrieves building techniques from the LEGO-manual index (src/data-processor). The search
+# code needs only chromadb and rank-bm25 (versions from data-processor's uv.lock), not the PDF/captioning stack.
+# The index is built here from the committed captions, so it is the same locally, in CI and on Cloud Run, needs
+# no API key and no ChromaDB server: CHROMA_PATH points the search at it (outside /data, which compose mounts).
+# The embedding model (all-MiniLM-L6-v2, ONNX) is downloaded once into the app user's cache, so queries at
+# runtime work offline.
+COPY --from=data-processor pyproject.toml /data-processor/pyproject.toml
+COPY --from=data-processor data_processor/ /data-processor/data_processor/
+COPY --from=data-processor evidence/chunks-20261019-225024.jsonl /data-processor/chunks.jsonl
+RUN uv pip install --python /app/.venv/bin/python "chromadb==1.5.9" "rank-bm25==0.2.2" \
+    && uv pip install --python /app/.venv/bin/python --no-deps /data-processor
+ENV CHROMA_PATH=/app/rag/chroma
+RUN HOME=/home/app /app/.venv/bin/python -c "from pathlib import Path; from data_processor import chunks, embed, store; \
+n = embed.embed_records(chunks.read(Path('/data-processor/chunks.jsonl')), log=None); \
+print(f'rag index: {n} chunks in {store.collection().count()} rows at {store.local_path()}')" \
+    && chown -R app:app /app/rag /home/app
 USER app
 # The venv on PATH makes `api-service`, `compiler` and `pytest` plain commands.
 # PORT: Cloud Run injects 8080; under compose it stays 8000 (the port mapping in docker-compose.yml).

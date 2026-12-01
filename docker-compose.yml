@@ -88,14 +88,16 @@ services:
       additional_contexts:
         compiler: ./src/compiler
         generator: ./src/generator
+        data-processor: ./src/data-processor
     container_name: mlops-api-service
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
+    # CHROMA_HOST empty on purpose: generation searches the RAG index baked into the image (CHROMA_PATH, see its
+    # Dockerfile), the same index as on Cloud Run, rather than this stack's chromadb, which starts empty.
     environment:
-      - CHROMA_HOST=chromadb
-      - CHROMA_PORT=8000
+      - CHROMA_HOST=
     ports:
       - "${API_PORT:-8000}:8000"
     # service_started, not service_healthy: the app works without the vector DB (Generate never needs it).

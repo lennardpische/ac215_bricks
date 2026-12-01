@@ -2,13 +2,14 @@
 
 Two ways to reach it, because the container and a laptop are different situations:
   - CHROMA_HOST set (docker compose sets it to the chromadb service) -> HTTP client
-  - otherwise -> a persistent on-disk client under /data/processed/chroma
+  - otherwise -> a persistent on-disk client under /data/processed/chroma (or CHROMA_PATH)
 
 Same collection either way, so `embed` in the container and `query` on your laptop are
 talking about the same thing as long as ./data is the shared folder.
 """
 
 import os
+from pathlib import Path
 
 import chromadb
 
@@ -28,12 +29,19 @@ def collection_name() -> str:
     return os.environ.get("CHROMA_COLLECTION") or COLLECTION
 
 
+def local_path():
+    """The on-disk index used when CHROMA_HOST is unset. `CHROMA_PATH` overrides it: the api-service image bakes
+    the index in at /app/rag/chroma, outside /data, so a bind-mounted ./data cannot hide it."""
+    p = os.environ.get("CHROMA_PATH")
+    return Path(p) if p else config.data_dir() / "processed" / "chroma"
+
+
 # Connects to ChromaDB over HTTP in the container, or to a local folder otherwise.
 def client():
     host = os.environ.get("CHROMA_HOST")
     if host:
         return chromadb.HttpClient(host=host, port=int(os.environ.get("CHROMA_PORT", "8000")))
-    path = config.data_dir() / "processed" / "chroma"
+    path = local_path()
     path.mkdir(parents=True, exist_ok=True)
     return chromadb.PersistentClient(path=str(path))
 

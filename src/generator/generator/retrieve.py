@@ -149,8 +149,9 @@ def techniques(query: str, n: int = 4) -> tuple[str, dict]:
     try:
         if not os.environ.get("CHROMA_HOST"):
             from data_processor import config
-            if not (config.data_dir() / "processed" / "chroma").exists():
-                return "", {"skipped": "no CHROMA_HOST and no local index under processed/chroma"}
+            local = os.environ.get("CHROMA_PATH") or config.data_dir() / "processed" / "chroma"
+            if not Path(local).exists():
+                return "", {"skipped": f"no CHROMA_HOST and no local index at {local}"}
         coll = store.collection()
         hits = dpq.search(coll, query, n=n, mode="hybrid")
     except Exception as e:

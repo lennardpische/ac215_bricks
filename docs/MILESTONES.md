@@ -56,6 +56,9 @@ Design: [docs/milestone4/DESIGN.md](milestone4/DESIGN.md). Tests: [docs/mileston
 
 - **The app end to end:** pick a landmark or type any building name and press Generate; the result opens in the
   viewer, the build player and the validator panel, with loading, empty and error states.
+- **RAG in generation:** the generator retrieves building techniques from the LEGO-manual index for every
+  generated building. The index is built from the committed captions when the API image is built, so it is the
+  same locally, in CI and on Cloud Run, with no API key and no separate database.
 - **A jobs API** (`POST/GET/DELETE /api/v1/jobs`): generation (1-2 minutes) runs in the background, with progress
   and Cancel, instead of holding one request open.
 - **`make up`:** the whole app from a fresh clone with one command, no `.env`, no data pull and no keys.
