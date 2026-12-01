@@ -11,13 +11,13 @@ integration and an automated test suite.
 The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md) and the test strategy in
 [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
-| Tutorial | What you do |
+| Step | What you do |
 |---|---|
-| [Run the app](#tutorial-run-the-app) | Start the whole app with one command and build a landmark in the browser |
-| [Run the tests](#tutorial-run-the-tests) | Lint, unit, integration and system tests, the same way CI runs them |
-| [Continuous integration](#tutorial-continuous-integration) | What GitHub Actions checks on every push, and where to see the results |
-| [Run the data and model pipeline](#tutorial-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
-| [Google Cloud (Milestone 3)](#tutorial-google-cloud-milestone-3) | Training on Vertex AI, the Cloud Run API, the ML pipeline and monitoring |
+| [1. Run the app](#1-run-the-app) | Start the whole app with one command and build a landmark in the browser |
+| [2. Run the tests](#2-run-the-tests) | Lint, unit, integration and system tests, the same way CI runs them |
+| [3. Continuous integration](#3-continuous-integration) | What GitHub Actions checks on every push, and where to see the results |
+| [4. Run the data and model pipeline](#4-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
+| [5. Google Cloud (Milestone 3)](#5-google-cloud-milestone-3) | Training on Vertex AI, the Cloud Run API, the ML pipeline and monitoring |
 
 ![system](docs/system-diagram.svg)
 
@@ -39,10 +39,10 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 
 - Docker Desktop (or Docker Engine) with Compose v2. Nothing else is needed to run the app or the tests.
 - Node 20 only if you run the Playwright browser tests outside CI (Playwright 1.49 hangs under Node 24).
-- For the pipeline and the cloud tutorials only: a GCS service account key and an `ANTHROPIC_API_KEY`, see
+- For steps 4 and 5 only: a GCS service account key and an `ANTHROPIC_API_KEY`, see
   [src/deployment/README.md](src/deployment/README.md).
 
-## Tutorial: Run the app
+## 1. Run the app
 
 1. Clone the repository:
 
@@ -83,7 +83,7 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 Every screen, including the error and empty states, is in
 [DESIGN.md, section 1](docs/milestone4/DESIGN.md#1-user-interface).
 
-## Tutorial: Run the tests
+## 2. Run the tests
 
 | Layer | What it covers | Tool |
 |---|---|---|
@@ -131,7 +131,7 @@ Every screen, including the error and empty states, is in
 Why each layer exists, every integration suite and the coverage numbers are in
 [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
-## Tutorial: Continuous integration
+## 3. Continuous integration
 
 Two workflows run on every push and every pull request.
 
@@ -154,7 +154,7 @@ The integration tests run on the runner rather than inside a service image becau
 image has: a reachable ChromaDB, and (for the generator) the `data_processor` package. Inside the images they skip
 themselves, which is why that workflow refuses to pass on a skip.
 
-## Tutorial: Run the data and model pipeline
+## 4. Run the data and model pipeline
 
 This needs the keys from [Prerequisites](#prerequisites). Copy `.env.example` to `.env`, add `ANTHROPIC_API_KEY`
 and put the GCS key at `~/secrets/brickedup-sa.json`.
@@ -198,7 +198,7 @@ on a laptop, the team's GCS bucket on a VM), and every version is recorded:
 | compiler | the programs in its own code (no `/data` input) | `--version` (0 = the Milestone 1 baseline) and the git commit; the run id names the output folder |
 | api-service | the compiler's outputs | run id `app-<building>-t<target>-v<version>` |
 
-## Tutorial: Google Cloud (Milestone 3)
+## 5. Google Cloud (Milestone 3)
 
 The full write-up and requirement checklist are in [docs/milestone3/README.md](docs/milestone3/README.md).
 
