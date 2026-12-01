@@ -15,9 +15,12 @@
 
 name: Integration
 
+# Docs-only changes (Markdown anywhere, anything under docs/) do not run this workflow.
 on:
   push:
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 
 concurrency:
   group: integration-${{ github.ref }}

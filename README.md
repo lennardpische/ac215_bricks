@@ -72,10 +72,7 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
    **Validator** panel on the right shows its score, collisions, floating parts and weak joints, with download
    buttons for the LDraw file, the parts list and a render. The player under the viewer steps through the build.
 
-   ![Harvard Hall built in the app](docs/milestone4/screenshots/m4-03-studio-finished.png)
-
-   A recording of a whole build, from the empty page to the finished model, is in
-   [m4-demo.gif](docs/milestone4/screenshots/m4-demo.gif).
+   ![demo: building Harvard Hall in the app](docs/milestone4/screenshots/m4-demo.gif)
 
 5. To generate a building that is not in the catalogue, type its name and press **Generate**. Generation calls a
    paid LLM, so it stays off unless `.env` has `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` (copy `.env.example`);
@@ -140,7 +137,8 @@ Why each layer exists, every integration suite and the coverage numbers are in
 
 ## 3. Continuous integration
 
-Two workflows run on every push and every pull request.
+Two workflows run on every push and every pull request, except ones that only change docs (Markdown files or
+anything under `docs/`).
 
 | Job | What it checks | In which container |
 |---|---|---|
