@@ -18,6 +18,7 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 | [3. Continuous integration](#3-continuous-integration) | What GitHub Actions checks on every push, and where to see the results |
 | [4. Run the data and model pipeline](#4-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
 | [5. Google Cloud (Milestone 3)](#5-google-cloud-milestone-3) | Training on Vertex AI, the Cloud Run API, the ML pipeline and monitoring |
+| [6. Make a request to the live API](#6-make-a-request-to-the-live-api) | Call the deployed API on Google Cloud with curl or from Swagger |
 
 ![system](docs/system-diagram.svg)
 
@@ -209,13 +210,65 @@ The full write-up and requirement checklist are in [docs/milestone3/README.md](d
 | Run the ML pipeline | [src/ml-workflow/README.md](src/ml-workflow/README.md): `make pipeline-compile`, then `ml-workflow run --project ...`; locally `make pipeline-local PIPELINE_ARGS=--dry-run` | [Vertex Pipelines run](src/ml-workflow/evidence/vertex-run.md), [console screenshot](src/ml-workflow/evidence/vertex-pipeline-console.png) |
 | Monitoring | [src/deployment/monitoring/](src/deployment/monitoring/): log-based metrics, dashboard, 4 alert policies, uptime check | [dashboard](docs/milestone3/screenshots/monitoring-dashboard.png), [alerts](docs/milestone3/screenshots/monitoring-alert-policies.png) |
 
-The API deployed in Milestone 3 answers at https://brickedup-api-ht7p3a5zja-uc.a.run.app (Swagger at `/docs`;
-endpoints in [src/api-service/docs/API.md](src/api-service/docs/API.md)):
+## 6. Make a request to the live API
 
-```bash
-curl -s -X POST https://brickedup-api-ht7p3a5zja-uc.a.run.app/api/v1/predict \
-  -H 'Content-Type: application/json' -d '{"engine": "massing", "building": "esb"}'
-```
+The API runs on Cloud Run at https://brickedup-api-ht7p3a5zja-uc.a.run.app. It is public, so no key or login is
+needed. Open it in a browser for the status page, or https://brickedup-api-ht7p3a5zja-uc.a.run.app/docs to try every
+endpoint from Swagger. Every endpoint, with its request and response shapes, is in
+[src/api-service/docs/API.md](src/api-service/docs/API.md). From a terminal:
+
+1. Set the address once:
+
+   ```bash
+   API=https://brickedup-api-ht7p3a5zja-uc.a.run.app
+   ```
+
+2. Check that it is up. `generate` says whether building from a name is switched on:
+
+   ```bash
+   curl -s $API/api/v1/health
+   ```
+
+3. List the buildings in the catalogue, per engine (`massing`, `studio`):
+
+   ```bash
+   curl -s $API/api/v1/models
+   ```
+
+4. Build one. `building` is a key from step 3 (`esb`, `giza`, `burj`, `washington`, ...) and `target` the piece
+   budget (60 to 20000, default 1500). The answer has the piece count, the validator's score and verdict, and the
+   paths of the files. The first request after the service has been idle takes about 15 s to start:
+
+   ```bash
+   curl -s -X POST $API/api/v1/predict \
+     -H 'Content-Type: application/json' -d '{"engine": "massing", "building": "esb", "target": 1500}'
+   ```
+
+5. Download the LDraw file and the parts list from the paths in `files`. Do it soon after step 4: outputs live in
+   the running instance and are gone once it scales to zero.
+
+   ```bash
+   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb.ldr
+   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb-parts.csv
+   ```
+
+6. Generate a building that is not in the catalogue. This calls a paid LLM and takes one to two minutes, so it
+   runs as a job: start it, then ask for its status until `status` is `succeeded` (`result` then has the same shape
+   as step 4), `failed` or `cancelled`:
+
+   ```bash
+   curl -s -X POST $API/api/v1/jobs \
+     -H 'Content-Type: application/json' -d '{"mode": "generate", "engine": "massing", "name": "Lowell House"}'
+   curl -s $API/api/v1/jobs/<id>              # <id> from the answer above
+   curl -s -X DELETE $API/api/v1/jobs/<id>    # cancel it
+   ```
+
+| Answer | Means |
+|---|---|
+| 404 | unknown building key, or a job id that does not exist (or expired) |
+| 422 | the request body is invalid; `detail` says which field |
+| 429 | too many generate jobs running at once; try again shortly |
+| 501 | generate is switched off on this deployment, or the engine is not available |
 
 ## Review the code
 
