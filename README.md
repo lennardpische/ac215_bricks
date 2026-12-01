@@ -253,9 +253,9 @@ endpoint from Swagger. Every endpoint, with its request and response shapes, is 
    curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb-parts.csv
    ```
 
-6. Generate a building that is not in the catalogue. This calls a paid LLM and takes one to two minutes, so it
-   runs as a job: start it, then ask for its status until `status` is `succeeded` (`result` then has the same shape
-   as step 4), `failed` or `cancelled`:
+6. Generate a building that is not in the catalogue. This calls a paid LLM and takes about 1-2 minutes with the
+   `massing` engine and 3-4 minutes with `studio`, so it runs as a job: start it, then ask for its status until
+   `status` is `succeeded` (`result` then has the same shape as step 4), `failed` or `cancelled`:
 
    ```bash
    curl -s -X POST $API/api/v1/jobs \
@@ -263,6 +263,19 @@ endpoint from Swagger. Every endpoint, with its request and response shapes, is 
    curl -s $API/api/v1/jobs/<id>              # <id> from the answer above
    curl -s -X DELETE $API/api/v1/jobs/<id>    # cancel it
    ```
+
+   The same from the browser, in [/docs](https://brickedup-api-ht7p3a5zja-uc.a.run.app/docs):
+
+   1. Open **POST /api/v1/jobs**, click **Try it out**, send
+      `{"mode": "generate", "engine": "massing", "name": "Lowell House"}` and press **Execute**. It answers at once
+      with an `id`.
+   2. Open **GET /api/v1/jobs/{job_id}**, paste the `id` and press **Execute** every 20-30 seconds. `status` stays
+      `running` while `stage` goes from `generating` to `compiling`, until it says `succeeded`.
+   3. `result.files` then has the same file links as step 5.
+
+   Do not generate through **POST /api/v1/predict** from the browser: it holds the request open for minutes, and
+   most browsers give up first ("Failed to fetch") even though the server finishes the build. Press **Execute** once:
+   two generations at the same time share one instance and slow each other down.
 
 | Answer | Means |
 |---|---|
