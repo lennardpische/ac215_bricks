@@ -67,10 +67,15 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
    | API (Swagger at `/docs`) | http://localhost:8000 |
    | ChromaDB | http://localhost:8001 |
 
-4. Pick an engine and a landmark, set a piece budget and press **Build**. The model opens in the viewer with its
-   validator panel, and the player steps through the build.
+4. Under **From the catalogue**, pick an **Engine** (Brick Studio for the detailed landmarks, or Massing, which
+   also asks for a piece budget), pick a **Landmark** and press **Build**. The model opens in the 3D viewer; the
+   **Validator** panel on the right shows its score, collisions, floating parts and weak joints, with download
+   buttons for the LDraw file, the parts list and a render. The player under the viewer steps through the build.
 
-   ![demo](docs/milestone4/screenshots/m4-demo.gif)
+   ![Harvard Hall built in the app](docs/milestone4/screenshots/m4-03-studio-finished.png)
+
+   A recording of a whole build, from the empty page to the finished model, is in
+   [m4-demo.gif](docs/milestone4/screenshots/m4-demo.gif).
 
 5. To generate a building that is not in the catalogue, type its name and press **Generate**. Generation calls a
    paid LLM, so it stays off unless `.env` has `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` (copy `.env.example`);
