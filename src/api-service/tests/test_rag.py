@@ -4,20 +4,21 @@ The Dockerfile installs data_processor and builds the index at CHROMA_PATH from 
 is missing (a laptop venv without data_processor), these skip; in the image they must run.
 """
 
+import importlib.util
 import os
 
 import pytest
 
-pytest.importorskip("data_processor")
-pytest.importorskip("generator")
-
-from generator import retrieve  # noqa: E402
-
-needs_index = pytest.mark.skipif(not os.environ.get("CHROMA_PATH"), reason="no baked-in RAG index (CHROMA_PATH unset)")
+# Markers, not a module-level importorskip: a skip at collection time shows up even under `-m integration`, and the
+# Integration workflow fails on any skip. Unmarked tests are just deselected there.
+needs_index = pytest.mark.skipif(
+    not (os.environ.get("CHROMA_PATH") and importlib.util.find_spec("data_processor") and importlib.util.find_spec("generator")),
+    reason="no baked-in RAG index (CHROMA_PATH unset, or data_processor/generator not installed)")
 
 
 @needs_index
 def test_generation_retrieves_techniques_from_the_manuals(monkeypatch):
+    from generator import retrieve
     monkeypatch.delenv("CHROMA_HOST", raising=False)
     text, info = retrieve.techniques("cantilevered overhang supported by a slab", n=3)
     assert "skipped" not in info, info
@@ -28,6 +29,7 @@ def test_generation_retrieves_techniques_from_the_manuals(monkeypatch):
 @needs_index
 def test_an_empty_chroma_host_still_uses_the_baked_in_index(monkeypatch):
     """compose sets CHROMA_HOST= (empty) for this service, so .env's CHROMA_HOST=chromadb cannot redirect it."""
+    from generator import retrieve
     monkeypatch.setenv("CHROMA_HOST", "")
     _, info = retrieve.techniques("tower with a pointed roof", n=2)
     assert "skipped" not in info, info
