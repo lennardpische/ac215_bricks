@@ -1,19 +1,17 @@
 """RAG inside this image: the generator's technique retrieval finds LEGO-manual steps in the baked-in index.
 
 The Dockerfile installs data_processor and builds the index at CHROMA_PATH from the committed captions. If either
-is missing (a laptop venv without data_processor), these skip; in the image they must run.
+is missing inside the image, these fail; outside it (no CHROMA_PATH) they skip.
 """
 
-import importlib.util
 import os
 
 import pytest
 
-# Markers, not a module-level importorskip: a skip at collection time shows up even under `-m integration`, and the
-# Integration workflow fails on any skip. Unmarked tests are just deselected there.
-needs_index = pytest.mark.skipif(
-    not (os.environ.get("CHROMA_PATH") and importlib.util.find_spec("data_processor") and importlib.util.find_spec("generator")),
-    reason="no baked-in RAG index (CHROMA_PATH unset, or data_processor/generator not installed)")
+# Skip only outside the image (no CHROMA_PATH). Inside it, a missing data_processor or index must FAIL, not skip.
+# A marker, not a module-level importorskip: a skip at collection time shows up even under `-m integration`, and
+# the Integration workflow fails on any skip. Unmarked tests are just deselected there.
+needs_index = pytest.mark.skipif(not os.environ.get("CHROMA_PATH"), reason="outside the api-service image: no baked-in RAG index")
 
 
 @needs_index
