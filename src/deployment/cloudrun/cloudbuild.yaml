@@ -37,6 +37,8 @@ steps:
     name: ${_IMAGE}
     entrypoint: pytest
     args: ["-q", "/app/tests"]
+    # Cloud Build sets HOME=/builder/home for every step; the RAG embedding model is baked into /home/app/.cache.
+    env: ["HOME=/home/app"]
 
   - id: deploy
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
