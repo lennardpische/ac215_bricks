@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrickedUp · work in progress</title>
+<meta name="description" content="BrickedUp: name a building, get a LEGO model you can actually build. Work in progress.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #101114; --text: #ececee; --muted: #8b8f98; --red: #e3402f; --yellow: #f5c518; --blue: #3a7bd5; --green: #3aa46a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    min-width: 320px; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    display: grid; place-items: center; text-align: center; padding: 1.5rem;
+  }
+  main { position: relative; z-index: 1; }
+
+  /* a small wall that builds itself, brick by brick */
+  .wall { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; margin: 0 auto 2rem; height: 76px; }
+  .row { display: flex; gap: 4px; }
+  .b { position: relative; width: 36px; height: 16px; border-radius: 3px; }
+  .b::before, .b::after { content: ''; position: absolute; top: -4px; width: 10px; height: 4px; border-radius: 2px 2px 0 0; background: inherit; filter: brightness(1.15); }
+  .b::before { left: 6px; } .b::after { right: 6px; }
+
+  .tag { display: inline-flex; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); }
+  h1 { font-size: clamp(2.5rem, 8vw, 4rem); font-weight: 600; letter-spacing: -.03em; margin: .6rem 0 .75rem; }
+  p { color: var(--muted); max-width: 40ch; margin: 0 auto; line-height: 1.6; }
+  .links { margin-top: 1.75rem; display: flex; gap: .75rem; justify-content: center; }
+  .links a { color: var(--text); text-decoration: none; font-size: .9375rem; padding: .5rem .9rem; border: 1px solid #2a2c31; border-radius: 8px; transition: border-color 150ms, transform 150ms; }
+  .links a:hover { border-color: var(--yellow); transform: translateY(-2px); }
+
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  @keyframes drop { from { opacity: 0; transform: translateY(-40px); } 70% { opacity: 1; transform: translateY(2px); } to { transform: none; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .b { animation: drop 550ms cubic-bezier(.2, .9, .3, 1.2) backwards; }
+    .rise { animation: rise 700ms ease-out backwards; }
+    .dot { animation: blink 1.6s ease-in-out infinite; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="trail" aria-hidden="true"></canvas>
+  <main>
+    <div class="wall" id="wall" aria-hidden="true"></div>
+    <div class="tag rise" style="animation-delay: 1.3s"><span class="dot"></span>Work in progress</div>
+    <h1 class="rise" style="animation-delay: 1.45s">BrickedUp</h1>
+    <p class="rise" style="animation-delay: 1.6s">Name a building, get a LEGO model you can actually build. The app is on its way.</p>
+    <nav class="links rise" style="animation-delay: 1.75s">
+      <a href="/docs">API docs</a>
+      <a href="/health">Status</a>
+    </nav>
+  </main>
+<script>
+(() => {
+  const COLORS = ['#e3402f', '#f5c518', '#3a7bd5', '#3aa46a'];
+
+  // the wall: rows of 4, 3, 2 bricks, each dropping in after the last
+  const wall = document.getElementById('wall');
+  let n = 0;
+  [4, 3, 2].forEach(count => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (let i = 0; i < count; i++, n++) {
+      const b = document.createElement('div');
+      b.className = 'b';
+      b.style.background = COLORS[n % COLORS.length];
+      b.style.animationDelay = (n * 110) + 'ms';
+      row.appendChild(b);
+    }
+    wall.appendChild(row);
+  });
+
+  // the cursor drops small bricks that fall, tumble and fade
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !matchMedia('(pointer: fine)').matches) return;
+  const canvas = document.getElementById('trail'), ctx = canvas.getContext('2d'), bricks = [];
+  let frame = 0, last = null;
+  const resize = () => {
+    const dpr = devicePixelRatio || 1;
+    canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const tick = () => {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (let i = bricks.length - 1; i >= 0; i--) {
+      const b = bricks[i];
+      b.vy += .25; b.x += b.vx; b.y += b.vy; b.rot += b.spin; b.life -= .02;
+      if (b.life <= 0) { bricks.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = b.life;
+      ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      ctx.fillStyle = b.color;
+      ctx.fillRect(-7, -3, 14, 6);
+      ctx.fillRect(-5, -5, 3, 2); ctx.fillRect(2, -5, 3, 2);
+      ctx.restore();
+    }
+    frame = bricks.length ? requestAnimationFrame(tick) : 0;
+  };
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 28) return;
+    last = { x: e.clientX, y: e.clientY };
+    if (bricks.length > 40) bricks.shift();
+    bricks.push({ x: e.clientX, y: e.clientY, vx: (Math.random() - .5) * 1.5, vy: -1.5 - Math.random() * 1.5,
+                  rot: Math.random() * Math.PI, spin: (Math.random() - .5) * .2, life: 1,
+                  color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+    if (!frame) frame = requestAnimationFrame(tick);
+  }, { passive: true });
+  addEventListener('resize', resize);
+  resize();
+})();
+</script>
+</body>
+</html>

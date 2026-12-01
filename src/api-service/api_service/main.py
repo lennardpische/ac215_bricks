@@ -19,8 +19,9 @@
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -63,9 +64,14 @@ class GenerateRequest(BaseModel):
     force: bool = False
 
 
-@app.get("/", include_in_schema=False)
-def index() -> dict:
-    """The API has no page of its own; the app is src/frontend-app. Point people to the docs and the frontend."""
+COMING_SOON = Path(__file__).parent / "static" / "coming-soon.html"
+
+
+@app.get("/", include_in_schema=False, response_model=None)
+def index(request: Request) -> dict | FileResponse:
+    """The app is src/frontend-app. A browser gets a "work in progress" page; anything else gets pointers as JSON."""
+    if "text/html" in request.headers.get("accept", ""):
+        return FileResponse(COMING_SOON, media_type="text/html")
     origins = settings.allowed_origins()
     return {"service": "BrickedUp API", "docs": "/docs", "openapi": "/openapi.json", "health": "/health",
             "frontend": origins[0] if origins else None}

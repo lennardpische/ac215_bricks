@@ -222,6 +222,12 @@ def test_root_points_to_the_docs_and_the_frontend(client):
     assert body["docs"] == "/docs" and body["health"] == "/health" and body["frontend"]
 
 
+def test_root_shows_a_browser_the_work_in_progress_page(client):
+    r = client.get("/", headers={"Accept": "text/html,application/xhtml+xml"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert "Work in progress" in r.text and 'href="/docs"' in r.text
+
+
 def test_browser_may_cancel_from_the_frontend_origin(client):
     r = client.options("/api/v1/jobs/j-1", headers={"Origin": os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")[0],
                                                    "Access-Control-Request-Method": "DELETE"})
