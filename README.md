@@ -175,11 +175,11 @@ Prerequisites: Docker with Compose v2. Full setup, including credentials and the
 [src/deployment/README.md](src/deployment/README.md).
 
 ```bash
-git clone <repo> && cd ac215_bricks && git switch milestone3
+git clone <repo> && cd ac215_bricks && git switch milestone4
 cp .env.example .env            # then add ANTHROPIC_API_KEY; put your GCS key at ~/secrets/brickedup-sa.json
-make build                      # builds all four containers
+make build                      # builds every service image
 make run                        # the whole pipeline, one command (below)
-make app                        # the app on http://localhost:8000
+make up                         # the app on http://localhost:3000, its API on http://localhost:8000
 make test                       # every container's tests, inside its own image (offline)
 ```
 
@@ -193,13 +193,14 @@ make test                       # every container's tests, inside its own image 
 | `query` | data-processor | one retrieval: `QUERY` to the top technique chunks (hybrid BM25 + dense) |
 | `compile`, `validate`, `export` | compiler | the 12 benchmark buildings at 1500 pieces to `data/outputs/latest/` (reproduces `milestone1/baseline/metrics.csv`) |
 
-Keyless pieces: `make pipeline` (the compiler alone), `make app`, `make test`. A new raw snapshot comes from
+Keyless pieces: `make pipeline` (the compiler alone), `make up`, `make test`. A new raw snapshot comes from
 `make scrape` (add `SCRAPE_ARGS=--upload-gcs` to publish it), never from `make run`.
 
-| Service    | Address               |
-|------------|-----------------------|
-| API + page | http://localhost:8000 |
-| ChromaDB   | http://localhost:8001 |
+| Service | Address |
+|---|---|
+| App (frontend) | http://localhost:3000 |
+| API (Swagger at `/docs`) | http://localhost:8000 |
+| ChromaDB | http://localhost:8001 |
 
 Useful: `docker compose logs -f <service>`, `docker compose down` (stop), `docker compose down -v` (stop and
 delete database volumes).
