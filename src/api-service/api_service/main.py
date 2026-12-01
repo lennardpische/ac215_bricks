@@ -9,9 +9,9 @@
     POST /api/v1/jobs                            start a generation (mode=generate) in the background -> 202 + job
     GET  /api/v1/jobs/{id}                       job status and stage; the /predict body when it succeeds
     DELETE /api/v1/jobs/{id}                     cancel a queued or running job
-    GET  /api/buildings                           (M2) the compiler's building catalogue (key, name, city)
-    POST /api/generate                            (M2) {building, target, force} -> compile, validate, export -> summary
-    GET  /api/runs                                every compiled building on disk (from each run's metrics.csv)
+    GET  /api/buildings                           (M2, hidden from /docs) the compiler's building catalogue (key, name, city)
+    POST /api/generate                            (M2, hidden from /docs) {building, target, force} -> compile, validate, export -> summary
+    GET  /api/runs                                (M2, hidden from /docs) every compiled building on disk (from each run's metrics.csv)
     GET  /api/outputs/{run_id}/{building}         summary of one compiled building
     GET  /api/outputs/{run_id}/{building}/{file}  model.json, validation.json, <b>.ldr or <b>-parts.csv
 """
@@ -192,12 +192,12 @@ def cancel_job(job_id: str):
 
 # ---------------------------------------------------------------- M2 routes (unchanged behaviour)
 
-@app.get("/api/buildings", tags=["m2"])
+@app.get("/api/buildings", tags=["m2"], include_in_schema=False)
 def buildings() -> list[dict]:
     return list(catalog.buildings())
 
 
-@app.post("/api/generate", tags=["m2"])
+@app.post("/api/generate", tags=["m2"], include_in_schema=False)
 def generate(req: GenerateRequest) -> dict:
     if req.building not in catalog.keys():
         raise HTTPException(404, f"unknown building {req.building!r}")
@@ -208,7 +208,7 @@ def generate(req: GenerateRequest) -> dict:
     return {**outputs.summary(result.run_id, result.building), "cached": result.cached, "log": result.log}
 
 
-@app.get("/api/runs", tags=["m2"])
+@app.get("/api/runs", tags=["m2"], include_in_schema=False)
 def runs() -> list[dict]:
     return outputs.runs()
 

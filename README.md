@@ -9,7 +9,8 @@ into containers, Milestone 3 put the API, training and monitoring on Google Clou
 integration and an automated test suite.
 
 The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md) and the test strategy in
-[docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
+[docs/milestone4/TESTING.md](docs/milestone4/TESTING.md). What each milestone added, and what was retired along the way, is in
+[docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Step | What you do |
 |---|---|

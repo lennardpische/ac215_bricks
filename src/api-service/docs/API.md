@@ -28,11 +28,11 @@ Errors are `{"detail": ...}` (a message, `{error, log}` for compiler failures, o
 | `GET` | `/metrics` | | `200` Prometheus text | | monitoring |
 | `GET` | `/api/outputs/{run_id}/{key}` | | `200` summary of a compiled model | 400, 404 | frontend (deep links) |
 | `GET` | `/api/outputs/{run_id}/{key}/{file}` | `file` = `model.json`, `validation.json`, `<key>.ldr`, `<key>-parts.csv` | `200` the file | 400, 404 | frontend (viewer, downloads) |
-| `GET` | `/` | | `200` links to `/docs`, `/health` and the frontend | | people who open the API URL |
+| `GET` | `/` | | `200` a browser gets a work-in-progress page; anything else gets links to `/docs`, `/health` and the frontend as JSON | | people who open the API URL |
 | `GET` | `/docs`, `/openapi.json` | | Swagger UI, OpenAPI schema | | developers |
-| `GET`, `POST` | `/api/buildings`, `/api/generate`, `/api/runs` | | Milestone 2 routes, unchanged | | M2 scripts |
+| `GET`, `POST` | `/api/buildings`, `/api/generate`, `/api/runs` | | Milestone 2 routes, unchanged but hidden from `/docs` (nothing uses them; see [docs/MILESTONES.md](../../../docs/MILESTONES.md)) | | M2 scripts |
 
-The API serves no page of its own: the app is `src/frontend-app`, a separate service. `GET /` only says where to go.
+The API serves no app of its own: the app is `src/frontend-app`, a separate service. `GET /` only says where to go.
 
 ## POST /api/v1/predict
 

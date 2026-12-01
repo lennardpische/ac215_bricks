@@ -234,6 +234,12 @@ def test_browser_may_cancel_from_the_frontend_origin(client):
     assert r.status_code == 200 and "DELETE" in r.headers["access-control-allow-methods"]
 
 
+def test_m2_routes_answer_but_are_hidden_from_the_docs(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert not {"/api/buildings", "/api/generate", "/api/runs"} & set(paths)
+    assert client.get("/api/buildings").status_code == 200
+
+
 def test_openapi_documents_the_jobs_routes(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"post"} <= set(paths["/api/v1/jobs"]) and {"get", "delete"} <= set(paths["/api/v1/jobs/{job_id}"])

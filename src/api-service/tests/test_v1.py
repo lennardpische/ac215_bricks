@@ -57,7 +57,7 @@ def test_bad_requests_are_422(client, body):
 
 def test_openapi_documents_v1(client):
     spec = client.get("/openapi.json").json()
-    assert {"/api/v1/predict", "/api/v1/models", "/metrics", "/health", "/api/generate"} <= set(spec["paths"])
+    assert {"/api/v1/predict", "/api/v1/models", "/metrics", "/health"} <= set(spec["paths"])
     post = spec["paths"]["/api/v1/predict"]["post"]
     examples = post["requestBody"]["content"]["application/json"]["examples"]
     assert {"catalogue", "studio", "program", "generate"} <= set(examples)
