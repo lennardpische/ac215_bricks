@@ -1,0 +1,11 @@
+# Milestone 5
+
+Spec: https://harvard-iacs.github.io/2026-AC215/milestone5/ . Showcase 14 Dec, due 15 Dec 2026.
+
+| Document | What it will hold |
+|---|---|
+| [THRESHOLDS.md](THRESHOLDS.md) | The metrics and thresholds the deploy gate uses, and why |
+| [COVERAGE.md](COVERAGE.md) | Line coverage per service and the modules and functions without tests |
+| [scaling.md](scaling.md) | Scaling the cluster up and down: commands, screenshots, logs |
+| [VIDEO.md](VIDEO.md) | The 6-minute video: outline and who records what |
+| [BLOG.md](BLOG.md) | The blog post draft (600-800 words) and its link once published |
