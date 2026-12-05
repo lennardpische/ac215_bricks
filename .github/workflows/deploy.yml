@@ -1,0 +1,18 @@
+# Milestone 5 CD: deploy to GKE on merge to main. Skeleton: manual trigger only until the Pulumi stack in
+# src/deployment/gke is real (see notes/M5_PLAN.md). Then the trigger becomes `push: branches: [main]`.
+#
+# Planned steps: authenticate to GCP with Workload Identity Federation (no JSON key) -> build and push the
+# changed images tagged with the commit -> `pulumi up` with imageTag=<sha> -> wait for rollouts -> smoke-test
+# the public URL (/api/v1/health, one catalogue predict, frontend loads).
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Not wired yet
+        run: echo "Deploy skeleton for ${GITHUB_SHA}; see notes/M5_PLAN.md"
