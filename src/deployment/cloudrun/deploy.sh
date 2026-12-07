@@ -2,7 +2,7 @@
 # Deploy api-service to Cloud Run. Ran on ac215-bricks 5-8 Nov 2026 (setup, build, deploy, redeploy, rollback;
 # see README.md and evidence/). Run it from the repo root as a project editor; owner is not needed.
 #
-#   src/deployment/cloudrun/deploy.sh setup            # once: APIs, Artifact Registry repo, service account, roles, secret
+#   src/deployment/cloudrun/deploy.sh setup            # once: APIs, Artifact Registry repo, service account, roles
 #   src/deployment/cloudrun/deploy.sh build            # Cloud Build: image -> Artifact Registry (tag = git short sha)
 #   src/deployment/cloudrun/deploy.sh deploy           # new revision with 100% traffic
 #   src/deployment/cloudrun/deploy.sh all              # build + deploy (the redeploy command)
@@ -28,35 +28,27 @@ TAG="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo manual)}"
 IMAGE="${IMAGE:-${REGION}-docker.pkg.dev/${PROJECT}/${AR_REPO}/api-service:${TAG}}"
 SA_NAME="${SA_NAME:-brickedup-api}"
 SA="${SA_NAME}@${PROJECT}.iam.gserviceaccount.com"
-SECRET="${SECRET:-anthropic-api-key}"
 ENABLE_GENERATE="${ENABLE_GENERATE:-0}"
 PUBLIC="${PUBLIC:-1}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 g() { echo "+ gcloud $*" >&2; gcloud "$@"; }
-# The two remaining IAM bindings (secret access for mode=generate, bucket access when outputs go to GCS) need
-# Owner; warn and carry on so setup finishes on Editor + Cloud Run Admin.
+# The IAM bindings (Vertex AI for mode=generate, bucket access when outputs go to GCS) need Owner (or Project IAM
+# Admin); warn and carry on so setup finishes on Editor + Cloud Run Admin.
 g_iam() { g "$@" || echo "setup: optional IAM grant skipped (needs Owner): gcloud $*" >&2; }
 
 setup() {
   g services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
-    secretmanager.googleapis.com logging.googleapis.com monitoring.googleapis.com cloudtrace.googleapis.com --project "$PROJECT"
+    aiplatform.googleapis.com logging.googleapis.com monitoring.googleapis.com cloudtrace.googleapis.com --project "$PROJECT"
   g artifacts repositories describe "$AR_REPO" --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 ||
     g artifacts repositories create "$AR_REPO" --repository-format docker --location "$REGION" --project "$PROJECT" \
       --description "BrickedUp container images"
   # Runtime identity for the service (no extra roles: Cloud Run captures stdout logs on its own).
   g iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 ||
     g iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "BrickedUp api-service (Cloud Run)"
-  # ANTHROPIC_API_KEY in Secret Manager, readable by the runtime service account only. Read from the caller's
-  # environment, never from a file in the repo. Skipped when unset (generate stays off).
-  if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
-    g secrets describe "$SECRET" --project "$PROJECT" >/dev/null 2>&1 ||
-      g secrets create "$SECRET" --project "$PROJECT" --replication-policy automatic
-    printf %s "$ANTHROPIC_API_KEY" | g secrets versions add "$SECRET" --project "$PROJECT" --data-file=-
-    g_iam secrets add-iam-policy-binding "$SECRET" --project "$PROJECT" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
-  else
-    echo "ANTHROPIC_API_KEY not set: skipping the secret (mode=generate will answer 501)" >&2
-  fi
+  # mode=generate calls Claude on Vertex AI as this service account (no API key anywhere). Claude Opus 5.5 must
+  # also be enabled once in the Vertex AI Model Garden for the project (console; it has terms to accept).
+  g_iam projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role roles/aiplatform.user --condition None
   if [[ -n "${GCS_BUCKET_OUTPUTS:-}" ]]; then
     g_iam storage buckets add-iam-policy-binding "gs://${GCS_BUCKET_OUTPUTS}" --member "serviceAccount:$SA" --role roles/storage.objectUser
   fi
@@ -72,6 +64,8 @@ build() {
 deploy_flags() {
   local env="DATA_DIR=/data,LOCK_DIR=/tmp/brickedup-locks,LOG_FORMAT=json,LOG_LEVEL=INFO,GOOGLE_CLOUD_PROJECT=${PROJECT}"
   env+=",ENABLE_GENERATE=${ENABLE_GENERATE},COMPILER_TIMEOUT=120,PROGRAM_TIMEOUT=60,PROGRAM_MAX_BYTES=200000"
+  # Claude on Vertex AI: the generator picks the vertex client when this is set, and authenticates as $SA.
+  env+=",ANTHROPIC_VERTEX_PROJECT_ID=${PROJECT},CLOUD_ML_REGION=${CLAUDE_REGION:-global}"
   # CORS for the frontend (src/frontend-app on its own Cloud Run service). --set-env-vars replaces every variable on
   # each deploy, so the frontend's origin must be passed here every time, or a redeploy would lock the page out.
   local origins="${ALLOWED_ORIGINS:-$(gcloud run services describe "${FRONTEND_SERVICE:-brickedup-frontend}" --project "$PROJECT" \
@@ -92,9 +86,9 @@ deploy_flags() {
     --set-env-vars "$env"
     --labels "app=brickedup,component=api-service,git-sha=${TAG}"
   )
-  # Secrets persist in the service template across deploys, so a deploy with generate off must drop the mount
-  # explicitly; otherwise a revision the service account cannot read the secret for is created and never serves.
-  if [[ "$ENABLE_GENERATE" == "1" ]]; then FLAGS+=(--set-secrets "ANTHROPIC_API_KEY=${SECRET}:latest"); else FLAGS+=(--clear-secrets); fi
+  # No secrets: Claude goes through Vertex AI. Secret mounts persist in the service template across deploys, so
+  # drop the old ANTHROPIC_API_KEY mount (revisions up to M4) explicitly.
+  FLAGS+=(--clear-secrets)
   if [[ -n "${GCS_BUCKET_OUTPUTS:-}" ]]; then
     FLAGS+=(--add-volume "name=data,type=cloud-storage,bucket=${GCS_BUCKET_OUTPUTS}" --add-volume-mount "volume=data,mount-path=/data")
   fi

@@ -38,26 +38,27 @@
 
 ```bash
 gcloud auth login && gcloud config set project ac215-bricks
-# optional: export ANTHROPIC_API_KEY=... first to store it in Secret Manager (only needed for mode=generate)
 src/deployment/cloudrun/deploy.sh setup
 ```
 
-This enables Run, Artifact Registry, Cloud Build, Secret Manager, Logging, Monitoring and Trace; creates the
+This enables Run, Artifact Registry, Cloud Build, Vertex AI, Logging, Monitoring and Trace; creates the
 Docker repo `us-central1-docker.pkg.dev/ac215-bricks/brickedup`; creates the runtime service account
 `brickedup-api@ac215-bricks.iam.gserviceaccount.com` with only `logging.logWriter`, `monitoring.metricWriter`
-and `cloudtrace.agent`; stores the key as secret `anthropic-api-key`, readable by that account only; and lets
-the Cloud Build service account deploy as it.
+and `cloudtrace.agent`, plus `aiplatform.user` so mode=generate can call Claude on Vertex AI; and lets the Cloud
+Build service account deploy as it.
 
-**Secrets:** the API key never goes into the image, the repo, or `--set-env-vars`. `deploy.sh` passes
-`--set-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest` only when `ENABLE_GENERATE=1`. Rotate with
-`printf %s "$NEW_KEY" | gcloud secrets versions add anthropic-api-key --data-file=-` and redeploy (a new revision reads `latest`).
+**Claude, without a key (Milestone 5):** mode=generate calls Claude Opus 5.5 on Vertex AI as the service account
+above. `deploy.sh` sets `ANTHROPIC_VERTEX_PROJECT_ID` (and `CLOUD_ML_REGION=global`), which makes the generator use
+the Vertex client, and clears the `ANTHROPIC_API_KEY` secret mount older revisions had. One-time, by hand: enable
+Claude Opus 5.5 in the Vertex AI Model Garden for the project (it has terms to accept). The old
+`anthropic-api-key` secret is no longer read and can be deleted once a Vertex revision has served a generate.
 
 ## Deploy and redeploy
 
 ```bash
 src/deployment/cloudrun/deploy.sh all          # build (tag = git short sha) + deploy + probes + smoke test
 src/deployment/cloudrun/deploy.sh url          # https://brickedup-api-<hash>-uc.a.run.app
-ENABLE_GENERATE=1 src/deployment/cloudrun/deploy.sh deploy     # turn the LLM generator on (and mount the secret)
+ENABLE_GENERATE=1 src/deployment/cloudrun/deploy.sh deploy     # turn the LLM generator on (Claude on Vertex AI)
 TAG=abc1234 src/deployment/cloudrun/deploy.sh deploy          # redeploy an image already in Artifact Registry
 ```
 
@@ -124,7 +125,7 @@ blue-green strategy from Lecture 17, with Cloud Run revisions as the two colours
 - Artifact Registry storage (~0.5 GB per image; delete old tags), Cloud Build minutes (free tier 2,500 min/month
   on the default machine; `E2_HIGHCPU_8` in `cloudbuild.yaml` is billed from the first minute; drop that line to stay in the free tier),
   Cloud Logging (first 50 GiB/month free; the app skips logging successful `/health` and `/metrics`).
-- mode=generate spends Anthropic credits per call; that is why it is off unless `ENABLE_GENERATE=1`.
+- mode=generate is billed per call (Claude on Vertex AI, on the GCP bill); that is why it is off unless `ENABLE_GENERATE=1`.
 - Set a budget alert: `gcloud billing budgets create --billing-account <id> --display-name brickedup --budget-amount 20USD`.
 
 ## Evidence to capture after the first real deploy
