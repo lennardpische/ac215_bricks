@@ -154,8 +154,9 @@ def run_generator(req: PredictRequest) -> Generated:
         cmd += ["--client", "fake", "--fake-script", fake]
     log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine})
     try:
-        # The generator is our own code and needs ANTHROPIC_API_KEY, so it gets the full environment. The program
-        # it writes does not: it is compiled below through the untrusted path.
+        # The generator is our own code and needs its Claude credentials (a Vertex project and Google credentials,
+        # or ANTHROPIC_API_KEY), so it gets the full environment. The program it writes does not: it is compiled
+        # below through the untrusted path.
         p = runner.run_command(cmd, settings.generator_timeout(), untrusted=False)
     except subprocess.TimeoutExpired as e:
         raise PredictError(504, f"generator timed out after {e.timeout:.0f} s") from e

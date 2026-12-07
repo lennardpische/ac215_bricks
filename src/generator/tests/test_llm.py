@@ -3,7 +3,8 @@ from types import SimpleNamespace as NS
 
 import httpx
 
-from generator.llm import SUBMIT_PROGRAM, AnthropicClient, FakeClient, OpenAICompatClient, ToolResult
+from generator.llm import (SUBMIT_PROGRAM, AnthropicClient, FakeClient, OpenAICompatClient, ToolResult, default_claude_client,
+                           make_client, vertex_sdk)
 
 
 def test_fake_client_scripts_tool_calls_and_text():
@@ -90,3 +91,46 @@ def test_openai_compat_round_trip_with_mock_transport():
     s.send_tool_results([ToolResult("c1", "compiled")])
     assert seen[1]["messages"][-1] == {"role": "tool", "tool_call_id": "c1", "content": "compiled"}
     assert seen[1]["messages"][0] == {"role": "system", "content": "SYS"}
+
+
+# ---------------------------------------------------------------- Claude on Vertex AI
+
+def test_vertex_client_turns_off_server_side_fallbacks():
+    tool = NS(type="tool_use", id="toolu_1", name="submit_program", input={"program": "x", "notes": "n"})
+    sdk = FakeSDK([msg(tool)])
+    c = make_client("vertex", sdk_client=sdk, effort="medium")
+    c.start("SYSTEM", [SUBMIT_PROGRAM]).send_user("build it")
+    (call,) = sdk.calls
+    assert "fallbacks" not in call and "betas" not in call           # Vertex rejects the Claude-API-only beta
+    assert call["model"] == "claude-opus-5-5" and call["output_config"] == {"effort": "medium"}
+    assert call["tools"][0]["strict"] is True and call["system"][0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_vertex_sdk_reads_project_and_region_from_env(monkeypatch):
+    monkeypatch.delenv("CLOUD_ML_REGION", raising=False)
+    monkeypatch.delenv("ANTHROPIC_VERTEX_PROJECT_ID", raising=False)
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "proj-a")
+    sdk = vertex_sdk()
+    assert sdk.project_id == "proj-a" and sdk.region == "global"
+    monkeypatch.setenv("ANTHROPIC_VERTEX_PROJECT_ID", "proj-b")
+    monkeypatch.setenv("CLOUD_ML_REGION", "us-east5")
+    sdk = vertex_sdk()
+    assert sdk.project_id == "proj-b" and sdk.region == "us-east5"
+
+
+def test_vertex_sdk_without_a_project_is_a_clear_error(monkeypatch):
+    for k in ("ANTHROPIC_VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT"):
+        monkeypatch.delenv(k, raising=False)
+    try:
+        vertex_sdk()
+    except ValueError as e:
+        assert "ANTHROPIC_VERTEX_PROJECT_ID" in str(e)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_default_claude_client_follows_the_vertex_project(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_VERTEX_PROJECT_ID", raising=False)
+    assert default_claude_client() == "anthropic"
+    monkeypatch.setenv("ANTHROPIC_VERTEX_PROJECT_ID", "ac215-bricks")
+    assert default_claude_client() == "vertex"

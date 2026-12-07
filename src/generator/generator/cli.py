@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 from . import agent, brickspec_agent, spec as specmod
-from .llm import DEFAULT_MODEL, FakeClient, make_client
+from .llm import DEFAULT_MODEL, FakeClient, default_claude_client, make_client
 from .student import FakeStudent, HFStudent
 
 
@@ -39,12 +39,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--spec", type=Path, help="spec JSON (buildings-dataset row shape); otherwise looked up by name")
     g.add_argument("--engine", choices=["massing", "studio", "brickspec"], default="massing",
                    help="massing / studio: the program-writing agent; brickspec: the student agent (BrickSpec JSON)")
-    g.add_argument("--client", choices=["anthropic", "fake", "openai-compat", "student"], default=None,
-                   help="the LLM (default anthropic; student for --engine brickspec). With brickspec, fake = FakeStudent "
+    g.add_argument("--client", choices=["vertex", "anthropic", "fake", "openai-compat", "student"], default=None,
+                   help="the LLM (default vertex when ANTHROPIC_VERTEX_PROJECT_ID is set, else anthropic; student for "
+                        "--engine brickspec). With brickspec, fake = FakeStudent "
                         "from --fake-script (a JSON list of rounds, each a list of completions)")
-    g.add_argument("--model", help=f"model id (default {DEFAULT_MODEL} for anthropic)")
-    g.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"], help="anthropic only")
-    g.add_argument("--no-fallbacks", action="store_true", help="anthropic: no server-side refusal fallback (needed off the Claude API)")
+    g.add_argument("--model", help=f"model id (default {DEFAULT_MODEL} for vertex / anthropic)")
+    g.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"], help="vertex / anthropic only")
+    g.add_argument("--no-fallbacks", action="store_true", help="anthropic: no server-side refusal fallback (vertex never uses it)")
     g.add_argument("--base-url", help="openai-compat endpoint (default $OPENAI_COMPAT_BASE_URL or http://localhost:8000/v1)")
     g.add_argument("--fake-script", type=Path, help="fake client: JSON list of turns (program strings, "
                    '{"program_file": path}, {"program": ..., "notes": ...} or {"text": ...})')
@@ -127,7 +128,7 @@ def main_brickspec(a) -> int:
     teacher = None
     if a.fallback == "teacher":
         teacher = (FakeClient(load_script(a.teacher_fake), model=a.model or "fake-teacher") if a.teacher_fake
-                   else make_client("anthropic", a.model, effort=a.effort, fallbacks=not a.no_fallbacks))
+                   else make_client(default_claude_client(), a.model, effort=a.effort, fallbacks=not a.no_fallbacks))
     cfg = brickspec_agent.Config(n=a.n, repair_rounds=a.repair_rounds, fallback=a.fallback, teacher_rounds=a.teacher_rounds,
                                  min_score=a.min_score, max_silhouette=a.max_silhouette, max_aspect=a.max_aspect, max_samples=a.max_samples,
                                  target=a.target or 600, workers=a.workers)
@@ -147,7 +148,7 @@ def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     if a.engine == "brickspec":
         return main_brickspec(a)
-    a.client = a.client or "anthropic"
+    a.client = a.client or default_claude_client()
     if a.client == "student":
         print("generator: --client student needs --engine brickspec", file=sys.stderr)
         return 2
@@ -156,8 +157,12 @@ def main(argv=None) -> int:
             print("generator: --client fake needs --fake-script", file=sys.stderr)
             return 2
         client = FakeClient(load_script(a.fake_script), model=a.model or "fake-model")
-    elif a.client == "anthropic":
-        client = make_client("anthropic", a.model, effort=a.effort, fallbacks=not a.no_fallbacks)
+    elif a.client in ("vertex", "anthropic"):
+        try:
+            client = make_client(a.client, a.model, effort=a.effort, fallbacks=not a.no_fallbacks)
+        except ValueError as e:
+            print(f"generator: {e}", file=sys.stderr)
+            return 2
     else:
         client = make_client("openai-compat", a.model, base_url=a.base_url)
 

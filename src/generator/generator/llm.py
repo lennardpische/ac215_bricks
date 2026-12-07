@@ -1,6 +1,6 @@
 """The LLM behind an interface, so the agent loop never knows which model it talks to.
 
-    client = make_client("anthropic", model="claude-opus-5-5")     # or "fake", "openai-compat"
+    client = make_client("vertex", model="claude-opus-5-5")        # or "anthropic", "openai-compat"
     session = client.start(system=SYSTEM, tools=[SUBMIT_PROGRAM])
     reply = session.send_user("Write the program for ...")
     reply = session.send_tool_results([ToolResult(call.id, "compile failed: ...", is_error=True)])
@@ -9,7 +9,8 @@ A session is one conversation. It is append-only: every reply is kept exactly as
 resent on the next turn (Claude Opus 5.5 ties thinking blocks to the conversation, so history is never edited).
 
 Three clients:
-  AnthropicClient     the official `anthropic` SDK (env ANTHROPIC_API_KEY). Not run in this repo: no key exists.
+  AnthropicClient     the official `anthropic` SDK, either on Vertex AI (`make_client("vertex")`: Google credentials,
+                      no API key; the deployed default) or on the Claude API (`make_client("anthropic")`: ANTHROPIC_API_KEY).
   FakeClient          scripted replies, for tests and offline demos.
   OpenAICompatClient  plain httpx against an OpenAI-compatible /v1/chat/completions endpoint (vLLM, TGI, ...),
                       for workstream G's fine-tuned model. UNTESTED against a live server.
@@ -87,8 +88,8 @@ class AnthropicClient:
     Claude Opus 5.5 rejects forced tool_choice, so the tool is offered with tool_choice auto, `strict: true`
     for schema-valid input, and the prompt says to call it. Thinking is adaptive (it cannot be disabled on this
     model); effort is set explicitly because the model's default is `medium`. Server-side refusal fallback is
-    on by default (`fallbacks="default"`, beta header server-side-fallback-2026-07-01; Claude API only, so pass
-    fallbacks=False on Bedrock/Vertex). The system prompt (the language reference, the long stable part) is
+    on by default (`fallbacks="default"`, beta header server-side-fallback-2026-07-01; Claude API only, so
+    make_client("vertex") turns it off). The system prompt (the language reference, the long stable part) is
     marked for prompt caching.
     """
 
@@ -267,9 +268,32 @@ class OpenAICompatSession:
         return self._call()
 
 
+def vertex_sdk(project_id: str | None = None, region: str | None = None) -> Any:
+    """Claude on Vertex AI. Authenticates with Google Application Default Credentials (the pod's or Cloud Run
+    service's Google service account, or `gcloud auth application-default login` on a laptop), so no API key.
+    The caller needs roles/aiplatform.user on the project. Project: ANTHROPIC_VERTEX_PROJECT_ID, else
+    GOOGLE_CLOUD_PROJECT. Region: CLOUD_ML_REGION, else `global`.
+    """
+    from anthropic import AnthropicVertex   # needs the `anthropic[vertex]` extra (google-auth)
+    project_id = project_id or os.environ.get("ANTHROPIC_VERTEX_PROJECT_ID") or os.environ.get("GOOGLE_CLOUD_PROJECT")
+    if not project_id:
+        raise ValueError("Claude on Vertex needs a project: set ANTHROPIC_VERTEX_PROJECT_ID (or GOOGLE_CLOUD_PROJECT)")
+    return AnthropicVertex(project_id=project_id, region=region or os.environ.get("CLOUD_ML_REGION") or "global")
+
+
+def default_claude_client() -> str:
+    """`vertex` when a Vertex project is configured (every deployment), else `anthropic` (a laptop with a key)."""
+    return "vertex" if os.environ.get("ANTHROPIC_VERTEX_PROJECT_ID") else "anthropic"
+
+
 def make_client(kind: str, model: str | None = None, **kw) -> LLMClient:
     if kind == "anthropic":
         return AnthropicClient(model=model or DEFAULT_MODEL, **kw)
+    if kind == "vertex":
+        # Server-side refusal fallbacks are a Claude API feature; Vertex rejects the parameter.
+        kw["fallbacks"] = False
+        sdk = kw.pop("sdk_client", None) or vertex_sdk(kw.pop("project_id", None), kw.pop("region", None))
+        return AnthropicClient(model=model or DEFAULT_MODEL, sdk_client=sdk, **kw)
     if kind == "openai-compat":
         return OpenAICompatClient(model=model or "brickedup", **kw)
-    raise ValueError(f"unknown client {kind!r}; use anthropic or openai-compat (the fake client is built from a script)")
+    raise ValueError(f"unknown client {kind!r}; use vertex, anthropic or openai-compat (the fake client is built from a script)")

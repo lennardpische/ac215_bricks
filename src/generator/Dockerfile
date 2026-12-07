@@ -22,7 +22,8 @@ COPY generator/ generator/
 COPY tests/ tests/
 RUN uv sync --frozen
 # The venv on PATH makes `generator`, `compiler` and `pytest` plain commands. /data is bind-mounted.
-# ANTHROPIC_API_KEY comes from the environment at run time (never baked in).
+# Claude: on Vertex AI with Google credentials when ANTHROPIC_VERTEX_PROJECT_ID is set (deployments), else
+# ANTHROPIC_API_KEY from the environment at run time (never baked in).
 ENV PATH="/app/.venv/bin:$PATH" DATA_DIR=/data PYTHONUNBUFFERED=1
 ENTRYPOINT ["generator"]
 CMD ["--help"]

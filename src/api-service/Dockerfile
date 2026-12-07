@@ -38,7 +38,7 @@ RUN uv sync --frozen
 # the one already installed from /compiler. Stays off until ENABLE_GENERATE=1 (api_service/settings.py).
 COPY --from=generator pyproject.toml /generator/pyproject.toml
 COPY --from=generator generator/ /generator/generator/
-RUN uv pip install --python /app/.venv/bin/python "anthropic>=2.3.0" "httpx>=0.28.1" \
+RUN uv pip install --python /app/.venv/bin/python "anthropic[vertex]>=2.3.0" "httpx>=0.28.1" \
     && uv pip install --python /app/.venv/bin/python --no-deps /generator
 # Unprivileged user: the compiler runs user-submitted programs as code, so the process must not be root.
 # /data is bind-mounted by compose; on Cloud Run it is the container's (in-memory) filesystem or a GCS volume.
