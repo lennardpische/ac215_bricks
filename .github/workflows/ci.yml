@@ -74,6 +74,16 @@ jobs:
           path: coverage-out/coverage.xml
           if-no-files-found: ignore
 
+  test-gke-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Pulumi program (src/deployment/gke) under Pulumi's mocks: what it would create, with no GCP calls.
+      - name: pytest, Pulumi GKE stack under mocks
+        run: >
+          docker run --rm -v "$PWD/src/deployment/gke:/gke" -w /gke python:3.12-slim
+          sh -c "pip install -q --root-user-action=ignore -r requirements.txt pytest && pytest -q -p no:cacheprovider tests"
+
   test-frontend:
     runs-on: ubuntu-latest
     steps:

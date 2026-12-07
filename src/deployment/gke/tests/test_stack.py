@@ -1,0 +1,96 @@
+"""The GKE stack under Pulumi mocks: no cloud calls, no credentials. Run in Docker (see ../README.md):
+
+    docker run --rm -v "$PWD":/gke -w /gke python:3.12-slim \
+      sh -c "pip install -q -r requirements.txt pytest && pytest -q tests"
+"""
+
+import os
+import sys
+
+import pulumi
+
+RESOURCES: list[dict] = []
+
+
+class Mocks(pulumi.runtime.Mocks):
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs):
+        outputs = dict(args.inputs)
+        if args.typ == "gcp:serviceaccount/account:Account":
+            outputs["email"] = f"{args.inputs['accountId']}@proj.iam.gserviceaccount.com"
+            outputs["name"] = f"projects/proj/serviceAccounts/{outputs['email']}"
+        if args.typ == "gcp:container/cluster:Cluster":
+            outputs.update(name=args.name, endpoint="10.0.0.1", masterAuth={"clusterCaCertificate": "Q0E="})
+        RESOURCES.append({"type": args.typ, "name": args.name, "inputs": args.inputs})
+        return [f"{args.name}_id", outputs]
+
+    def call(self, args: pulumi.runtime.MockCallArgs):
+        return {}
+
+
+pulumi.runtime.set_mocks(Mocks(), project="brickedup-gke", stack="test", preview=False)
+pulumi.runtime.set_all_config({"gcp:project": "proj", "brickedup-gke:imageTag": "abc1234"})
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+import stack  # noqa: E402
+
+
+def one(typ, name):
+    (r,) = [r for r in RESOURCES if r["type"] == typ and r["name"] == name]
+    return r["inputs"]
+
+
+def wait(output):
+    """Resolve an Output inside the mocked runtime (Pulumi's test helper pattern)."""
+    return pulumi.Output.all(output).apply(lambda v: v[0])
+
+
+@pulumi.runtime.test
+def test_cluster_is_autopilot_on_the_private_subnet():
+    def check(_):
+        c = one("gcp:container/cluster:Cluster", "brickedup")
+        assert c["enableAutopilot"] is True and c["location"] == "us-central1"
+        assert c["ipAllocationPolicy"]["clusterSecondaryRangeName"] == "pods"
+        assert one("gcp:compute/subnetwork:Subnetwork", "brickedup")["privateIpGoogleAccess"] is True
+    return wait(stack.gke.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_api_calls_claude_on_vertex_through_workload_identity_without_a_key():
+    def check(_):
+        vertex = one("gcp:projects/iAMMember:IAMMember", "api-vertex")
+        assert vertex["role"] == "roles/aiplatform.user"
+        assert vertex["member"] == "serviceAccount:brickedup-gke-api@proj.iam.gserviceaccount.com"
+        wi = one("gcp:serviceaccount/iAMMember:IAMMember", "api-workload-identity")
+        assert wi["member"] == "serviceAccount:proj.svc.id.goog[brickedup/api]"
+        ksa = one("kubernetes:core/v1:ServiceAccount", "api")
+        assert ksa["metadata"]["annotations"]["iam.gke.io/gcp-service-account"] == "brickedup-gke-api@proj.iam.gserviceaccount.com"
+        pod = one("kubernetes:apps/v1:Deployment", "api")["spec"]["template"]["spec"]
+        assert pod["serviceAccountName"] == "api"
+        (c,) = pod["containers"]
+        env = {e["name"]: e["value"] for e in c["env"]}
+        assert env["ANTHROPIC_VERTEX_PROJECT_ID"] == "proj" and env["CLOUD_ML_REGION"] == "global"
+        assert "ANTHROPIC_API_KEY" not in env and env["ENABLE_GENERATE"] == "0"
+        assert c["image"] == "us-central1-docker.pkg.dev/proj/brickedup/api-service:abc1234"
+    return wait(stack.gsas["api"].email).apply(check)
+
+
+@pulumi.runtime.test
+def test_api_runs_unprivileged_with_probes_and_one_replica_until_jobs_move_to_redis():
+    def check(_):
+        pod = one("kubernetes:apps/v1:Deployment", "api")["spec"]["template"]["spec"]
+        assert pod["securityContext"]["runAsNonRoot"] is True and pod["securityContext"]["runAsUser"] == 10001
+        (c,) = pod["containers"]
+        assert c["readinessProbe"]["httpGet"] == {"path": "/health", "port": 8000}
+        hpa = one("kubernetes:autoscaling/v2:HorizontalPodAutoscaler", "api")["spec"]
+        assert hpa["minReplicas"] == 1 and hpa["maxReplicas"] == 1
+        assert hpa["scaleTargetRef"]["name"] == "api"
+    return wait(stack.gke.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_qwen_can_only_read_the_model_bucket():
+    def check(_):
+        b = one("gcp:storage/bucketIAMMember:BucketIAMMember", "qwen-model-bucket")
+        assert b["bucket"] == "ac215-bricks-data" and b["role"] == "roles/storage.objectViewer"
+        roles = [r["inputs"]["role"] for r in RESOURCES if r["type"] == "gcp:projects/iAMMember:IAMMember"]
+        assert roles == ["roles/aiplatform.user"]          # no project-wide role for anything else
+    return wait(stack.gsas["qwen"].email).apply(check)
