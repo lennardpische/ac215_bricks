@@ -1,4 +1,5 @@
-# Milestone 5 CD: deploy to GKE (src/deployment/gke). Manual trigger for now.
+# Milestone 5 CD: deploy to GKE (src/deployment/gke) on every merge to main, once CI has passed on that commit.
+# Also runnable by hand (Actions -> Deploy -> Run workflow). Skips itself until the one-time setup below is done.
 #
 # GitHub signs in to GCP with Workload Identity Federation: a short-lived token for the github-deployer service
 # account, no JSON key stored anywhere. One-time setup: src/deployment/gke/setup-github-wif.sh, then the repository
@@ -6,6 +7,10 @@
 name: Deploy
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,9 +29,16 @@ env:
 
 jobs:
   deploy:
+    # CI passed (or a manual run), and the WIF variables exist: until then a merge does nothing instead of failing.
+    if: >
+      vars.GCP_WIF_PROVIDER != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the commit CI tested, not whatever main points at by now
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Authenticate to GCP (Workload Identity Federation)
         uses: google-github-actions/auth@v2
         with:
