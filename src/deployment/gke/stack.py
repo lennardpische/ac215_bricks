@@ -7,7 +7,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
-    (later)       frontend, qwen, and one HTTPS Ingress, once their images exist (notes/M5_PLAN.md)
+    frontend()    the web app (nginx serving the built page), told where the API is at startup
 """
 
 import pulumi
@@ -166,13 +166,35 @@ def workloads(provider, gsas):
         "min_replicas": api_min_replicas, "max_replicas": max(api_min_replicas, api_max_replicas),
         "metrics": [{"type": "Resource", "resource": {"name": "cpu", "target": {"type": "Utilization", "average_utilization": 60}}}],
     }, opts=pulumi.ResourceOptions(provider=provider, depends_on=[api]))
-    return api
+    return api, nsopts
+
+
+def frontend(nsopts, api_base_url):
+    labels = {**LABELS, "app": "frontend"}
+    probe = {"http_get": {"path": "/healthz", "port": 8080}}
+    k8s.apps.v1.Deployment("frontend", metadata={"name": "frontend", "namespace": NAMESPACE}, spec={
+        "replicas": 2,   # static files: two small pods so a node move never takes the page down
+        "selector": {"match_labels": labels},
+        "template": {"metadata": {"labels": labels}, "spec": {"containers": [{
+            "name": "frontend", "image": f"{registry}/frontend-app:{image_tag}",
+            "ports": [{"container_port": 8080}],
+            # The image writes /config.js from API_BASE_URL at startup (src/frontend-app/nginx/40-brickedup-config.sh).
+            "env": [{"name": "PORT", "value": "8080"}, {"name": "API_BASE_URL", "value": api_base_url}],
+            "resources": {"requests": {"cpu": "250m", "memory": "256Mi"}},
+            "readiness_probe": {**probe, "period_seconds": 10},
+            "liveness_probe": {**probe, "period_seconds": 30},
+        }]}},
+    }, opts=nsopts)
+    return k8s.core.v1.Service("frontend", metadata={"name": "frontend", "namespace": NAMESPACE}, spec={
+        "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
+    }, opts=nsopts)
 
 
 vpc, subnet = network()
 gke, provider = cluster(vpc, subnet)
 gsas = identities(gke)
-workloads(provider, gsas)
+api, nsopts = workloads(provider, gsas)
+frontend(nsopts, cfg.get("apiBaseUrl") or "http://localhost:8000")
 
 pulumi.export("project", project)
 pulumi.export("region", region)

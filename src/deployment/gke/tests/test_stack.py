@@ -94,3 +94,15 @@ def test_qwen_can_only_read_the_model_bucket():
         roles = [r["inputs"]["role"] for r in RESOURCES if r["type"] == "gcp:projects/iAMMember:IAMMember"]
         assert roles == ["roles/aiplatform.user"]          # no project-wide role for anything else
     return wait(stack.gsas["qwen"].email).apply(check)
+
+
+@pulumi.runtime.test
+def test_frontend_serves_the_built_page_from_the_same_image_tag():
+    def check(_):
+        pod = one("kubernetes:apps/v1:Deployment", "frontend")["spec"]["template"]["spec"]
+        (c,) = pod["containers"]
+        assert c["image"] == "us-central1-docker.pkg.dev/proj/brickedup/frontend-app:abc1234"
+        assert c["readinessProbe"]["httpGet"] == {"path": "/healthz", "port": 8080}
+        assert {e["name"] for e in c["env"]} == {"PORT", "API_BASE_URL"}
+        assert one("kubernetes:core/v1:Service", "frontend")["spec"]["ports"] == [{"port": 80, "targetPort": 8080}]
+    return wait(stack.gke.id).apply(check)
