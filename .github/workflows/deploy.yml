@@ -79,3 +79,7 @@ jobs:
             kubectl -n brickedup rollout status "deployment/$d" --timeout 10m
           done
           kubectl -n brickedup get pods -o wide
+      - name: Smoke-test the public URL
+        run: src/deployment/gke/smoke.sh "$URL"
+      - name: Summary
+        run: echo "Deployed \`$TAG\` to $URL" >> "$GITHUB_STEP_SUMMARY"
