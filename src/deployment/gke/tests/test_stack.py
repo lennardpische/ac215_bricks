@@ -117,3 +117,14 @@ def test_public_host_defaults_to_an_sslip_name_for_the_static_ip():
 
 def assert_equal(a, b):
     assert a == b, (a, b)
+
+
+@pulumi.runtime.test
+def test_load_balancer_health_checks_hit_the_real_health_routes():
+    def check(_):
+        for name, path in (("api", "/health"), ("frontend", "/healthz")):
+            bc = one("kubernetes:cloud.google.com/v1:BackendConfig", f"{name}-backend")
+            assert bc["spec"]["healthCheck"]["requestPath"] == path
+            ann = one("kubernetes:core/v1:Service", name)["metadata"]["annotations"]
+            assert ann["cloud.google.com/backend-config"] == f'{{"default": "{name}"}}'
+    return wait(stack.gke.id).apply(check)

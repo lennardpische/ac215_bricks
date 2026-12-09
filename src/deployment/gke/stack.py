@@ -33,6 +33,19 @@ NAMESPACE = "brickedup"
 LABELS = {"app.kubernetes.io/part-of": "brickedup"}
 
 
+def lb_backend(name, nsopts, health_path, timeout_sec):
+    """A BackendConfig the load balancer reads for one Service: its health check path and request timeout. GKE's
+    default health check is `GET /` on the serving port, which neither the API nor nginx is meant to answer."""
+    k8s.apiextensions.CustomResource(
+        f"{name}-backend", api_version="cloud.google.com/v1", kind="BackendConfig",
+        metadata={"name": name, "namespace": NAMESPACE},
+        spec={"healthCheck": {"type": "HTTP", "requestPath": health_path, "checkIntervalSec": 15},
+              "timeoutSec": timeout_sec},
+        opts=nsopts)
+    # Container-native load balancing (traffic straight to pod IPs) and this BackendConfig on every port.
+    return {"cloud.google.com/neg": '{"ingress": true}', "cloud.google.com/backend-config": f'{{"default": "{name}"}}'}
+
+
 def network():
     vpc = gcp.compute.Network("brickedup", auto_create_subnetworks=False)
     subnet = gcp.compute.Subnetwork(
@@ -159,7 +172,9 @@ def workloads(provider, gsas):
             "volumes": [{"name": "data", "empty_dir": {}}, {"name": "locks", "empty_dir": {}}],
         }},
     }, opts=nsopts)
-    k8s.core.v1.Service("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
+    # 300 s: a synchronous /predict compile can take minutes (generation itself goes through /jobs).
+    k8s.core.v1.Service("api", metadata={"name": "api", "namespace": NAMESPACE,
+                                         "annotations": lb_backend("api", nsopts, "/health", 300)}, spec={
         "selector": api_labels, "ports": [{"port": 80, "target_port": 8000}],
     }, opts=nsopts)
     k8s.autoscaling.v2.HorizontalPodAutoscaler("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
@@ -195,7 +210,8 @@ def frontend(nsopts, api_base_url):
             "liveness_probe": {**probe, "period_seconds": 30},
         }]}},
     }, opts=nsopts)
-    return k8s.core.v1.Service("frontend", metadata={"name": "frontend", "namespace": NAMESPACE}, spec={
+    return k8s.core.v1.Service("frontend", metadata={"name": "frontend", "namespace": NAMESPACE,
+                                                     "annotations": lb_backend("frontend", nsopts, "/healthz", 30)}, spec={
         "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
     }, opts=nsopts)
 
