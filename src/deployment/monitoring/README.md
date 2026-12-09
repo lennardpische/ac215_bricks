@@ -116,6 +116,25 @@ Further suggestions, not written as files: alert on `brickedup_prediction_failur
 on billing budget 50/90/100 %; on generate-mode 502 rate once the generator is enabled. Following L17, alerts
 route to a person who investigates; none of them roll back automatically.
 
+## On GKE (Milestone 5)
+
+The same app logs reach Cloud Logging from the GKE pods (`resource.type="k8s_container"`, namespace `brickedup`,
+container `api`); Autopilot ships stdout and parses the JSON lines exactly as Cloud Run does. What changed:
+
+- **Log-based metrics** match both the Cloud Run service and the GKE `api` container, so one set of metrics covers
+  both deployments while they run side by side.
+- **`dashboard-gke.json`** ("BrickedUp app (GKE)"): requests/s and p95 latency at the load balancer, running pods
+  per workload (the chart for the scaling demo), CPU against requests, memory, restarts, predictions and the
+  validator score.
+- **Alerts:** `alerts/5xx-rate-gke.json` on the load balancer's 5xx rate; `score-drop.json` has a GKE condition
+  next to the Cloud Run one.
+- **Uptime check** on the public host: `GKE_HOST=$(cd ../gke && pulumi stack output host) PUBLIC=1 ./create.sh`.
+
+```
+# Logs Explorer: the GKE api pods
+resource.type="k8s_container" AND resource.labels.namespace_name="brickedup" AND resource.labels.container_name="api"
+```
+
 ## Weekly drift check (manual for now)
 
 Export a week of `event="prediction"` lines (`gcloud logging read ... --format json`) and compare the `score`

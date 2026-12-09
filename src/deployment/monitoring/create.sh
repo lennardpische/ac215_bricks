@@ -70,6 +70,17 @@ if [[ "${PUBLIC:-0}" == "1" ]]; then
   fi
 fi
 
+# 6. uptime check on the GKE app's public host (GKE_HOST=<host>, from `pulumi stack output host`). /api/v1/health,
+# because /health stays inside the cluster (the Ingress only routes /api and the page).
+if [[ -n "${GKE_HOST:-}" ]]; then
+  if [[ -z "$(gcloud monitoring uptime list-configs --project "$PROJECT" --filter 'displayName="brickedup-gke-health"' --format 'value(name)')" ]]; then
+    g monitoring uptime create brickedup-gke-health --project "$PROJECT" --resource-type uptime-url \
+      --resource-labels "host=$GKE_HOST,project_id=$PROJECT" --path /api/v1/health --protocol https --period 5
+  else
+    echo "uptime check 'brickedup-gke-health' already exists"
+  fi
+fi
+
 echo
 echo "dashboard: https://console.cloud.google.com/monitoring/dashboards?project=$PROJECT"
 echo "alerts:    https://console.cloud.google.com/monitoring/alerting?project=$PROJECT"
