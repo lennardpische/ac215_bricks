@@ -1,18 +1,39 @@
-# Milestone 5 CD: deploy to GKE on merge to main. Skeleton: manual trigger only until the Pulumi stack in
-# src/deployment/gke is real (see notes/M5_PLAN.md). Then the trigger becomes `push: branches: [main]`.
+# Milestone 5 CD: deploy to GKE (src/deployment/gke). Manual trigger for now.
 #
-# Planned steps: authenticate to GCP with Workload Identity Federation (no JSON key) -> build and push the
-# changed images tagged with the commit -> `pulumi up` with imageTag=<sha> -> wait for rollouts -> smoke-test
-# the public URL (/api/v1/health, one catalogue predict, frontend loads).
+# GitHub signs in to GCP with Workload Identity Federation: a short-lived token for the github-deployer service
+# account, no JSON key stored anywhere. One-time setup: src/deployment/gke/setup-github-wif.sh, then the repository
+# variables GCP_WIF_PROVIDER and GCP_DEPLOY_SA it prints.
 name: Deploy
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write          # the OIDC token Workload Identity Federation exchanges for GCP credentials
+
+# One deploy at a time, and never cancel one half way through `pulumi up`.
+concurrency:
+  group: deploy-gke
+  cancel-in-progress: false
+
+env:
+  PROJECT: ac215-bricks
+  REGION: us-central1
+  REGISTRY: us-central1-docker.pkg.dev/ac215-bricks/brickedup
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Not wired yet
-        run: echo "Deploy skeleton for ${GITHUB_SHA}; see notes/M5_PLAN.md"
+      - name: Authenticate to GCP (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+      - name: Who am I
+        run: gcloud config list account --format 'value(core.account)'
