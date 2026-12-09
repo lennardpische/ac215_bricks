@@ -128,3 +128,10 @@ def test_load_balancer_health_checks_hit_the_real_health_routes():
             ann = one("kubernetes:core/v1:Service", name)["metadata"]["annotations"]
             assert ann["cloud.google.com/backend-config"] == f'{{"default": "{name}"}}'
     return wait(stack.gke.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_managed_certificate_covers_the_public_host():
+    def check(_):
+        assert one("kubernetes:networking.gke.io/v1:ManagedCertificate", "cert")["spec"]["domains"] == ["34-120-1-2.sslip.io"]
+    return stack.host.apply(check)

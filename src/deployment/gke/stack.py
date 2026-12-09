@@ -9,6 +9,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
+    ingress()     one HTTPS hostname with a Google-managed certificate: /api -> api, everything else -> frontend
 """
 
 import pulumi
@@ -216,11 +217,20 @@ def frontend(nsopts, api_base_url):
     }, opts=nsopts)
 
 
+def ingress(nsopts, host):
+    # Google-managed certificate for the host. It provisions once the host resolves to the Ingress's IP, which
+    # takes 15-60 minutes after the first `pulumi up`; until then HTTPS fails and HTTP works.
+    k8s.apiextensions.CustomResource(
+        "cert", api_version="networking.gke.io/v1", kind="ManagedCertificate",
+        metadata={"name": "brickedup", "namespace": NAMESPACE}, spec={"domains": [host]}, opts=nsopts)
+
+
 vpc, subnet = network()
 gke, provider = cluster(vpc, subnet)
 gsas = identities(gke)
 api, nsopts = workloads(provider, gsas)
 ip, host = public_host()
+ingress(nsopts, host)
 frontend(nsopts, cfg.get("apiBaseUrl") or "http://localhost:8000")
 
 pulumi.export("project", project)
