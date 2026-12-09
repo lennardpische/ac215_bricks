@@ -64,6 +64,10 @@ jobs:
         run: |
           pulumi login gs://ac215-bricks-pulumi
           pulumi stack select dev
+          # Pulumi.dev.yaml (committed: config and the passphrase's salt, no plaintext secrets) holds the rest of
+          # the config; these two are set here too so a fresh checkout can never deploy to the wrong project.
+          pulumi config set gcp:project "$PROJECT"
+          pulumi config set gcp:region "$REGION"
           pulumi config set imageTag "$TAG"
           pulumi up --yes --skip-preview --diff
           echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
