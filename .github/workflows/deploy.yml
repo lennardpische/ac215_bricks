@@ -53,3 +53,18 @@ jobs:
           docker buildx build --platform linux/amd64 --push
           --build-context engine=src/compiler/studio/engine
           --tag "$REGISTRY/frontend-app:$TAG" src/frontend-app
+      # Pulumi state lives in gs://ac215-bricks-pulumi (no Pulumi Cloud account). The passphrase decrypts the stack's
+      # config secrets; it is the one the dev stack was created with.
+      - uses: astral-sh/setup-uv@v6
+      - uses: pulumi/actions@v6
+      - name: pulumi up (imageTag = this commit)
+        working-directory: src/deployment/gke
+        env:
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+        run: |
+          pulumi login gs://ac215-bricks-pulumi
+          pulumi stack select dev
+          pulumi config set imageTag "$TAG"
+          pulumi up --yes --skip-preview --diff
+          echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
+          echo "CLUSTER=$(pulumi stack output cluster)" >> "$GITHUB_ENV"
