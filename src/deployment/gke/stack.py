@@ -9,6 +9,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
+    qwen()        the fine-tuned Qwen server (src/model-deploy) on one L4 GPU, once its image exists
     ingress()     one HTTPS hostname with a Google-managed certificate: /api -> api, everything else -> frontend
 """
 
@@ -29,6 +30,8 @@ enable_generate = cfg.get_bool("enableGenerate") or False
 # the first one owns. Raise apiMaxReplicas (and the scaling demo) once the jobs store is on Redis.
 api_min_replicas = cfg.get_int("apiMinReplicas") or 1
 api_max_replicas = cfg.get_int("apiMaxReplicas") or 1
+# src/model-deploy's image name; unset = no Qwen pod (and no GPU bill) until that service exists.
+qwen_image = cfg.get("qwenImage")
 
 NAMESPACE = "brickedup"
 LABELS = {"app.kubernetes.io/part-of": "brickedup"}
@@ -149,6 +152,7 @@ def workloads(provider, gsas):
         # Claude on Vertex AI, authenticated as the api Google service account through Workload Identity: no key.
         "ANTHROPIC_VERTEX_PROJECT_ID": project, "CLOUD_ML_REGION": "global",
         "REDIS_URL": "redis://redis:6379/0",
+        "QWEN_URL": "http://qwen.brickedup.svc.cluster.local" if qwen_image else "",   # the brickspec engine's server
     }
     probe = {"http_get": {"path": "/health", "port": 8000}}
     api = k8s.apps.v1.Deployment("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
@@ -217,6 +221,34 @@ def frontend(nsopts, api_base_url):
     }, opts=nsopts)
 
 
+def qwen(nsopts):
+    """One pod on an L4 GPU. Autopilot creates the GPU node for it and removes the node when the pod goes, so
+    `pulumi config rm qwenImage && pulumi up` (or scaling the Deployment to 0) stops the GPU bill."""
+    labels = {**LABELS, "app": "qwen"}
+    probe = {"http_get": {"path": "/health", "port": 8080}}
+    k8s.apps.v1.Deployment("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
+        "replicas": 1,
+        "selector": {"match_labels": labels},
+        "template": {"metadata": {"labels": labels}, "spec": {
+            "service_account_name": "qwen",    # reads the adapter from the model bucket through Workload Identity
+            "node_selector": {"cloud.google.com/gke-accelerator": "nvidia-l4"},
+            "containers": [{
+                "name": "qwen", "image": f"{registry}/{qwen_image}",
+                "ports": [{"container_port": 8080}],
+                "env": [{"name": "PORT", "value": "8080"}, {"name": "MODEL_BUCKET", "value": model_bucket}],
+                "resources": {"requests": {"cpu": "4", "memory": "16Gi", "ephemeral-storage": "30Gi"},
+                              "limits": {"nvidia.com/gpu": "1"}},
+                # Loading base weights + adapter takes minutes on a fresh node: allow 15 before giving up.
+                "startup_probe": {**probe, "period_seconds": 10, "failure_threshold": 90},
+                "readiness_probe": {**probe, "period_seconds": 10},
+            }],
+        }},
+    }, opts=nsopts)
+    return k8s.core.v1.Service("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
+        "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
+    }, opts=nsopts)
+
+
 def ingress(nsopts, ip, host):
     # Google-managed certificate for the host. It provisions once the host resolves to the Ingress's IP, which
     # takes 15-60 minutes after the first `pulumi up`; until then HTTPS fails and HTTP works.
@@ -257,6 +289,8 @@ ip, host = public_host()
 # Same origin: the page and the API share the host (the Ingress sends /api to the api), so no CORS is needed.
 frontend(nsopts, host.apply(lambda h: f"https://{h}"))
 ingress(nsopts, ip, host)
+if qwen_image:
+    qwen(nsopts)
 
 pulumi.export("project", project)
 pulumi.export("region", region)

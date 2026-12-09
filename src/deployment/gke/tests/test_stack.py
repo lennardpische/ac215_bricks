@@ -160,3 +160,13 @@ def test_ingress_routes_api_and_page_on_one_https_host():
                one("kubernetes:apps/v1:Deployment", "frontend")["spec"]["template"]["spec"]["containers"][0]["env"]}
         assert env["API_BASE_URL"] == "https://34-120-1-2.sslip.io"
     return stack.host.apply(check)
+
+
+@pulumi.runtime.test
+def test_no_qwen_pod_and_no_gpu_until_its_image_is_configured():
+    def check(_):
+        assert not [r for r in RESOURCES if r["name"] == "qwen" and r["type"] == "kubernetes:apps/v1:Deployment"]
+        env = {e["name"]: e["value"] for e in
+               one("kubernetes:apps/v1:Deployment", "api")["spec"]["template"]["spec"]["containers"][0]["env"]}
+        assert env["QWEN_URL"] == ""
+    return wait(stack.gke.id).apply(check)
