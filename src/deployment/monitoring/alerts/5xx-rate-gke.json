@@ -1,0 +1,36 @@
+{
+  "displayName": "BrickedUp public app (GKE): 5xx responses at the load balancer",
+  "documentation": {
+    "content": "More than 0.05 5xx responses/s (3 per minute) for 5 minutes at the GKE Ingress's load balancer (the only external HTTPS load balancer in the project). Check `kubectl -n brickedup get pods` and Logs Explorer (`resource.type=\"k8s_container\" resource.labels.namespace_name=\"brickedup\" severity>=ERROR`); roll back by re-running the Deploy workflow on the previous commit, or `kubectl -n brickedup rollout undo deployment/api`.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "5xx rate > 0.05/s for 5 min",
+      "conditionThreshold": {
+        "filter": "metric.type=\"loadbalancing.googleapis.com/https/request_count\" resource.type=\"https_lb_rule\" metric.label.\"response_code_class\"=500",
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_RATE",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.05,
+        "duration": "300s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "notificationChannels": [
+    "projects/ac215-bricks/notificationChannels/REPLACE_WITH_CHANNEL_ID"
+  ],
+  "alertStrategy": {
+    "autoClose": "1800s"
+  }
+}
