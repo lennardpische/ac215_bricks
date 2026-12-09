@@ -1,7 +1,7 @@
 # Distribution of app-measured request latency (ms) per route template. Complements Cloud Run's built-in
 # request_latencies, which has no per-route label.
 description: App-side request latency in ms, by route
-filter: 'resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api" AND jsonPayload.event="request"'
+filter: '((resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api") OR (resource.type="k8s_container" AND resource.labels.namespace_name="brickedup" AND resource.labels.container_name="api")) AND jsonPayload.event="request"'
 metricDescriptor:
   metricKind: DELTA
   valueType: DISTRIBUTION
