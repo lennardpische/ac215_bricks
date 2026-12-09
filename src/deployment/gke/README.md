@@ -7,12 +7,21 @@ The stack is in `stack.py` (`__main__.py` only imports it). It has not been appl
 | Network | VPC `brickedup` + subnet in `us-central1` (pods and services ranges, Private Google Access) | written |
 | Cluster | GKE **Autopilot**: Workload Identity always on; nodes come and go with pods, so an L4 GPU node exists only while a Qwen pod runs | written |
 | Identities | Google service accounts bound to Kubernetes ones: `api` gets `roles/aiplatform.user` (Claude on Vertex, no key); `qwen` gets read access to `gs://ac215-bricks-data` | written |
-| Workloads | namespace `brickedup`; `redis`; `api` Deployment + Service + HorizontalPodAutoscaler | written |
-| Later | `frontend`, `qwen` (model-deploy), one HTTPS Ingress with a managed certificate (`/` frontend, `/api` api) | once their images exist |
+| Workloads | namespace `brickedup`; `redis`; `api` Deployment + Service + HorizontalPodAutoscaler; `frontend` | written |
+| Public entry | reserved global IP, host `<ip>.sslip.io` (or config `host`), Google-managed certificate, http->https redirect, one Ingress: `/api` -> api, `/` -> frontend, health checks on `/health` and `/healthz` | written |
+| Qwen | `src/model-deploy` on one L4 GPU, only when config `qwenImage` is set | written, off |
 
 The API stays at one replica (`apiMaxReplicas: 1`) until its jobs store moves to Redis: jobs live in one process's
 memory, so a second replica would answer 404 for a job the first one owns. Then raise it for the scaling demo:
 `pulumi config set apiMaxReplicas 4`.
+
+| File | What |
+|---|---|
+| `stack.py` | the resources |
+| `smoke.sh <url>` | page, `config.js`, API health and one catalogue model through the public URL (the deploy workflow runs it) |
+| `setup-github-wif.sh` | one time: lets GitHub Actions deploy with Workload Identity Federation |
+| `loadtest.py`, `scaling-demo.sh` | the scaling demo ([docs/milestone5/scaling.md](../../../docs/milestone5/scaling.md)) |
+| `qr.sh` | the booth's QR code from the public URL |
 
 ## One-time setup
 
@@ -42,7 +51,9 @@ kubectl -n brickedup port-forward svc/api 8000:80   # then curl localhost:8000/h
 
 Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 (`us-central1-docker.pkg.dev/<project>/brickedup`), `modelBucket` (ac215-bricks-data), `enableGenerate` (false),
-`apiMinReplicas` (1), `apiMaxReplicas` (1).
+`apiMinReplicas` (1), `apiMaxReplicas` (1), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
+Commit `Pulumi.dev.yaml` after the first `pulumi up`: the deploy workflow needs it (config and the passphrase's
+salt; secrets in it are encrypted).
 
 ## Tests
 
@@ -53,4 +64,5 @@ docker run --rm -v "$PWD":/gke -w /gke python:3.12-slim \
   sh -c "pip install -q -r requirements.txt pytest && pytest -q tests"
 ```
 
-`.github/workflows/deploy.yml` will run `pulumi up` on merge to `main` once the stack has been applied by hand once.
+`.github/workflows/deploy.yml` runs `pulumi up` on every merge to `main` after CI passes, once the stack has been
+applied by hand once and `setup-github-wif.sh` has run (it skips itself until then).
