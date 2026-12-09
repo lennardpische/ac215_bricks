@@ -18,6 +18,8 @@ class Mocks(pulumi.runtime.Mocks):
         if args.typ == "gcp:serviceaccount/account:Account":
             outputs["email"] = f"{args.inputs['accountId']}@proj.iam.gserviceaccount.com"
             outputs["name"] = f"projects/proj/serviceAccounts/{outputs['email']}"
+        if args.typ == "gcp:compute/globalAddress:GlobalAddress":
+            outputs["address"] = "34.120.1.2"
         if args.typ == "gcp:container/cluster:Cluster":
             outputs.update(name=args.name, endpoint="10.0.0.1", masterAuth={"clusterCaCertificate": "Q0E="})
         RESOURCES.append({"type": args.typ, "name": args.name, "inputs": args.inputs})
@@ -106,3 +108,12 @@ def test_frontend_serves_the_built_page_from_the_same_image_tag():
         assert {e["name"] for e in c["env"]} == {"PORT", "API_BASE_URL"}
         assert one("kubernetes:core/v1:Service", "frontend")["spec"]["ports"] == [{"port": 80, "targetPort": 8080}]
     return wait(stack.gke.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_public_host_defaults_to_an_sslip_name_for_the_static_ip():
+    return stack.host.apply(lambda h: (assert_equal(h, "34-120-1-2.sslip.io")))
+
+
+def assert_equal(a, b):
+    assert a == b, (a, b)

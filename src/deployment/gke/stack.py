@@ -7,6 +7,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
+    public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
 """
 
@@ -169,6 +170,15 @@ def workloads(provider, gsas):
     return api, nsopts
 
 
+def public_host():
+    """A global static IP for the load balancer, and the hostname for the certificate and the QR code. Without a
+    `host` config the name is <ip-with-dashes>.sslip.io, a public DNS name that resolves to that IP: a real HTTPS
+    hostname with no domain to buy. With one, point its A record at the `publicIp` output."""
+    ip = gcp.compute.GlobalAddress("brickedup")
+    host = cfg.get("host")
+    return ip, (pulumi.Output.from_input(host) if host else ip.address.apply(lambda a: f"{a.replace('.', '-')}.sslip.io"))
+
+
 def frontend(nsopts, api_base_url):
     labels = {**LABELS, "app": "frontend"}
     probe = {"http_get": {"path": "/healthz", "port": 8080}}
@@ -194,11 +204,14 @@ vpc, subnet = network()
 gke, provider = cluster(vpc, subnet)
 gsas = identities(gke)
 api, nsopts = workloads(provider, gsas)
+ip, host = public_host()
 frontend(nsopts, cfg.get("apiBaseUrl") or "http://localhost:8000")
 
 pulumi.export("project", project)
 pulumi.export("region", region)
 pulumi.export("imageTag", image_tag)
 pulumi.export("cluster", gke.name)
+pulumi.export("publicIp", ip.address)
+pulumi.export("host", host)
 pulumi.export("apiServiceAccount", gsas["api"].email)
 pulumi.export("getCredentials", gke.name.apply(lambda n: f"gcloud container clusters get-credentials {n} --region {region} --project {project}"))
