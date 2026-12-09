@@ -72,3 +72,10 @@ jobs:
           pulumi up --yes --skip-preview --diff
           echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
           echo "CLUSTER=$(pulumi stack output cluster)" >> "$GITHUB_ENV"
+      - name: Wait for the rollouts
+        run: |
+          gcloud container clusters get-credentials "$CLUSTER" --region "$REGION" --project "$PROJECT"
+          for d in api frontend; do
+            kubectl -n brickedup rollout status "deployment/$d" --timeout 10m
+          done
+          kubectl -n brickedup get pods -o wide
