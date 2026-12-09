@@ -20,6 +20,8 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 | [4. Run the data and model pipeline](#4-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
 | [5. Google Cloud (Milestone 3)](#5-google-cloud-milestone-3) | Training on Vertex AI, the Cloud Run API, the ML pipeline and monitoring |
 | [6. Make a request to the live API](#6-make-a-request-to-the-live-api) | Call the deployed API on Google Cloud with curl or from Swagger |
+| [7. Deploy to Kubernetes (Milestone 5)](#7-deploy-to-kubernetes-milestone-5) | The app on GKE behind one HTTPS URL, deployed by GitHub Actions on every merge to `main` |
+| [Known issues and limitations](#known-issues-and-limitations) | What does not work yet, and why |
 
 ![system](docs/system-diagram.svg)
 
@@ -43,6 +45,10 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 - Node 20 only if you run the Playwright browser tests outside CI (Playwright 1.49 hangs under Node 24).
 - For steps 4 and 5 only: a GCS service account key and an `ANTHROPIC_API_KEY`, see
   [src/deployment/README.md](src/deployment/README.md).
+- For step 7 only: the `gcloud` CLI with `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`),
+  [Pulumi](https://www.pulumi.com/docs/install/) (`brew install pulumi/tap/pulumi`), `kubectl`, and Owner (or
+  Project IAM Admin) on the `ac215-bricks` project for the one-time setup. No API key: deployed Claude runs on
+  Vertex AI with Google credentials.
 
 ## 1. Run the app
 
@@ -287,6 +293,66 @@ endpoint from Swagger. Every endpoint, with its request and response shapes, is 
 | 429 | too many generate jobs running at once; try again shortly |
 | 501 | generate is switched off on this deployment, or the engine is not available |
 
+## 7. Deploy to Kubernetes (Milestone 5)
+
+The whole app runs on GKE Autopilot in `us-central1`, behind one HTTPS hostname: `/` is the web app, `/api` the API
+(same origin, so no CORS). Everything is code in [src/deployment/gke/](src/deployment/gke/) (Pulumi, Python):
+network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler, the frontend, the load balancer
+with a Google-managed certificate, and the Qwen server on an L4 GPU once its image exists.
+
+**One-time setup** (a project owner, from the repo root):
+
+```bash
+gcloud auth login && gcloud auth application-default login
+gcloud services enable container.googleapis.com compute.googleapis.com aiplatform.googleapis.com --project ac215-bricks
+gcloud storage buckets create gs://ac215-bricks-pulumi --project ac215-bricks --location us-central1   # Pulumi state
+cd src/deployment/gke
+pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
+pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
+pulumi up                                     # ~15 min the first time; commit the Pulumi.dev.yaml it writes
+cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
+```
+
+Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variables `GCP_WIF_PROVIDER` and
+`GCP_DEPLOY_SA` that the last script prints, and the secret `PULUMI_CONFIG_PASSPHRASE`. Claude Opus 5.5 must also be
+enabled once in the Vertex AI Model Garden for the project.
+
+**Continuous deployment:** every merge to `main` runs CI; when it passes, [deploy.yml](.github/workflows/deploy.yml)
+builds the API and frontend images tagged with the commit, runs `pulumi up` with that tag, waits for the rollouts
+and smoke-tests the public URL ([smoke.sh](src/deployment/gke/smoke.sh)). It can also be started by hand from the
+Actions tab. Roll back by re-running it on an earlier commit, or `kubectl -n brickedup rollout undo deployment/api`.
+
+**Day to day:**
+
+```bash
+cd src/deployment/gke
+pulumi stack output url                       # the public URL (https://<ip>.sslip.io unless a host is configured)
+$(pulumi stack output getCredentials)         # point kubectl at the cluster
+kubectl -n brickedup get pods,hpa
+./smoke.sh "$(pulumi stack output url)"       # the same check the deploy workflow runs
+./qr.sh                                       # docs/milestone5/qr.png + qr.svg for the booth
+```
+
+Scaling demo: [docs/milestone5/scaling.md](docs/milestone5/scaling.md). Monitoring on GKE (dashboard, alerts, uptime
+check): [src/deployment/monitoring/README.md](src/deployment/monitoring/README.md#on-gke-milestone-5).
+
+## Known issues and limitations
+
+- **The API runs one replica for now.** Generation jobs live in one API process's memory, so a second replica would
+  answer 404 for a job the first one owns. The stack caps the API at one pod (`apiMaxReplicas: 1`) until the jobs
+  store moves to Redis; the autoscaling demo waits for that.
+- **The first HTTPS deploy is slow.** The Google-managed certificate provisions 15-60 minutes after the load
+  balancer's IP first resolves; until then HTTPS fails (the smoke test retries for 10 minutes).
+- **No Qwen pod until its server exists.** `src/model-deploy` (the Qwen serving container) is in progress, so the
+  stack creates no GPU workload until `qwenImage` is set. GPU nodes also need Compute Engine L4 quota in
+  `us-central1`, which is separate from the Vertex AI training quota.
+- **Local `make up` generation still uses `ANTHROPIC_API_KEY`.** Deployments use Claude on Vertex AI; the local
+  compose file has no Google credentials mounted, so `ENABLE_GENERATE=1` locally needs a key in `.env`.
+- **Generation is paid per call.** Claude on Vertex AI bills per token (Google Cloud Marketplace; most promotional
+  credits do not apply), so `enableGenerate` is off by default on GKE.
+- **`sslip.io` hostname.** Without a domain, the public name is `<ip-with-dashes>.sslip.io`, which depends on that
+  free public DNS service; `pulumi config set host <your domain>` and an A record replace it.
+
 ## Review the code
 
 | File | What it does |
@@ -323,6 +389,8 @@ Three things to notice:
 | `make up` says a port is already allocated | Something else uses 3000, 8000 or 8001: stop it, or set `FRONTEND_PORT`, `API_PORT`, `CHROMA_PORT` in `.env` |
 | The app says the API is unreachable | `docker compose ps`; if `api-service` is not healthy, `docker compose logs api-service` |
 | Generate answers that it is turned off | Expected without keys: set `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` in `.env`, then `make up` again |
+| The GKE URL fails over HTTPS right after the first deploy | The managed certificate is still provisioning (15-60 min): `kubectl -n brickedup describe managedcertificate brickedup` |
+| The deploy workflow is skipped | The repository variables `GCP_WIF_PROVIDER` / `GCP_DEPLOY_SA` are not set yet (see step 7) |
 | Playwright hangs with no output | Use Node 20: `npx -y node@20 node_modules/.bin/playwright test` in `src/frontend-app` |
 | Integration tests all skip locally | ChromaDB is not reachable: `docker compose up -d chromadb` and pass `CHROMA_HOST=localhost CHROMA_PORT=8001` |
 | A `test (<service>)` job fails on coverage | Only `api-service` has a floor (50%); its summary page lists the uncovered lines |
