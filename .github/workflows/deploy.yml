@@ -35,5 +35,21 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
         with:
           install_components: gke-gcloud-auth-plugin
-      - name: Who am I
-        run: gcloud config list account --format 'value(core.account)'
+      - name: Image tag = short commit sha
+        run: echo "TAG=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Docker login to Artifact Registry
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      # The same builds as src/deployment/cloudrun/cloudbuild*.yaml, on the runner instead of Cloud Build. The frontend
+      # image runs its Vitest suite while it builds, so a failing test never reaches the cluster.
+      - name: Build and push api-service
+        run: >
+          docker buildx build --platform linux/amd64 --push
+          --build-context compiler=src/compiler --build-context generator=src/generator
+          --build-context data-processor=src/data-processor
+          --tag "$REGISTRY/api-service:$TAG" src/api-service
+      - name: Build and push frontend-app
+        run: >
+          docker buildx build --platform linux/amd64 --push
+          --build-context engine=src/compiler/studio/engine
+          --tag "$REGISTRY/frontend-app:$TAG" src/frontend-app
