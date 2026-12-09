@@ -170,3 +170,8 @@ def test_no_qwen_pod_and_no_gpu_until_its_image_is_configured():
                one("kubernetes:apps/v1:Deployment", "api")["spec"]["template"]["spec"]["containers"][0]["env"]}
         assert env["QWEN_URL"] == ""
     return wait(stack.gke.id).apply(check)
+
+
+def test_the_public_url_is_exported_for_the_deploy_workflow_and_the_qr_code():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "stack.py")).read()
+    assert 'pulumi.export("url"' in src

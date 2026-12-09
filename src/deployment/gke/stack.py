@@ -298,5 +298,6 @@ pulumi.export("imageTag", image_tag)
 pulumi.export("cluster", gke.name)
 pulumi.export("publicIp", ip.address)
 pulumi.export("host", host)
+pulumi.export("url", host.apply(lambda h: f"https://{h}"))   # the deploy workflow smoke-tests it; the QR code points at it
 pulumi.export("apiServiceAccount", gsas["api"].email)
 pulumi.export("getCredentials", gke.name.apply(lambda n: f"gcloud container clusters get-credentials {n} --region {region} --project {project}"))
