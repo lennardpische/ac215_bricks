@@ -52,8 +52,10 @@ kubectl -n brickedup port-forward svc/api 8000:80   # then curl localhost:8000/h
 Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 (`us-central1-docker.pkg.dev/<project>/brickedup`), `modelBucket` (ac215-bricks-data), `enableGenerate` (false),
 `apiMinReplicas` (1), `apiMaxReplicas` (1), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
-Commit `Pulumi.dev.yaml` after the first `pulumi up`: the deploy workflow needs it (config and the passphrase's
-salt; secrets in it are encrypted).
+`Pulumi.dev.yaml` holds the dev stack's config. `pulumi stack select dev --create` adds an `encryptionsalt` line to it
+(derived from your passphrase, not secret): commit that change, because the deploy workflow needs it to decrypt
+the stack. `imageTag` is not in the file on purpose: set it by hand for the first `pulumi up`; after that the deploy
+workflow sets it to each commit.
 
 ## Tests
 

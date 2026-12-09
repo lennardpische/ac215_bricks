@@ -309,7 +309,7 @@ gcloud storage buckets create gs://ac215-bricks-pulumi --project ac215-bricks --
 cd src/deployment/gke
 pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
 pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
-pulumi up                                     # ~15 min the first time; commit the Pulumi.dev.yaml it writes
+pulumi up                                     # ~15 min the first time; commit Pulumi.dev.yaml (it now has the salt)
 cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
 ```
 
