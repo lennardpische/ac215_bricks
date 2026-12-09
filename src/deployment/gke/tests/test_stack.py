@@ -19,7 +19,7 @@ class Mocks(pulumi.runtime.Mocks):
             outputs["email"] = f"{args.inputs['accountId']}@proj.iam.gserviceaccount.com"
             outputs["name"] = f"projects/proj/serviceAccounts/{outputs['email']}"
         if args.typ == "gcp:compute/globalAddress:GlobalAddress":
-            outputs["address"] = "34.120.1.2"
+            outputs.update(address="34.120.1.2", name=args.name)
         if args.typ == "gcp:container/cluster:Cluster":
             outputs.update(name=args.name, endpoint="10.0.0.1", masterAuth={"clusterCaCertificate": "Q0E="})
         RESOURCES.append({"type": args.typ, "name": args.name, "inputs": args.inputs})
@@ -143,3 +143,20 @@ def test_http_redirects_to_https():
         fc = one("kubernetes:networking.gke.io/v1beta1:FrontendConfig", "https-redirect")
         assert fc["spec"]["redirectToHttps"]["enabled"] is True
     return wait(stack.gke.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_ingress_routes_api_and_page_on_one_https_host():
+    def check(_):
+        ing = one("kubernetes:networking.k8s.io/v1:Ingress", "brickedup")
+        ann = ing["metadata"]["annotations"]
+        assert ann["kubernetes.io/ingress.global-static-ip-name"] == "brickedup"
+        assert ann["networking.gke.io/managed-certificates"] == "brickedup"
+        (rule,) = ing["spec"]["rules"]
+        assert rule["host"] == "34-120-1-2.sslip.io"
+        routes = {p["path"]: p["backend"]["service"]["name"] for p in rule["http"]["paths"]}
+        assert routes == {"/api": "api", "/": "frontend"}
+        env = {e["name"]: e["value"] for e in
+               one("kubernetes:apps/v1:Deployment", "frontend")["spec"]["template"]["spec"]["containers"][0]["env"]}
+        assert env["API_BASE_URL"] == "https://34-120-1-2.sslip.io"
+    return stack.host.apply(check)

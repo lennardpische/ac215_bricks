@@ -217,7 +217,7 @@ def frontend(nsopts, api_base_url):
     }, opts=nsopts)
 
 
-def ingress(nsopts, host):
+def ingress(nsopts, ip, host):
     # Google-managed certificate for the host. It provisions once the host resolves to the Ingress's IP, which
     # takes 15-60 minutes after the first `pulumi up`; until then HTTPS fails and HTTP works.
     k8s.apiextensions.CustomResource(
@@ -228,6 +228,25 @@ def ingress(nsopts, host):
         "https-redirect", api_version="networking.gke.io/v1beta1", kind="FrontendConfig",
         metadata={"name": "brickedup", "namespace": NAMESPACE},
         spec={"redirectToHttps": {"enabled": True, "responseCodeName": "MOVED_PERMANENTLY_DEFAULT"}}, opts=nsopts)
+    # One external Application Load Balancer on the reserved IP. Every API route is under /api, except /health and
+    # /metrics, which stay inside the cluster.
+    def backend(svc):
+        return {"service": {"name": svc, "port": {"number": 80}}}
+    return k8s.networking.v1.Ingress("brickedup", metadata={
+        "name": "brickedup", "namespace": NAMESPACE,
+        "annotations": {
+            "kubernetes.io/ingress.class": "gce",
+            "kubernetes.io/ingress.global-static-ip-name": ip.name,
+            "networking.gke.io/managed-certificates": "brickedup",
+            "networking.gke.io/v1beta1.FrontendConfig": "brickedup",
+        },
+    }, spec={
+        "default_backend": backend("frontend"),
+        "rules": [{"host": host, "http": {"paths": [
+            {"path": "/api", "path_type": "Prefix", "backend": backend("api")},
+            {"path": "/", "path_type": "Prefix", "backend": backend("frontend")},
+        ]}}],
+    }, opts=nsopts)
 
 
 vpc, subnet = network()
@@ -235,8 +254,9 @@ gke, provider = cluster(vpc, subnet)
 gsas = identities(gke)
 api, nsopts = workloads(provider, gsas)
 ip, host = public_host()
-ingress(nsopts, host)
-frontend(nsopts, cfg.get("apiBaseUrl") or "http://localhost:8000")
+# Same origin: the page and the API share the host (the Ingress sends /api to the api), so no CORS is needed.
+frontend(nsopts, host.apply(lambda h: f"https://{h}"))
+ingress(nsopts, ip, host)
 
 pulumi.export("project", project)
 pulumi.export("region", region)
