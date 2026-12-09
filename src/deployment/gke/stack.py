@@ -223,6 +223,11 @@ def ingress(nsopts, host):
     k8s.apiextensions.CustomResource(
         "cert", api_version="networking.gke.io/v1", kind="ManagedCertificate",
         metadata={"name": "brickedup", "namespace": NAMESPACE}, spec={"domains": [host]}, opts=nsopts)
+    # Plain http:// answers with a 301 to https:// (the QR code and the slides use https anyway).
+    k8s.apiextensions.CustomResource(
+        "https-redirect", api_version="networking.gke.io/v1beta1", kind="FrontendConfig",
+        metadata={"name": "brickedup", "namespace": NAMESPACE},
+        spec={"redirectToHttps": {"enabled": True, "responseCodeName": "MOVED_PERMANENTLY_DEFAULT"}}, opts=nsopts)
 
 
 vpc, subnet = network()

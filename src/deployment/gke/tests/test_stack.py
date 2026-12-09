@@ -135,3 +135,11 @@ def test_managed_certificate_covers_the_public_host():
     def check(_):
         assert one("kubernetes:networking.gke.io/v1:ManagedCertificate", "cert")["spec"]["domains"] == ["34-120-1-2.sslip.io"]
     return stack.host.apply(check)
+
+
+@pulumi.runtime.test
+def test_http_redirects_to_https():
+    def check(_):
+        fc = one("kubernetes:networking.gke.io/v1beta1:FrontendConfig", "https-redirect")
+        assert fc["spec"]["redirectToHttps"]["enabled"] is True
+    return wait(stack.gke.id).apply(check)
