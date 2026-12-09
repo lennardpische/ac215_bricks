@@ -35,13 +35,15 @@ for f in "$HERE"/log-metrics/*.yaml; do
   fi
 done
 
-# 3. dashboard (skip if one with the same title exists)
-TITLE="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['displayName'])" "$HERE/dashboard.json")"
-if [[ -z "$(gcloud monitoring dashboards list --project "$PROJECT" --filter "displayName=\"$TITLE\"" --format 'value(name)')" ]]; then
-  g monitoring dashboards create --project "$PROJECT" --config-from-file "$HERE/dashboard.json"
-else
-  echo "dashboard '$TITLE' already exists"
-fi
+# 3. dashboards: Cloud Run (dashboard.json) and GKE (dashboard-gke.json)
+for f in "$HERE"/dashboard*.json; do
+  TITLE="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['displayName'])" "$f")"
+  if [[ -z "$(gcloud monitoring dashboards list --project "$PROJECT" --filter "displayName=\"$TITLE\"" --format 'value(name)')" ]]; then
+    g monitoring dashboards create --project "$PROJECT" --config-from-file "$f"
+  else
+    echo "dashboard '$TITLE' already exists"
+  fi
+done
 
 # 4. alert policies, with the channel id substituted into a temp copy of each file
 tmp="$(mktemp -d)"
