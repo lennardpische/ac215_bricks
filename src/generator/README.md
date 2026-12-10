@@ -62,6 +62,46 @@ A compose service would look like the api-service one: `additional_contexts: {co
 volume, and `env_file: .env`. It is not added to `docker-compose.yml` here, because that file belongs to another
 workstream. Docker was not run.
 
+## Designer agent (`--engine studio`, the default agent there)
+
+The M5 upgrade of the program-writing agent, so it works the way a person at a workbench does: look the building up,
+write a first version, compile it, **look at renders of it**, fix what is wrong with small edits, and stop when it
+matches the photos and builds cleanly (generator/designer.py; the M3/M4 submit-only loop is still there as
+`--agent classic`).
+
+| Tool | What it does |
+|---|---|
+| `find_photos(query, count)` | Wikimedia Commons search; the photos come back as images (generator/photos.py) |
+| `web_search` | Claude's server-side web search, for facts (Claude API: `web_search_20260318`; Vertex: `web_search_20250305`) |
+| `write_program(program, notes)` | the whole file; compiled at once (generator/workbench.py) |
+| `edit_program(old_string, new_string, replace_all)` | an exact-text edit, then compile |
+| `read_program(start_line, end_line)` | the file with line numbers |
+| `render(views, highlight)` | PNG renders of the last compiled model as images: `node src/compiler/js/render_png.js` (a software rasteriser, no browser) |
+| `inspect(what, group)` | sub-builds, bill of materials, every warning located by sub-build and cell |
+| `finish(summary)` | refused unless the current version compiles and is valid |
+
+Every compile report names errors with the program's line numbers and lists weak joints and floating parts by
+sub-build with their cells, so the model fixes the right spot. Budgets (`--max-turns 40`, `--max-renders 16`,
+`--max-wall 840` s, 10 photos) end the run with the best valid version kept; the last turns carry a budget note.
+
+Claude (generator/claude_client.py): `claude-opus-5-5`, adaptive thinking, effort high, streaming, prompt caching on
+the system prompt (role + the full LANGUAGE.md), context editing (`clear_tool_uses_20250919`) so old renders and photos
+are cleared server-side in long runs, `pause_turn` continued. Provider from the environment: `CLAUDE_PROVIDER`
+(anthropic | vertex), else anthropic when `ANTHROPIC_API_KEY` is set, else Vertex (`AnthropicVertex`, project from
+`VERTEX_PROJECT_ID` or `GOOGLE_CLOUD_PROJECT`, `VERTEX_REGION` default `global`, auth from the service account). Refusal
+fallback: server-side `fallbacks="default"` on the Claude API, the SDK's `BetaRefusalFallbackMiddleware` on Vertex.
+
+```bash
+# Claude API key or Vertex (see above)
+uv run generator generate --name "Memorial Hall" --engine studio --out /tmp/g
+# offline: a scripted model calling the tools, with the real compiler and renderer
+uv run generator generate --name Tower --engine studio --client fake --fake-script script.json --no-photos --out /tmp/g
+```
+
+Outputs are the classic agent's (`<key>.js`, `<key>.summary.json`, `<key>.trace.jsonl`, `<key>.versions/`), plus
+`<key>.renders/` with every image the agent looked at. The api-service needs no change: same files, same exit codes,
+and `submit_program` is accepted as an alias of `write_program`, so `GENERATOR_FAKE_SCRIPT` scripts still run.
+
 ## Student agent (`--engine brickspec`)
 
 The fine-tuned student (Qwen2.5-Coder-0.5B + LoRA) used single-shot writes poor BrickSpec. `generator/brickspec_agent.py`

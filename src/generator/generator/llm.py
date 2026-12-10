@@ -153,6 +153,7 @@ class FakeClient:
       "<program source>"                     -> a submit_program call with that program
       {"program": "...", "notes": "..."}     -> the same, with notes
       {"text": "..."}                        -> a plain text reply with no tool call
+      {"tool": "render", "input": {...}}     -> a call to any tool (the designer agent's tools)
     Every session started from this client shares the one script. `seen` records what the model was sent.
     """
 
@@ -176,6 +177,10 @@ class FakeClient:
         self.turn += 1
         if isinstance(item, str):
             item = {"program": item, "notes": f"scripted reply {self.turn}"}
+        if "tool" in item:                     # any tool call: {"tool": name, "input": {...}} (the designer's tools)
+            call = ToolCall(id=f"fake_call_{self.turn}", name=item["tool"], input=dict(item.get("input") or {}))
+            return Reply(text=item.get("say", ""), tool_calls=[call], stop_reason="tool_use", model=self.model,
+                         usage={"input_tokens": 0, "output_tokens": 0})
         if "program" in item:
             call = ToolCall(id=f"fake_call_{self.turn}", name="submit_program",
                             input={"program": item["program"], "notes": item.get("notes", "")})
