@@ -16,6 +16,9 @@ vi.mock("./components/Viewer.jsx", () => ({
   default: ({ message }) => <div data-testid="viewer">{message}</div>,
 }));
 vi.mock("./components/BuildPlayer.jsx", () => ({ default: () => <div data-testid="player" /> }));
+vi.mock("./components/Manual.jsx", () => ({
+  default: ({ title, fileKey }) => <div data-testid="manual">{title} manual ({fileKey})</div>,
+}));
 vi.mock("./viewer/studio.js", () => ({ buildStudio: () => ({ total: 10, setStep() {}, tick() {} }) }));
 vi.mock("./viewer/massing.js", () => ({ massingToStudio: json => json }));
 
@@ -89,6 +92,32 @@ describe("App", () => {
     expect(screen.getByTestId("player")).toBeInTheDocument();
     expect(api.predict).toHaveBeenCalledWith({ engine: "studio", building: "harvard-hall" });
     expect(api.getFile).toHaveBeenCalledWith(studioResult().files.model);
+  });
+
+  it("switches between the 3D model and its building manual, and a new build opens on the model", async () => {
+    api.predict.mockResolvedValue(studioResult());
+    render(<App />);
+    expect(screen.queryByRole("button", { name: "Building manual" })).not.toBeInTheDocument();
+    await chooseAndBuild();
+    await screen.findByRole("heading", { name: "Harvard Hall" });
+    const tab = screen.getByRole("button", { name: "Building manual" });
+    expect(tab).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(tab);
+    expect(await screen.findByTestId("manual")).toHaveTextContent("Harvard Hall manual (harvard-hall)");
+    expect(tab).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("player")).not.toBeInTheDocument();   // its arrow keys belong to the manual now
+    expect(screen.getByTestId("viewer").parentElement).not.toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "3D model" }));
+    expect(screen.queryByTestId("manual")).not.toBeInTheDocument();
+    expect(screen.getByTestId("player")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Building manual" }));
+    await screen.findByTestId("manual");
+    await chooseAndBuild("cctv");
+    await screen.findByRole("heading", { name: "Harvard Hall" });
+    expect(screen.queryByTestId("manual")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3D model" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("sends the piece budget for massing builds only", async () => {

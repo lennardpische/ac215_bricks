@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { generate, getFile, getHealth, getModels, isCancelled, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
@@ -9,6 +9,9 @@ import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
+
+// The building manual is loaded when first opened: it brings the engine's compiler (parts list, Rebrickable export).
+const Manual = lazy(() => import("./components/Manual.jsx"));
 
 // A link can open the page on a build: /?engine=studio&building=harvard-hall&step=822 (step optional; target for
 // massing). Read once, when the catalogue has loaded.
@@ -47,6 +50,7 @@ export default function App() {
   const [scene, setScene] = useState(null);
   const [model, setModel] = useState(null);      // the model in studio shape, for the build player
   const [step, setStep] = useState(null);         // build player position: steps done (scene.total = finished)
+  const [view, setView] = useState("model");      // what the stage shows: "model" (3D + player) or "manual"
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
@@ -115,6 +119,7 @@ export default function App() {
     setResult(null);
     setScene(null);
     setModel(null);
+    setView("model");
     setStartedAt(Date.now());
     try {
       setPhase(firstPhase);
@@ -157,6 +162,7 @@ export default function App() {
   // Engines this deployment can actually build from: available and with at least one building.
   const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
+  const showManual = view === "manual" && Boolean(model && scene) && !busy;
   const generating = job !== null;
   // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
   const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
@@ -226,8 +232,22 @@ export default function App() {
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}
-          <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
-          {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          {model && scene && !busy && (
+            <div className="view-tabs" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === "model"} onClick={() => setView("model")}>3D model</button>
+              <button type="button" aria-pressed={view === "manual"} onClick={() => setView("manual")}>Building manual</button>
+            </div>
+          )}
+          {/* The model view stays mounted (hidden) while the manual is open, so its scene and camera are kept. */}
+          <div className="model-view" hidden={showManual}>
+            <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
+            {model && scene && !busy && !showManual && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          </div>
+          {showManual && (
+            <Suspense fallback={<div className="viewer"><div className="viewer-msg"><Loading text="Opening the manual…" /></div></div>}>
+              <Manual model={model} title={result?.name ?? model.title ?? model.name ?? "Model"} fileKey={result?.key ?? "model"} />
+            </Suspense>
+          )}
         </section>}
         {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
       </main>

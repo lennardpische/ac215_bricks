@@ -52,6 +52,11 @@ export class BrickStage {
     this.clear();
     this.object = object;
     this.scene.add(object);
+    this.frame(box);
+  }
+
+  // Point the camera at a box from the three-quarter view, far enough back to see all of it.
+  frame(box) {
     const centre = box.getCenter(new THREE.Vector3());
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
     const dist = (radius / Math.sin((this.camera.fov * Math.PI) / 360)) * 1.05;
