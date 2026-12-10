@@ -12,7 +12,7 @@ export default function GeneratePanel({ enabled, reason, engines, name, engine, 
                                         generating, busy }) {
   const ready = enabled && name.trim().length > 0 && !busy;
   return (
-    <form className="panel picker generate" aria-label="Generate a building"
+    <form id="generate" className="panel picker generate" aria-label="Generate a building"
           onSubmit={e => { e.preventDefault(); if (ready) onGenerate(); }}>
       <h2>Any building</h2>
       {!enabled && (

@@ -16,7 +16,7 @@ export default function Picker({ models, engine, building, target, onChange, onB
   const { target_min: min = 60, target_max: max = 20000 } = models.limits;
 
   return (
-    <form className="panel picker" aria-label="Build from the catalogue" onSubmit={e => { e.preventDefault(); onBuild(); }}>
+    <form id="catalogue" className="panel picker" aria-label="Build from the catalogue" onSubmit={e => { e.preventDefault(); onBuild(); }}>
       <h2>From the catalogue</h2>
 
       <label htmlFor="engine">Engine</label>

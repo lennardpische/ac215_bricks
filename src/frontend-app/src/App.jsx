@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generate, getFile, getHealth, getModels, isCancelled, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
+import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { API_BASE_URL } from "./config.js";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
 
@@ -90,9 +92,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [models]);
 
-  // The home page's "Generate any building" opens /build#generate: put the cursor in the name field.
+  // /build#generate (the home page's button, the header's Generate link): put the cursor in the name field.
   useEffect(() => {
-    if (models && window.location.hash === "#generate") document.getElementById("gen-name")?.focus();
+    const focusGenerate = () => { if (window.location.hash === "#generate") document.getElementById("gen-name")?.focus(); };
+    if (models) focusGenerate();
+    window.addEventListener("hashchange", focusGenerate);
+    return () => window.removeEventListener("hashchange", focusGenerate);
   }, [models]);
 
   // A catalogue building: one POST /predict.
@@ -177,9 +182,14 @@ export default function App() {
 
   return (
     <div className="app">
+      <BrickTrail />
       <header className="topbar">
         <h1><a href="/">BrickedUp</a></h1>
         <span className="tagline">Name a building, get a buildable brick model</span>
+        <nav className="topnav" aria-label="Sections">
+          <a href="#catalogue">Catalogue</a>
+          <a href="#generate">Generate</a>
+        </nav>
         <ApiStatus health={health} error={loadError} />
       </header>
       <main className="layout">
@@ -236,6 +246,13 @@ export default function App() {
         </section>}
         {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
       </main>
+      <footer className="footer">
+        <span>BrickedUp · AC215 MLOps &amp; LLMOps, Harvard, Fall 2026 · Gianfranco, Josh, Lenny, Elvin, Nate</span>
+        <nav aria-label="More">
+          <a href="/">Home</a>
+          <a href={`${API_BASE_URL}/docs`}>API docs</a>
+        </nav>
+      </footer>
     </div>
   );
 }
