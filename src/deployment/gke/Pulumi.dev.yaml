@@ -3,4 +3,4 @@ config:
   gcp:region: us-central1
   brickedup-gke:enableGenerate: "false"
   brickedup-gke:apiMinReplicas: "1"
-  brickedup-gke:apiMaxReplicas: "1"
+  brickedup-gke:apiMaxReplicas: "4"
