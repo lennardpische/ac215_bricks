@@ -6,7 +6,7 @@ export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 // A small, quick build: the Giza massing model at a 100-piece budget (the same one CI's smoke test compiles).
 export const QUICK = { engine: "massing", building: "giza", target: 100, name: "Great Pyramid of Giza" };
 
-export async function openApp(page, path = "/") {
+export async function openApp(page, path = "/build") {
   await page.goto(path);
   await expect(page.getByText("API online")).toBeVisible();
 }

@@ -90,6 +90,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [models]);
 
+  // The home page's "Generate any building" opens /build#generate: put the cursor in the name field.
+  useEffect(() => {
+    if (models && window.location.hash === "#generate") document.getElementById("gen-name")?.focus();
+  }, [models]);
+
   // A catalogue building: one POST /predict.
   function build(request = choice, openAt = null) {
     const body = { engine: request.engine, building: request.building };
@@ -173,7 +178,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>BrickedUp</h1>
+        <h1><a href="/">BrickedUp</a></h1>
         <span className="tagline">Name a building, get a buildable brick model</span>
         <ApiStatus health={health} error={loadError} />
       </header>
