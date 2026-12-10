@@ -260,8 +260,8 @@ def ingress(nsopts, ip, host):
         "https-redirect", api_version="networking.gke.io/v1beta1", kind="FrontendConfig",
         metadata={"name": "brickedup", "namespace": NAMESPACE},
         spec={"redirectToHttps": {"enabled": True, "responseCodeName": "MOVED_PERMANENTLY_DEFAULT"}}, opts=nsopts)
-    # One external Application Load Balancer on the reserved IP. Every API route is under /api, except /health and
-    # /metrics, which stay inside the cluster.
+    # One external Application Load Balancer on the reserved IP. Every API route is under /api, plus the API's docs
+    # page and the OpenAPI schema it loads (the app's "API docs" button); /health and /metrics stay inside the cluster.
     def backend(svc):
         return {"service": {"name": svc, "port": {"number": 80}}}
     return k8s.networking.v1.Ingress("brickedup", metadata={
@@ -276,6 +276,8 @@ def ingress(nsopts, ip, host):
         "default_backend": backend("frontend"),
         "rules": [{"host": host, "http": {"paths": [
             {"path": "/api", "path_type": "Prefix", "backend": backend("api")},
+            {"path": "/docs", "path_type": "Exact", "backend": backend("api")},
+            {"path": "/openapi.json", "path_type": "Exact", "backend": backend("api")},
             {"path": "/", "path_type": "Prefix", "backend": backend("frontend")},
         ]}}],
     }, opts=nsopts)

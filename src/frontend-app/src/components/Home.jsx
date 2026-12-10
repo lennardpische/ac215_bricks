@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config.js";
 import BrickTrail, { BRICK_COLOURS } from "./BrickTrail.jsx";
 
 // The home page at /: a wall that builds itself and the two ways into the app. Same look as the API's old
@@ -9,6 +10,12 @@ export default function Home() {
   return (
     <div className="home">
       <BrickTrail />
+      <header className="home-top">
+        <nav aria-label="API">
+          <a href={`${API_BASE_URL}/docs`}>API docs</a>
+          <a href={`${API_BASE_URL}/api/v1/health`}>Status</a>
+        </nav>
+      </header>
       <main>
         <div className="wall" aria-hidden="true">
           {ROWS.map((count, r) => (

@@ -155,7 +155,7 @@ def test_ingress_routes_api_and_page_on_one_https_host():
         (rule,) = ing["spec"]["rules"]
         assert rule["host"] == "34-120-1-2.sslip.io"
         routes = {p["path"]: p["backend"]["service"]["name"] for p in rule["http"]["paths"]}
-        assert routes == {"/api": "api", "/": "frontend"}
+        assert routes == {"/api": "api", "/docs": "api", "/openapi.json": "api", "/": "frontend"}
         env = {e["name"]: e["value"] for e in
                one("kubernetes:apps/v1:Deployment", "frontend")["spec"]["template"]["spec"]["containers"][0]["env"]}
         assert env["API_BASE_URL"] == "https://34-120-1-2.sslip.io"

@@ -189,6 +189,9 @@ export default function App() {
         <nav className="topnav" aria-label="Sections">
           <a href="#catalogue">Catalogue</a>
           <a href="#generate">Generate</a>
+          <span className="topnav-sep" aria-hidden="true" />
+          <a href={`${API_BASE_URL}/docs`}>API docs</a>
+          <a href={`${API_BASE_URL}/api/v1/health`}>Status</a>
         </nav>
         <ApiStatus health={health} error={loadError} />
       </header>

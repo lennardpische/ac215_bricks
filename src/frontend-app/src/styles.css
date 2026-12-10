@@ -59,6 +59,7 @@ h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 
 .topnav a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px;
   transition: color 150ms, background 150ms; }
 .topnav a:hover { color: var(--text); background: rgb(255 255 255 / .05); }
+.topnav-sep { width: 1px; margin: 6px 6px; background: var(--hairline); }
 .layout { flex: 1; width: 100%; max-width: 1520px; margin: 0 auto; padding: 24px 28px;
   display: grid; grid-template-columns: 300px minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
 .footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
@@ -187,6 +188,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 /* ---------- the home page (/): same as the API's old coming-soon page ---------- */
 .home { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 1.5rem; overflow: hidden; }
 .home main { position: relative; z-index: 1; }
+.home-top { position: fixed; top: 0; right: 0; z-index: 2; padding: 20px 28px; }
+.home-top nav { display: flex; gap: .5rem; }
+.home-top a { color: var(--muted); text-decoration: none; font-size: .875rem; padding: .45rem .8rem; border: 1px solid var(--border);
+  border-radius: 8px; transition: color 150ms, border-color 150ms; }
+.home-top a:hover { color: var(--text); border-color: var(--yellow); }
 .home .wall { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; margin: 0 auto 2rem; height: 76px; }
 .home .row { display: flex; gap: 4px; }
 .home .b { position: relative; width: 36px; height: 16px; border-radius: 3px; }
