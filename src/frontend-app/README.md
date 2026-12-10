@@ -77,14 +77,16 @@ its lint job, and `npm run test:e2e` in its system job after `make up`.
 |---|---|
 | `src/viewer/steps.test.js` | step of each part, the step-ordered prefix counts, sections and section jumps, a step's parts list |
 | `src/viewer/massing.test.js` | massing brick → Brick Studio shape (by BrickLink id and footprint, quarter turn when swapped), slopes as boxes, pins skipped, layers as steps |
-| `src/viewer/studio.test.js` | the renderer without a GPU: grouping, placement and rotation, bounds, what is shown after *k* steps, dimming, the drop-in |
+| `src/viewer/studio.test.js` | the renderer without a GPU: grouping, placement and rotation, bounds, what is shown after *k* steps, dimming, the drop-in; the manual's scene (shown / faded / hidden parts, its drop-in) |
+| `src/viewer/manual.test.js` | the manual's pages for a small model with a sub-build (cover, chapters, numbered steps, sub-build and attach steps, parts list split over pages), Go to, callouts, the bill of materials and Rebrickable CSV (massing boxes included), cover numbers, what each page shows in 3D and how it is framed |
 | `src/api.test.js` | the API client: URLs, the POST body, FastAPI's three error shapes, request ids, an unreachable API |
 | `src/api.jobs.test.js` | generate: start a job, poll it to the end, a failed job's error, cancel, a network blip, the `/predict` fallback |
 | `src/components/Picker.test.jsx` | engines (studio first, unavailable ones hidden), buildings, budget for massing only, Build enabled only when it can run |
 | `src/components/Summary.test.jsx` | score and verdict, errors and warnings, the checks, dropped cells, downloads, the render button |
 | `src/components/GeneratePanel.test.jsx` | name and engine, Generate or Cancel, disabled with the reason when generate is off |
+| `src/components/Manual.test.jsx` | the manual: cover, turning pages by button and keyboard (arrows, Page Up/Down, Home/End), Go to a chapter, sub-build and attach pages, the parts list, the CSV link, print, freeing the 3D stage |
 | `src/components/ApiStatus.test.jsx`, `Loading.test.jsx` | the API badge's states; the spinner's elapsed seconds |
-| `src/App.test.jsx` | the page: connecting, API unreachable and Retry, nothing to build, a build, a failed build, generating, cancelling, links |
+| `src/App.test.jsx` | the page: connecting, API unreachable and Retry, nothing to build, a build, a failed build, generating, cancelling, links, switching between the 3D model and the manual |
 
 ### System tests
 
@@ -92,6 +94,7 @@ its lint job, and `npm run test:e2e` in its system job after `make up`.
 |---|---|
 | `e2e/catalogue.spec.js` | a real build (Giza, 100 pieces): the request sent, the verdict, pixels drawn, stepping by button, keyboard and scrubber, downloads, a link to step 3 |
 | `e2e/errors.spec.js` | API down then Retry, an unknown building (link, and the real API's 404), a failed compile's log, a slow build's progress |
+| `e2e/manual.spec.js` | the manual for a real build (Giza, 100 pieces): open it, the cover and its 3D view, the first step's parts, Go to the parts list, the Rebrickable CSV, back to the model |
 | `e2e/generate.spec.js` | generate with the jobs API faked (no LLM key): stages, the model in the viewer, Cancel, a failed job; and the real API's refusal when generate is off |
 
 They use a small massing build so that they are quick on a runner without a GPU, and only fake what the real stack
@@ -139,7 +142,9 @@ The API calls are all in `src/api.js`:
 | `src/viewer/massing.js` | massing `model.json` → the studio shape: real part shapes where the BrickLink id matches, boxes for slopes, one step per layer |
 | `src/viewer/steps.js` | build steps: which parts each step places, the manual's sections, what a step places (no three.js) |
 | `src/components/BuildPlayer.jsx` | the step player: controls, scrubber, section name, the step's parts |
-| `src/viewer/parts.js` | Brick Studio's part catalogue, imported from `src/compiler/studio/engine` (one copy in git) |
+| `src/viewer/manual.js` | the building manual as data: pages, Go to sections, each step's parts, bill of materials, Rebrickable CSV, what each page shows in 3D (no DOM) |
+| `src/components/Manual.jsx` | the building manual: page navigation, the live 3D view of each page, callouts, parts list, CSV, print |
+| `src/viewer/parts.js` | Brick Studio's part catalogue, imported from `src/compiler/studio/engine` (one copy in git); `manual.js` imports the engine's `compile.js` from there too |
 | `src/components/` | `Picker` (engine, building, budget), `GeneratePanel` (any building), `Summary` (validator panel, downloads), `ApiStatus`, `Loading` |
 | `src/test/` | shared test setup and API response fixtures |
 | `e2e/`, `playwright.config.js` | the Playwright system tests |
@@ -176,3 +181,35 @@ player's position is *k*, the number of steps done: 0 is the empty site, `steps.
   - start, previous/next section, previous/next step, play at 1, 4, 16 or 64 steps per second, finished model, and
     a scrubber;
   - keyboard: arrows step, shift+arrows jump a section, space plays.
+
+## The building manual
+
+Above the 3D view, **3D model | Building manual** switches between the model with its build player and the
+model's building manual: a port of Brick Studio's manual (`studio/src/manual.js` in the local Brick Studio app) for
+any model the page shows, studio or massing, from the same `model.json` the viewer draws. No new API call: the
+pages are built in the browser.
+
+- **Pages.** A cover (title, description, pieces, steps, sub-builds, size in cm, colours, the finished model); a
+  chapter page where each section of the build starts (pieces, "build ×12" for a repeated sub-build); numbered
+  steps with **Parts for this step** (size, name, colour swatch and count of each part); sub-build steps, numbered
+  within their sub-build and shown on their own; attach steps ("×12 Attach the Corinthian column sub-builds you
+  made"); and the parts list (bill of materials, 40 lots a page). Massing models have no sub-builds: one step per
+  plate layer, a chapter per ten layers.
+- **3D on every page.** Each page is a live view (drag to turn it, scroll to zoom): the build so far, this step's
+  parts in full colour and earlier steps faded toward grey, as in a printed manual. Turning to the next page drops
+  the new parts in from above. On big models (over 40 studs across) a step frames the module being built, as
+  Brick Studio does, and leaves out earlier parts outside that area; a sub-build step frames the sub-build.
+- **Navigation.** Previous / next buttons, the page counter, **Go to** (cover, each chapter, the parts list), and
+  the keyboard: ← → or Page Up / Page Down turn pages, Home / End go to the cover / the last page.
+- **Parts.** **Rebrickable CSV** downloads the parts list as `Part,Color,Quantity`, the format part suppliers
+  import (e.g. a Rebrickable parts list); it is the engine's own
+  `Compiler.toRebrickableCSV`. Massing slopes and Technic bricks are drawn as boxes and have no Rebrickable id, so
+  they are in the parts list but not in the CSV (the page says how many). **Print parts list** prints the whole
+  list as a table (print styles hide everything else while the manual is open).
+- **Code.** `src/viewer/manual.js` builds the pages and what each shows (plain data, unit-tested);
+  `src/components/Manual.jsx` draws them with the same 3D stage as the model view (`viewer/scene.js`, plus
+  `buildManualScene` in `viewer/studio.js`). The manual is loaded the first time it is opened (its own chunk, with
+  the engine's `compile.js` for the bill of materials and the CSV), so the first page load is not slower.
+- **Not ported (yet):** page thumbnails, rendered part icons in the callouts (a colour swatch and the size stand in),
+  and printing / exporting the whole manual with an image per page (Brick Studio renders every page to an image
+  first; for a 2,400-step model that is a long job better done on the server).

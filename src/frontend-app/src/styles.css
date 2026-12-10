@@ -120,3 +120,71 @@ button.primary.secondary { background: var(--panel); color: var(--text); border-
 .generate [role="note"] { margin: 0 0 4px; }
 .generate [role="note"] p { margin: 0 0 4px; }
 .generate summary { cursor: pointer; }
+
+/* Model view / building manual switch, and the manual (components/Manual.jsx) */
+.model-view { display: grid; gap: 8px; }
+.view-tabs { display: inline-flex; align-self: flex-start; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.view-tabs button { border: 0; border-radius: 0; padding: 6px 14px; }
+.view-tabs button + button { border-left: 1px solid var(--border); }
+.view-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+.manual { display: grid; gap: 8px; }
+.manual-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.manual-toolbar > button { min-width: 36px; }
+.manual-toolbar select { flex: 1 1 140px; min-width: 120px; max-width: 260px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); color: var(--text); font: inherit; }
+.manual-counter { font-variant-numeric: tabular-nums; min-width: 110px; text-align: center; }
+.manual-actions { margin-left: auto; display: flex; gap: 6px; }
+.manual-actions .button { display: inline-block; padding: 6px 10px; font-size: 13px; }
+.manual-page { display: grid; grid-template-columns: 240px 1fr; gap: 12px; height: 560px; }
+.manual-text { overflow: auto; padding: 4px 2px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.manual-view { position: relative; background: var(--viewer); border-radius: 6px; overflow: hidden; min-height: 0; }
+.manual-view canvas { display: block; width: 100%; height: 100%; }
+.manual-page.kind-bom { grid-template-columns: 1fr; }
+.manual-title { margin: 0; font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
+.manual-desc { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.manual-label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.manual-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.manual-stats.one { grid-template-columns: 1fr; }
+.manual-stats div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.manual-stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.manual-stats em { font-style: normal; font-size: 12px; color: var(--muted); }
+.manual-stats small { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.manual-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.manual-swatches .swatch { width: 16px; height: 16px; }
+.manual-num { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.manual-tag { font-size: 12px; font-weight: 650; background: #f1e3b8; color: #6e5313; border-radius: 6px; padding: 3px 9px; }
+.manual-tag span { font-weight: 500; }
+.manual-callout { background: var(--bg); border-radius: 8px; padding: 10px 12px; width: 100%; }
+.kind-sub .manual-callout { outline: 2px solid #f1e3b8; }
+.manual-callout ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.manual-callout li { display: grid; grid-template-columns: 14px auto 1fr; gap: 2px 8px; align-items: center; font-size: 13px; }
+.manual-callout li .muted { grid-column: 3; }
+.manual-attach { margin: 0; font-size: 13px; color: var(--muted); }
+.manual-attach b { display: block; font-size: 32px; color: var(--text); font-weight: 800; }
+.manual-bom { overflow: auto; }
+.manual-bom h3 { margin: 0 0 10px; font-size: 18px; }
+.manual-bom ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.manual-bom li { background: var(--bg); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; font-size: 12px; }
+.manual-bom li b { font-size: 16px; }
+.swatch.big { width: 22px; height: 22px; border-radius: 5px; }
+.manual-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; flex-wrap: wrap; }
+.manual-progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.manual-progress div { height: 100%; background: var(--accent); }
+.manual-print { display: none; }
+@media (max-width: 900px) {
+  .manual-page { grid-template-columns: 1fr; height: auto; }
+  .manual-view { height: 380px; }
+}
+
+/* Printing with the manual open prints its parts list only */
+@media print {
+  body:has(.manual) :is(.topbar, .sidebar, .summary, .stage > :not(.manual), .manual > :not(.manual-print)) { display: none !important; }
+  body:has(.manual) .layout { display: block; padding: 0; }
+  body:has(.manual) .panel { border: 0; padding: 0; }
+  .manual-print { display: block; color: #000; }
+  .manual-print h1 { font-size: 18px; margin: 0 0 4px; }
+  .manual-print table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .manual-print th, .manual-print td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #ccc; }
+  .manual-print .swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
