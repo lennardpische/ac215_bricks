@@ -9,6 +9,8 @@ dependencies = [
     # The compiler's CLI, installed from ../compiler (editable, so cli.py still finds js/run.js next to it).
     "brickedup-compiler",
     "prometheus-client>=0.20",
+    # Shared job state and usage counters when REDIS_URL is set (several API replicas); see api_service/state.py.
+    "redis>=5",
 ]
 
 [project.scripts]
@@ -18,7 +20,7 @@ api-service = "api_service.main:run"
 brickedup-compiler = { path = "../compiler", editable = true }
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx2"]
+dev = ["pytest>=8", "httpx2", "fakeredis>=2.20"]
 
 [build-system]
 requires = ["hatchling"]

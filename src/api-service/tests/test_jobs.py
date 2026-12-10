@@ -155,7 +155,7 @@ def test_cancel_kills_the_running_generator(client, generator):
     job = client.post("/api/v1/jobs", json={"name": "Slow"}).json()
     wait(client, job["id"], until=("running",))
     for _ in range(50):                             # wait until the worker has started the subprocess
-        proc = jobs.store._jobs[job["id"]].proc
+        proc = jobs.store._local[job["id"]].proc
         if proc is not None:
             break
         time.sleep(0.05)

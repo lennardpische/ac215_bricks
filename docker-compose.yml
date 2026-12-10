@@ -58,6 +58,21 @@ services:
       - ./data:/data
       - ${SECRETS_DIR:-${HOME}/secrets}:/secrets:ro
 
+  # Redis: shared state for the API (generate jobs, per-user and global daily limits). No volume: jobs expire after
+  # JOBS_TTL_S and the counters after their UTC day, so a restart loses nothing that matters.   (Gianfranco)
+  redis:
+    image: redis:7-alpine
+    container_name: mlops-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - mlops-network
+
   # Step 2: chunk + caption + embed /data/raw -> /data/processed/ and ChromaDB   (Josh)
   data-processor:
     <<: *data
@@ -96,14 +111,19 @@ services:
         required: false
     # CHROMA_HOST empty on purpose: generation searches the RAG index baked into the image (CHROMA_PATH, see its
     # Dockerfile), the same index as on Cloud Run, rather than this stack's chromadb, which starts empty.
+    # REDIS_URL: generate jobs and the daily generation limits live in Redis, so more than one API replica can
+    # serve them (M5). Set REDIS_URL= (empty) in .env to keep them in the API's memory instead.
     environment:
       - CHROMA_HOST=
+      - REDIS_URL=${REDIS_URL-redis://redis:6379/0}
     ports:
       - "${API_PORT:-8000}:8000"
     # service_started, not service_healthy: the app works without the vector DB (Generate never needs it).
     depends_on:
       chromadb:
         condition: service_started
+      redis:
+        condition: service_healthy
     # Only the shared data folder. The template's ./src/api-service:/app mount would hide the image's .venv.
     volumes:
       - ./data:/data
