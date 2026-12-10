@@ -4,5 +4,5 @@ config:
   brickedup-gke:enableGenerate: "true"
   brickedup-gke:apiMinReplicas: "1"
   brickedup-gke:apiMaxReplicas: "1"
-  brickedup-gke:imageTag: 3b2e8df
+  brickedup-gke:imageTag: 3103fb5
 encryptionsalt: v1:VdsO+5tea5E=:v1:HuILhV4zgz3EDo5M:MjK8fDu7guyMKzMakYdXlEKUf+puYA==
