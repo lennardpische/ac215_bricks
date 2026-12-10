@@ -4,6 +4,7 @@ Spec: https://harvard-iacs.github.io/2026-AC215/milestone5/ . Showcase 14 Dec, d
 
 | Document | What it will hold |
 |---|---|
+| [JOBS-AND-LIMITS.md](JOBS-AND-LIMITS.md) | Generate jobs on Redis (several API replicas) and the per-user and global daily generation limits |
 | [THRESHOLDS.md](THRESHOLDS.md) | The metrics and thresholds the deploy gate uses, and why |
 | [COVERAGE.md](COVERAGE.md) | Line coverage per service and the modules and functions without tests |
 | [scaling.md](scaling.md) | Scaling the cluster up and down: commands, screenshots, logs |
