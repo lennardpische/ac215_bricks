@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Engine = Literal["massing", "studio", "brickspec"]
 Mode = Literal["catalogue", "program", "generate"]
+Generator = Literal["claude", "qwen-rag"]
 
 STEPPED_TOWER = """module.exports = (api) => {
   const { prism, union, rect } = api.primitives;
@@ -60,9 +61,18 @@ class PredictRequest(BaseModel):
     version: str = Field("0", pattern=r"^[0-9]{1,3}$", description="compiler version flag (0 = Milestone 1 baseline)")
     force: bool = Field(False, description="recompile even when this exact input is cached")
     agent: AgentOptions | None = Field(None, description="engine=brickspec: student agent options {n, repair_rounds, fallback}")
+    generator: Generator | None = Field(None, description="mode=generate, optional: `claude` (the LLM generator, engine massing or "
+                                        "studio) or `qwen-rag` (our fine-tuned Qwen student, i.e. engine=brickspec; engine may then be "
+                                        "omitted). Each has its own daily limit, see GET /api/v1/limits")
 
     @model_validator(mode="after")
     def _one_input(self):
+        if self.generator == "qwen-rag":
+            if "engine" in self.model_fields_set and self.engine != "brickspec":
+                raise ValueError("generator=qwen-rag runs engine=brickspec; leave `engine` out or set it to brickspec")
+            self.engine = "brickspec"
+        elif self.generator == "claude" and self.engine == "brickspec":
+            raise ValueError("generator=claude runs engine massing or studio, not brickspec (that is generator=qwen-rag)")
         given = [k for k in ("building", "program") if getattr(self, k) is not None]
         if len(given) > 1:
             raise ValueError("give only one of `building` or `program`")
@@ -79,6 +89,8 @@ class PredictRequest(BaseModel):
             raise ValueError("engine=brickspec is for mode=generate (the student agent); catalogue and program use massing or studio")
         if self.agent is not None and self.engine != "brickspec":
             raise ValueError("`agent` options are for engine=brickspec")
+        if self.generator is not None and self.mode != "generate":
+            raise ValueError("`generator` is for mode=generate")
         return self
 
 
@@ -181,3 +193,51 @@ class JobResponse(BaseModel):
     elapsed_s: float
     result: PredictResponse | None = Field(None, description="when succeeded: exactly the body POST /api/v1/predict returns")
     error: JobError | None = Field(None, description="when failed")
+
+
+class LimitExceededResponse(BaseModel):
+    """429 from POST /api/v1/jobs or /api/v1/predict (mode=generate): a daily limit is used up. Header Retry-After has
+    the same seconds as retry_after_s."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "detail": "You have used today's 3 Claude builds. Qwen + RAG has its own daily budget.", "limit": "claude_per_user",
+        "generator": "claude", "scope": "user", "max": 3, "used": 3, "remaining": 0, "reset_at": "2026-12-11T00:00:00Z",
+        "retry_after_s": 31415}]})
+
+    detail: str = Field(description="one sentence for the user")
+    limit: Literal["claude_per_user", "claude_global", "qwen_per_user"]
+    generator: Literal["claude", "qwen"]
+    scope: Literal["user", "global"]
+    max: int = Field(description="the limit: generations per UTC day")
+    used: int
+    remaining: int = 0
+    reset_at: str = Field(description="the next UTC midnight, when the counts start again")
+    retry_after_s: int
+
+
+class GlobalQuota(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+
+
+class GeneratorQuota(BaseModel):
+    label: str = Field(description="what the frontend calls it: Claude, Qwen + RAG")
+    limit: int | None = Field(description="per-user generations per UTC day; null = unlimited")
+    used: int = Field(description="this user's generations today")
+    remaining: int | None = Field(description="what this user can still start today: the smaller of the per-user and global "
+                                  "remainders; null = unlimited")
+    global_: GlobalQuota | None = Field(None, alias="global", description="the all-users cap (claude only); null when there is none")
+
+
+class LimitsResponse(BaseModel):
+    """GET /api/v1/limits: the caller's remaining generations today, per generator (same user id rules as POST)."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "day": "2026-12-10", "reset_at": "2026-12-11T00:00:00Z", "retry_after_s": 31415, "user_source": "header",
+        "generators": {"claude": {"label": "Claude", "limit": 3, "used": 1, "remaining": 2, "global": {"limit": 100, "used": 41, "remaining": 59}},
+                       "qwen": {"label": "Qwen + RAG", "limit": 10, "used": 0, "remaining": 10, "global": None}}}]})
+
+    day: str = Field(description="the UTC day the counts are for, YYYY-MM-DD")
+    reset_at: str
+    retry_after_s: int
+    user_source: Literal["header", "ip"] = Field(description="`header`: counted by X-User-Id; `ip`: no header, counted by client IP")
+    generators: dict[str, GeneratorQuota]

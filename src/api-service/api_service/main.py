@@ -9,6 +9,7 @@
     POST /api/v1/jobs                            start a generation (mode=generate) in the background -> 202 + job
     GET  /api/v1/jobs/{id}                       job status and stage; the /predict body when it succeeds
     DELETE /api/v1/jobs/{id}                     cancel a queued or running job
+    GET  /api/v1/limits                          generations the caller has left today, per generator (claude, qwen)
     GET  /api/buildings                           (M2, hidden from /docs) the compiler's building catalogue (key, name, city)
     POST /api/generate                            (M2, hidden from /docs) {building, target, force} -> compile, validate, export -> summary
     GET  /api/runs                                (M2, hidden from /docs) every compiled building on disk (from each run's metrics.csv)
@@ -21,13 +22,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import catalog, jobs, observability as obs, outputs, predict as predict_mod, runner, settings
-from .schemas import STEPPED_TOWER, ErrorResponse, JobResponse, ModelsResponse, PredictRequest, PredictResponse
+from . import catalog, jobs, limits, observability as obs, outputs, predict as predict_mod, runner, settings
+from .schemas import (STEPPED_TOWER, ErrorResponse, JobResponse, LimitExceededResponse, LimitsResponse, ModelsResponse, PredictRequest,
+                      PredictResponse)
 
 obs.configure_logging()
 
@@ -44,7 +46,7 @@ app.add_middleware(obs.ObservabilityMiddleware)
 # The frontend is a separate service (src/frontend-app), so the browser calls this API from another origin. Only the
 # origins in ALLOWED_ORIGINS may; added last so it runs first and answers preflight (OPTIONS) requests itself.
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins(), allow_methods=["GET", "POST", "DELETE"],
-                   allow_headers=["Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
+                   allow_headers=["Content-Type", "X-Request-ID", "X-User-Id"], expose_headers=["X-Request-ID", "Retry-After"])
 
 ERRORS = {code: {"model": ErrorResponse, "description": text} for code, text in {
     404: "unknown building key for this engine",
@@ -95,6 +97,7 @@ def health_detail() -> dict:
     gen_ok, gen_reason = predict_mod.generator_status()
     return {"status": "ok" if node else "degraded", "node": version, "data_dir": str(settings.data_dir()),
             "engines": {e: runner.supports_engine(e) for e in ("massing", "studio", "brickspec")}, "generate": gen_ok, "generate_reason": gen_reason,
+            "state": jobs.store.backend.kind,
             "revision": os.environ.get("K_REVISION"), "service": os.environ.get("K_SERVICE")}
 
 
@@ -126,15 +129,36 @@ PREDICT_EXAMPLES = {
 }
 
 
+USER_HEADER = Header(None, alias="X-User-Id", description="anonymous user id the frontend keeps in localStorage (8-64 characters of "
+                     "A-Z a-z 0-9 _ -); the daily generation limits count against it. Without it, the client IP is used")
+
+LIMIT_ERRORS = {
+    400: {"model": ErrorResponse, "description": "malformed X-User-Id"},
+    429: {"model": LimitExceededResponse, "description": "a daily generation limit is used up (header Retry-After), or the job queue is full"},
+    503: {"model": ErrorResponse, "description": "the job store or the usage counters (Redis) are unreachable"},
+}
+
+
+def _limit_error(e: limits.LimitError) -> JSONResponse:
+    return JSONResponse(e.body, status_code=e.status, headers=e.headers)
+
+
 # A plain `def`: FastAPI runs it in its threadpool, so a few seconds of compiling does not block other requests.
-@app.post("/api/v1/predict", tags=["v1"], response_model=PredictResponse, responses=ERRORS)
-def predict(req: PredictRequest = Body(openapi_examples=PREDICT_EXAMPLES)) -> dict:
+@app.post("/api/v1/predict", tags=["v1"], response_model=PredictResponse, responses={**ERRORS, **LIMIT_ERRORS})
+def predict(request: Request, req: PredictRequest = Body(openapi_examples=PREDICT_EXAMPLES), x_user_id: str | None = USER_HEADER) -> dict:
     """Build one brick model and return its summary: pieces, validator score and validity, studio's liveliness
     metrics, and URLs of model.json, validation.json, the .ldr and the parts CSV.
 
     Program source (mode=program, and what the generator writes) is JavaScript and is executed by the compiler's
     Node process, with a timeout, size limit, scrubbed environment and heap/CPU caps, inside this container.
+    mode=generate counts against the caller's daily limit (see GET /api/v1/limits) once generate is known to be on.
     """
+    try:
+        if req.mode == "generate" and predict_mod.generator_status()[0] and runner.supports_engine(req.engine):
+            user, _ = limits.resolve_user(request)
+            limits.limiter.reserve(user, limits.generator_for(req))
+    except limits.LimitError as e:
+        return _limit_error(e)
     try:
         return predict_mod.predict(req)
     except predict_mod.PredictError as e:
@@ -150,9 +174,9 @@ JOB_ERRORS = {code: {"model": ErrorResponse, "description": text} for code, text
     404: "unknown job id (never existed, or finished more than JOBS_TTL_S ago)",
     409: "the job already finished (DELETE only)",
     422: "invalid request, or a mode other than generate",
-    429: "too many jobs queued or running (JOBS_MAX_RUNNING + JOBS_MAX_QUEUED)",
     501: "generate is off on this deployment, the generator is not installed, or the engine is not in this build",
-}.items()}
+}.items()} | {**LIMIT_ERRORS, 429: {"model": LimitExceededResponse, "description": "a daily generation limit is used up (body as shown, "
+                                    "header Retry-After), or too many jobs queued or running (JOBS_MAX_RUNNING + JOBS_MAX_QUEUED; body {detail})"}}
 
 
 def _job_error(e: jobs.JobError) -> JSONResponse:
@@ -160,14 +184,20 @@ def _job_error(e: jobs.JobError) -> JSONResponse:
 
 
 @app.post("/api/v1/jobs", tags=["v1"], status_code=202, response_model=JobResponse, responses=JOB_ERRORS)
-def start_job(req: PredictRequest = Body(openapi_examples={k: PREDICT_EXAMPLES[k] for k in ("generate", "brickspec")})):
+def start_job(request: Request, req: PredictRequest = Body(openapi_examples={k: PREDICT_EXAMPLES[k] for k in ("generate", "brickspec")}),
+              x_user_id: str | None = USER_HEADER):
     """Start generating a building in the background and return at once. Poll `GET /api/v1/jobs/{id}` until
     `status` is `succeeded` (then `result` is the /predict body), `failed` (then `error` is `{status, detail}`) or
-    `cancelled`. Validation and the "is generate on" check happen here, so those errors come back immediately."""
+    `cancelled`. Validation and the "is generate on" check happen here, so those errors come back immediately.
+    An accepted job counts against the caller's daily limit for its generator (a job cancelled before it starts
+    gives it back); over the limit is a 429 with Retry-After."""
     try:
-        job = jobs.store.submit(req)
+        user, _ = limits.resolve_user(request)
+        job = jobs.store.submit(req, user=user)
     except jobs.JobError as e:
         return _job_error(e)
+    except limits.LimitError as e:
+        return _limit_error(e)
     return JSONResponse(job, status_code=202, headers={"Location": f"/api/v1/jobs/{job['id']}"})
 
 
@@ -188,6 +218,17 @@ def cancel_job(job_id: str):
         return jobs.store.cancel(job_id)
     except jobs.JobError as e:
         return _job_error(e)
+
+
+@app.get("/api/v1/limits", tags=["v1"], response_model=LimitsResponse, responses=LIMIT_ERRORS)
+def get_limits(request: Request, x_user_id: str | None = USER_HEADER):
+    """How many generations the caller can still start today, per generator, so the frontend can show it before
+    Generate. The caller is X-User-Id, or the client IP without it. Counts reset at UTC midnight (reset_at)."""
+    try:
+        user, source = limits.resolve_user(request)
+        return {**limits.limiter.remaining(user), "user_source": source}
+    except limits.LimitError as e:
+        return _limit_error(e)
 
 
 # ---------------------------------------------------------------- M2 routes (unchanged behaviour)

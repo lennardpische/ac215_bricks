@@ -51,6 +51,7 @@ SCORE = Histogram("brickedup_prediction_score", "Validator score of predicted mo
 PIECES = Histogram("brickedup_prediction_pieces", "Pieces in predicted models", ["engine"], buckets=(100, 250, 500, 1000, 1500, 2500, 5000, 10000, 20000))
 COMPILE_SECONDS = Histogram("brickedup_compile_duration_seconds", "Compiler subprocess time", ["engine", "mode"], buckets=LATENCY_BUCKETS)
 JOBS = Counter("brickedup_jobs_total", "Finished generate jobs by final status", ["engine", "status"])
+LIMIT_REJECTIONS = Counter("brickedup_limit_rejections_total", "Generations refused with 429 by the daily limits", ["generator", "scope"])
 JOBS_ACTIVE = Gauge("brickedup_jobs_active", "Generate jobs queued or running now", ["status"])
 PROGRAM_REJECTED = Counter("brickedup_program_rejected_total", "Program sources refused before running", ["reason"])
 

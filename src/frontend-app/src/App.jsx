@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { generate, getFile, getHealth, getModels, isCancelled, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
 import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
-import Manual from "./components/Manual.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
 import { API_BASE_URL } from "./config.js";
-import { cropToContent } from "./viewer/crop.js";
 import { massingToStudio } from "./viewer/massing.js";
-import { inventory, manualPages, partsInRange } from "./viewer/steps.js";
 import { buildStudio } from "./viewer/studio.js";
+
+// The building manual is loaded when first opened: it brings the engine's compiler (parts list, Rebrickable export).
+const Manual = lazy(() => import("./components/Manual.jsx"));
 
 // A link can open the page on a build: /?engine=studio&building=harvard-hall&step=822 (step optional; target for
 // massing). Read once, when the catalogue has loaded.
@@ -52,12 +52,12 @@ export default function App() {
   const [scene, setScene] = useState(null);
   const [model, setModel] = useState(null);      // the model in studio shape, for the build player
   const [step, setStep] = useState(null);         // build player position: steps done (scene.total = finished)
+  const [view, setView] = useState("model");      // what the stage shows: "model" (3D + player) or "manual"
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
   const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
-  const [manual, setManual] = useState(null);     // the instruction manual being printed, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
@@ -129,6 +129,7 @@ export default function App() {
     setResult(null);
     setScene(null);
     setModel(null);
+    setView("model");
     setStartedAt(Date.now());
     try {
       setPhase(firstPhase);
@@ -160,33 +161,6 @@ export default function App() {
     }
   }
 
-  // The instruction manual: one render per section from the current camera angle (that section's bricks in full
-  // colour), then the browser's print dialog, where "Save as PDF" makes the file. The 3D view goes back to the step
-  // it was on.
-  async function printManual() {
-    const s = stage.current;
-    if (!s || !scene || !model || !result) return;
-    const renders = manualPages(model).map(p => {
-      scene.setStep(p.end, { animate: false, newFrom: p.start });
-      return { n: p.n, name: p.name, image: s.snapshot(), parts: partsInRange(model, p.start, p.end) };
-    });
-    scene.setStep(scene.total, { animate: false });
-    const cover = await cropToContent(s.snapshot());
-    scene.setStep(step, { animate: false });
-    const pages = await Promise.all(renders.map(async p => ({ ...p, image: await cropToContent(p.image) })));
-    setManual({ name: result.name, pieces: result.pieces, score: result.validation?.score, cover, pages,
-                inventory: inventory(model) });
-  }
-
-  // Print once the manual is on the page; drop it when the dialog closes.
-  useEffect(() => {
-    if (!manual) return;
-    const done = () => setManual(null);
-    window.addEventListener("afterprint", done, { once: true });
-    const id = setTimeout(() => window.print(), 50);
-    return () => { clearTimeout(id); window.removeEventListener("afterprint", done); };
-  }, [manual]);
-
   function downloadRender() {
     if (!stage.current || !result) return;
     const link = document.createElement("a");
@@ -198,6 +172,7 @@ export default function App() {
   // Engines this deployment can actually build from: available and with at least one building.
   const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
+  const showManual = view === "manual" && Boolean(model && scene) && !busy;
   const generating = job !== null;
   // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
   const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
@@ -275,13 +250,25 @@ export default function App() {
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}
-          <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
-          {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          {model && scene && !busy && (
+            <div className="view-tabs" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === "model"} onClick={() => setView("model")}>3D model</button>
+              <button type="button" aria-pressed={view === "manual"} onClick={() => setView("manual")}>Building manual</button>
+            </div>
+          )}
+          {/* The model view stays mounted (hidden) while the manual is open, so its scene and camera are kept. */}
+          <div className="model-view" hidden={showManual}>
+            <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
+            {model && scene && !busy && !showManual && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          </div>
+          {showManual && (
+            <Suspense fallback={<div className="viewer"><div className="viewer-msg"><Loading text="Opening the manual…" /></div></div>}>
+              <Manual model={model} title={result?.name ?? model.title ?? model.name ?? "Model"} fileKey={result?.key ?? "model"} />
+            </Suspense>
+          )}
         </section>}
-        {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null}
-                                     onManual={scene && model ? printManual : null} />}
+        {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
       </main>
-      {manual && <Manual manual={manual} />}
       <footer className="footer">
         <span>BrickedUp · AC215 MLOps &amp; LLMOps, Harvard, Fall 2026 · Gianfranco, Josh, Lenny, Elvin, Nate</span>
         <nav aria-label="More">

@@ -14,11 +14,23 @@
   const STYLE_SIZES = { masonry: [[1, 4], [1, 2], [1, 1]], log: [[1, 2], [1, 1]] };   // real textured bricks only
   const TILES = [[2, 4], [2, 2], [1, 8], [1, 6], [1, 4], [1, 3], [1, 2], [1, 1]];
   const kindKey = (kind, a, b) => `${kind} ${Math.min(a, b)}x${Math.max(a, b)}`;
+  // B.options({ avoid: ['brick 1x8 darkred', 'plate 4x12 tan', ...] }): sizes the brickifier must not use in that colour
+  // (e.g. parts a supplier such as LEGO Pick a Brick does not stock). Set per compile by brickify; 1x1 is never avoided.
+  let AVOID = null;
+  function parseAvoid(entry) {
+    const m = /^\s*(brick|plate|tile)\s+(\d+)\s*x\s*(\d+)\s+([a-z]+)\s*$/i.exec(String(entry));
+    if (!m) throw new DesignError(`B.options: avoid entries look like 'brick 1x8 darkred' (kind, size, colour); got "${entry}"`);
+    const c = P.colorKey(m[4]);
+    if (!c) throw new DesignError(`B.options: avoid "${entry}": unknown colour "${m[4]}"`);
+    return `${kindKey(m[1].toLowerCase(), +m[2], +m[3])} ${c}`;
+  }
+  const avoided = (sizes, a, b, c) => !!AVOID && Math.max(a, b) > 1 &&
+    AVOID.has(`${kindKey(sizes === BRICKS ? 'brick' : sizes === TILES ? 'tile' : 'plate', a, b)} ${c}`);
 
   class DesignError extends Error {}
 
   // ---------- The builder the design script receives as `B` ----------
-  const OPT_KEYS = { coveredTiles: 1, kit: 1 };
+  const OPT_KEYS = { coveredTiles: 1, kit: 1, avoid: 1 };
   function makeBuilder() {
     const vox = new Map();          // "x,y,z" → { c, g, top, style }
     const parts = [];               // explicit parts: { t, c, x0, z0, y, r, g }
@@ -544,6 +556,7 @@
       options(o = {}) {
         for (const k of Object.keys(o)) if (!(k in OPT_KEYS)) throw new DesignError(`B.options: unknown option "${k}" (use ${Object.keys(OPT_KEYS).join(', ')})`);
         if (o.coveredTiles !== undefined && ![false, null, 'tile', 'plate', 'plate2'].includes(o.coveredTiles)) throw new DesignError(`B.options: coveredTiles must be 'plate2', 'plate' or 'tile'`);
+        if (o.avoid !== undefined) { if (!Array.isArray(o.avoid)) throw new DesignError(`B.options: avoid must be a list like ['brick 1x8 darkred']`); o.avoid.forEach(parseAvoid); }
         if (o.kit && !kitDef(o.kit)) throw new DesignError(`B.options: unknown kit "${o.kit}" (kits: ${Object.keys((kits() || {}).KITS || {}).join(', ') || 'none loaded (src/kits.js)'})`);
         Object.assign(opts, o); return B;
       },
@@ -1339,6 +1352,7 @@
   // ---------- Voxels → bricks ----------
   function brickify(ctx, mode = ctx.opts && ctx.opts.coveredTiles) {
     const { vox, groups } = ctx;
+    AVOID = ctx.opts && ctx.opts.avoid && ctx.opts.avoid.length ? new Set(ctx.opts.avoid.map(parseAvoid)) : null;
     const out = [];
     // reserve cells of explicit parts
     const reserved = new Set();
@@ -1543,6 +1557,7 @@
         // textured styles try their real sizes first; a held plain brick beats a floating textured one
         const tries = styled && pass === 1 && sizes === BRICKS ? sizes.filter(([a, b]) => styled.some(([p, q]) => p === a && q === b)).concat(sizes) : sizes;
         for (const [a, b] of tries) {
+          if (avoided(sizes, a, b, v.c)) continue;
           if (b > cap && b > 2) continue;
           const opts = preferX ? [[b, a], [a, b]] : [[a, b], [b, a]];
           // An unsupported cell (an overhang) may sit anywhere in its piece, so the piece can reach back over support.
@@ -1721,9 +1736,60 @@
       const copies = info.filter(q => (q.copyOf ?? q.index) === src).map(q => q.index);
       { const all = copies.flatMap(q => byG[q]); steps.push({ y: 0, parts: all, label: info[src].name, group: src, attach: true, count: copies.length, focus: all }); }
     }
+    const ordered = buildOrder(parts, steps, adj);
     // number steps
-    steps.forEach((s, i) => { s.n = i + 1; });
-    return { steps, groups: info };
+    ordered.forEach((s, i) => { s.n = i + 1; });
+    return { steps: ordered, groups: info };
+  }
+
+  // Physical build order (engine12): the chapter/cluster plan above can put a part after something that sits on it or
+  // just above it (a tree's foot plate after its trunk, a wall's foundation plate after its coping, a figure under an
+  // overhang), which cannot be built: a part must go on before anything it supports or that covers it closely.
+  // Reorder the main-build parts with a topological sort that keeps the plan's order wherever it can:
+  //   a before b  when a joins b by studs and sits lower (a supports b), or when b covers a's footprint from above
+  //               with less than two bricks (6 plates) of room between them.
+  // Sub-build sections and their attach steps stay whole and keep their place. Consecutive parts from one planned step
+  // stay one step; a part that moved becomes its own step with its original label.
+  function buildOrder(parts, steps, adj) {
+    const H = i => Math.max(1, Math.ceil(P.TYPES[parts[i].t].h));
+    const stepOf = new Map();                 // part -> index of its planned step (main steps only)
+    steps.forEach((s, k) => { if (!s.sub && !s.attach) for (const i of s.parts) stepOf.set(i, k); });
+    const main = [...stepOf.keys()];
+    if (!main.length) return steps;
+    const pos = new Map(); steps.forEach(s => { if (!s.sub && !s.attach) s.parts.forEach((i, j) => pos.set(i, j)); });
+    const before = new Map(main.map(i => [i, new Set()]));   // i -> parts that must come before i
+    const need = (a, b) => { if (a !== b && stepOf.has(a) && stepOf.has(b)) before.get(b).add(a); };
+    for (const i of main) for (const j of adj[i] || []) if (parts[j].y < parts[i].y) need(j, i);
+    // cover: index parts by cell; for each part, every part above it in the same cell within 6 plates must come later
+    const byCell = new Map();
+    for (const i of main) { if (parts[i].m) continue; for (const c of P.placedCells(parts[i])) { const k = c.x + ',' + c.z; if (!byCell.has(k)) byCell.set(k, []); byCell.get(k).push(i); } }
+    for (const list of byCell.values()) {
+      if (list.length < 2) continue;
+      for (const a of list) { const top = parts[a].y + H(a); for (const b of list) { if (a === b) continue; const gap = parts[b].y - top; if (gap >= 0 && gap < 6) need(a, b); } }
+    }
+    // Kahn with a priority: planned step, then position inside it
+    const indeg = new Map(main.map(i => [i, before.get(i).size]));
+    const after = new Map(main.map(i => [i, []]));
+    for (const [b, s] of before) for (const a of s) after.get(a).push(b);
+    const key = i => stepOf.get(i) * 100000 + pos.get(i);
+    const ready = main.filter(i => indeg.get(i) === 0).sort((x, y) => key(x) - key(y));
+    const seq = [];
+    while (ready.length) {
+      const i = ready.shift(); seq.push(i);
+      for (const b of after.get(i)) { indeg.set(b, indeg.get(b) - 1); if (indeg.get(b) === 0) { let lo = 0, hi = ready.length; const kb = key(b); while (lo < hi) { const mid = (lo + hi) >> 1; if (key(ready[mid]) < kb) lo = mid + 1; else hi = mid; } ready.splice(lo, 0, b); } }
+    }
+    if (seq.length < main.length) return steps;              // a cycle (should not happen): keep the plan as it was
+    // rebuild: main parts in the new order, regrouped by planned step; sub/attach steps slotted back by planned index
+    const out = [], blocks = steps.map((s, k) => [k, s]).filter(([, s]) => s.sub || s.attach);
+    let bi = 0, cur = null, curK = -1;
+    for (const i of seq) {
+      const k = stepOf.get(i);
+      while (bi < blocks.length && blocks[bi][0] < k) { out.push(blocks[bi][1]); bi++; cur = null; }
+      if (!cur || curK !== k) { const s = steps[k]; cur = { ...s, parts: [] }; curK = k; out.push(cur); }
+      cur.parts.push(i);
+    }
+    while (bi < blocks.length) out.push(blocks[bi++][1]);
+    return out;
   }
 
   // A B.dome whose base ring overhangs what is under it (usually a drum cylinder of a smaller radius) reads as a

@@ -68,19 +68,13 @@ function boxGeometry([w, h, d]) {
 // stands out; the finished model is drawn in full colour.
 const EARLIER = new THREE.Color(0.55, 0.55, 0.55);
 const CURRENT = new THREE.Color(1, 1, 1);
-// On a manual page, darker still, so a section's new bricks stand out on paper. Linear values: 0.1 shows as about a
-// third of full brightness once converted to sRGB.
-const BEFORE_PAGE = new THREE.Color(0.1, 0.1, 0.1);
 // The step just placed drops in from 2.4 units (two bricks) above over a quarter second.
 const DROP_HEIGHT = 2.4;
 const DROP_MS = 250;
 
-// Builds the scene and returns a small controller for the step player:
-//   { object, box, total, setStep(k), tick(now) }
-// total = number of steps; setStep(k) shows the model after k steps (k = total: finished); tick() runs each frame.
-// setStep(k, {newFrom: j}) shows the parts of steps j..k-1 in full colour and earlier ones dimmed (a manual page).
-export function buildStudio(model) {
-  const root = new THREE.Group();
+// One InstancedMesh per (part type, colour) group, plus window glass, added to `root`. `order` sorts each group's
+// part indices (the build player wants them by step). Each mesh keeps its parts and their resting matrices.
+function instancedMeshes(model, root, order = list => list) {
   const materials = new Map();
   const material = colour => {
     if (!materials.has(colour.key)) materials.set(colour.key, makeMaterial(colour));
@@ -88,13 +82,9 @@ export function buildStudio(model) {
   };
   const glass = makeMaterial(colourOf("transclear"));
   const m4 = new THREE.Matrix4();
-  const stepOf = stepOfParts(model);
-  const total = model.steps.length;
-  const meshes = [];        // every InstancedMesh, with its parts ordered by step
-
+  const meshes = [];
   for (const g of groupParts(model.parts)) {
-    // Instances in step order: "placed after k steps" is then the first countDone(...) instances of each mesh.
-    const ordered = orderByStep(g.parts, stepOf);
+    const ordered = order(g.parts);
     const geometry = g.box ? boxGeometry(g.box) : Parts.geometry(g.type, g.w, g.d);
     const mesh = new THREE.InstancedMesh(geometry, material(g.colour), ordered.length);
     // Window glass and door leaves are separate shapes in parts.js, always transparent.
@@ -116,6 +106,18 @@ export function buildStudio(model) {
       meshes.push(m);
     }
   }
+  return meshes;
+}
+
+// Builds the scene and returns a small controller for the step player:
+//   { object, box, total, setStep(k), tick(now) }
+// total = number of steps; setStep(k) shows the model after k steps (k = total: finished); tick() runs each frame.
+export function buildStudio(model) {
+  const root = new THREE.Group();
+  const stepOf = stepOfParts(model);
+  const total = model.steps.length;
+  // Instances in step order: "placed after k steps" is then the first countDone(...) instances of each mesh.
+  const meshes = instancedMeshes(model, root, list => orderByStep(list, stepOf));
 
   let shown = total;
   let drop = null;          // the running drop-in animation: {start, items: [{mesh, from, to}]}
@@ -133,20 +135,18 @@ export function buildStudio(model) {
 
   // Show the model after k steps. Stepping forward by exactly one animates that step's parts dropping into place;
   // any other move (back, a jump, the scrubber) just shows the result.
-  function setStep(k, { animate = true, newFrom = null } = {}) {
+  function setStep(k, { animate = true } = {}) {
     k = Math.max(0, Math.min(total, Math.round(k)));
     settle();
-    // Dim what came before the new parts: while building (the step just placed), or always on a manual page.
-    const building = k < total || newFrom != null;
+    const building = k < total;
     const items = [];
     for (const m of meshes) {
       const { parts } = m.userData;
       const done = countDone(parts, stepOf, k);
-      const before = countDone(parts, stepOf, newFrom ?? k - 1);     // done before the new parts
+      const before = countDone(parts, stepOf, k - 1);     // done before the step just placed
       m.count = done;
       if (m.instanceColor) {
-        const dim = newFrom != null ? BEFORE_PAGE : EARLIER;
-        for (let i = 0; i < done; i++) m.setColorAt(i, building && i < before ? dim : CURRENT);
+        for (let i = 0; i < done; i++) m.setColorAt(i, building && i < before ? EARLIER : CURRENT);
         m.instanceColor.needsUpdate = true;
       }
       if (done > before) items.push({ mesh: m, from: before, to: done });
@@ -169,4 +169,72 @@ export function buildStudio(model) {
   }
 
   return { object: root, box: partsBox(model.parts), total, setStep, tick, get step() { return shown; } };
+}
+
+// The building manual's scene (components/Manual.jsx): every part, each shown, faded or hidden per page.
+//   { object, box, apply(state, {animate}), tick(now) }
+// state[part] = 0 hidden, 1 earlier (faded), 2 new (full colour); see manual.js. Earlier steps are faded toward a
+// pale grey, as in a printed manual, rather than darkened as in the build player, so this step's parts stand out;
+// with `animate` they also drop into place (tick() runs the drop each frame), which shows them even when their
+// colour is close to the faded model's. Each part mesh's material is white and its instances carry the colour (full
+// or faded), which a material's colour alone could not lighten.
+const FADE_TO = new THREE.Color(0xd9dde3);
+const FADE = 0.55;
+export function buildManualScene(model) {
+  const root = new THREE.Group();
+  const meshes = instancedMeshes(model, root);
+  const tints = meshes.map(m => {
+    if (!m.instanceColor) return null;               // window glass: no per-part colour, always as it is
+    const full = m.material.color.clone();
+    m.material = m.material.clone();                  // its own, since the shared one is per colour
+    m.material.color.set(0xffffff);
+    return { full, faded: full.clone().lerp(FADE_TO, FADE) };
+  });
+  let drop = null;                                    // {start, items: [{mesh, ks: [instance, ...]}]}
+
+  function settle() {
+    if (!drop) return;
+    for (const { mesh, ks } of drop.items) {
+      const a = mesh.instanceMatrix.array, rest = mesh.userData.rest;
+      for (const k of ks) a[k * 16 + 13] = rest[k * 16 + 13];
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    drop = null;
+  }
+
+  function apply(state, { animate = false } = {}) {
+    settle();
+    const items = [];
+    meshes.forEach((m, j) => {
+      const { parts, rest } = m.userData;
+      const a = m.instanceMatrix.array;
+      const ks = [];
+      parts.forEach((pi, k) => {
+        const s = state[pi];
+        // a hidden part gets an all-zero matrix: it collapses to a point and draws nothing
+        if (s) a.set(rest.subarray(k * 16, k * 16 + 16), k * 16); else a.fill(0, k * 16, k * 16 + 16);
+        if (tints[j] && s) m.setColorAt(k, s === 1 ? tints[j].faded : tints[j].full);
+        if (s === 2) ks.push(k);
+      });
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (ks.length) items.push({ mesh: m, ks });
+    });
+    if (animate && items.length) drop = { start: performance.now(), items };
+  }
+
+  function tick(now) {
+    if (!drop) return;
+    const t = Math.min(1, (now - drop.start) / DROP_MS);
+    if (t >= 1) { settle(); return; }
+    const lift = DROP_HEIGHT * (1 - t) ** 3;
+    for (const { mesh, ks } of drop.items) {
+      const a = mesh.instanceMatrix.array, rest = mesh.userData.rest;
+      for (const k of ks) a[k * 16 + 13] = rest[k * 16 + 13] + lift;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  apply(new Uint8Array(model.parts.length).fill(2));    // until a page says otherwise: everything, in full colour
+  return { object: root, box: partsBox(model.parts), apply, tick };
 }

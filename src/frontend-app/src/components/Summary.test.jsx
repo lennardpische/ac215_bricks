@@ -65,13 +65,4 @@ describe("Summary", () => {
     render(<Summary result={result({ cached: true })} />);
     expect(screen.getByText(/Cached result/)).toBeInTheDocument();
   });
-
-  it("offers the instruction manual when the 3D model is there", async () => {
-    const onManual = vi.fn();
-    const { rerender } = render(<Summary result={result()} />);
-    expect(screen.queryByRole("button", { name: "Instructions (PDF)" })).toBeNull();
-    rerender(<Summary result={result()} onManual={onManual} />);
-    await userEvent.click(screen.getByRole("button", { name: "Instructions (PDF)" }));
-    expect(onManual).toHaveBeenCalledOnce();
-  });
 });

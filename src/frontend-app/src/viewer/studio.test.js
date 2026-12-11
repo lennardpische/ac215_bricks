@@ -1,6 +1,6 @@
 // The renderer's bookkeeping, without a GPU: three.js builds meshes and matrices fine in Node.
 import { describe, expect, it } from "vitest";
-import { buildStudio, groupParts, partMatrix, partsBox } from "./studio.js";
+import { buildManualScene, buildStudio, groupParts, partMatrix, partsBox } from "./studio.js";
 import { PLATE } from "./parts.js";
 
 const part = (t, c, x0, z0, y, r = 0, rw = 2, rd = 4) => ({ t, c, x0, z0, y, r, rw, rd, x: x0 + rw / 2, z: z0 + rd / 2 });
@@ -86,17 +86,6 @@ describe("buildStudio step player", () => {
     expect(shade(0)).toBe(1);                       // finished: everything in full colour
   });
 
-  it("on a manual page, shows the page's steps in full colour and earlier ones dimmed, even when finished", () => {
-    const scene = buildStudio(model);
-    const red = meshes(scene)[0];
-    const shade = i => red.instanceColor.getX(i);
-    scene.setStep(3, { animate: false, newFrom: 1 });
-    expect(shade(0)).toBeLessThan(1);               // step 1, before the page: dimmed
-    expect(meshes(scene)[1].instanceColor.getX(0)).toBe(1);   // step 2, on the page: full colour
-    scene.setStep(3, { animate: false, newFrom: 0 });
-    expect(shade(0)).toBe(1);                       // a page from the start: everything in full colour
-  });
-
   it("drops the step just placed in from above, and settles it", () => {
     const scene = buildStudio(model);
     scene.setStep(1, { animate: false });
@@ -108,5 +97,33 @@ describe("buildStudio step player", () => {
     expect(y()).toBeGreaterThan(3 * PLATE);         // above its resting height
     scene.tick(t0 + 1000);
     expect(y()).toBeCloseTo(3 * PLATE);             // back at rest
+  });
+});
+
+describe("buildManualScene", () => {
+  it("shows, fades or hides each part as a manual page asks", () => {
+    const scene = buildManualScene(model);
+    const red = meshes(scene)[0];                   // parts 0 and 1
+    const full = red.instanceColor.getX(0);
+    expect(red.material.color.getHex()).toBe(0xffffff);   // the instances carry the colour
+    scene.apply(Uint8Array.from([1, 0, 2, 2, 2])); // part 0 earlier, part 1 hidden
+    expect(red.instanceColor.getY(0)).toBeGreaterThan(0.3);   // faded toward pale grey: red gains green
+    expect(red.instanceMatrix.array.slice(16, 32).every(v => v === 0)).toBe(true);
+    scene.apply(Uint8Array.from([2, 2, 2, 2, 2])); // everything back, in full colour
+    expect(red.instanceColor.getX(0)).toBe(full);
+    expect(red.instanceColor.getY(0)).toBeLessThan(0.1);
+    expect(red.instanceMatrix.array[16 + 12]).toBe(model.parts[1].x);
+  });
+
+  it("drops a page's new parts into place when asked to", () => {
+    const scene = buildManualScene(model);
+    const white = meshes(scene)[1];                 // part 2, resting at y = 3 plates
+    const y = () => white.instanceMatrix.array[13];
+    scene.apply(Uint8Array.from([1, 1, 2, 0, 0]), { animate: true });
+    const t0 = performance.now();
+    scene.tick(t0);
+    expect(y()).toBeGreaterThan(3 * PLATE);
+    scene.tick(t0 + 1000);
+    expect(y()).toBeCloseTo(3 * PLATE);
   });
 });

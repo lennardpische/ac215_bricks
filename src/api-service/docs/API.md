@@ -18,10 +18,11 @@ Errors are `{"detail": ...}` (a message, `{error, log}` for compiler failures, o
 
 | Method | Path | Request | Success | Errors | Used by |
 |---|---|---|---|---|---|
-| `POST` | `/api/v1/predict` | `PredictRequest`: `building`, `program` or `name` (+ `engine`, `target`, `spec`, `agent`) | `200` model summary (below) | 404, 413, 422, 500, 501, 502, 504 | frontend (catalogue builds), curl |
-| `POST` | `/api/v1/jobs` | `PredictRequest` with `mode` = `generate` | `202` job, `Location: /api/v1/jobs/{id}` | 422, 429, 501 | frontend (Generate panel) |
-| `GET` | `/api/v1/jobs/{id}` | | `200` job; `result` = the predict body once `succeeded` | 404 | frontend, polled every 1.5 s |
-| `DELETE` | `/api/v1/jobs/{id}` | | `200` job, ends `cancelled` | 404, 409 | frontend (Cancel) |
+| `POST` | `/api/v1/predict` | `PredictRequest`: `building`, `program` or `name` (+ `engine`, `generator`, `target`, `spec`, `agent`); header `X-User-Id` | `200` model summary (below) | 400, 404, 413, 422, 429, 500, 501, 502, 503, 504 | frontend (catalogue builds), curl |
+| `POST` | `/api/v1/jobs` | `PredictRequest` with `mode` = `generate`; header `X-User-Id` | `202` job, `Location: /api/v1/jobs/{id}` | 400, 422, 429, 501, 503 | frontend (Generate panel) |
+| `GET` | `/api/v1/jobs/{id}` | | `200` job; `result` = the predict body once `succeeded` | 404, 503 | frontend, polled every 1.5 s |
+| `DELETE` | `/api/v1/jobs/{id}` | | `200` job, ends `cancelled` | 404, 409, 503 | frontend (Cancel) |
+| `GET` | `/api/v1/limits` | header `X-User-Id` | `200` generations left today per generator | 400, 503 | frontend (before Generate) |
 | `GET` | `/api/v1/models` | | `200` programs per engine, modes served, limits | | frontend (picker, Generate on or off) |
 | `GET` | `/api/v1/health` | | `200` Node version, engines, generate on or off, Cloud Run revision | | ops |
 | `GET` | `/health` | | `200` `{"status": "ok"}` | | compose healthcheck, Cloud Run probes, uptime check |
@@ -176,8 +177,16 @@ the body, that generate is on and that the engine exists, then answers `202` at 
 
 **Limits.** `JOBS_MAX_RUNNING` jobs run at once (default 2); up to `JOBS_MAX_QUEUED` more wait as `queued` (default
 10), past that `POST` answers `429`. Finished jobs are kept for `JOBS_TTL_S` (default 3600 s), then `GET` answers
-`404`; their output files stay in `DATA_DIR`. Jobs live in the API process, so a restart forgets them, and they need
-one instance (fine for `make up`; on Cloud Run they need `--max-instances 1` or shared state, an M5 item).
+`404`; their output files stay in `DATA_DIR`. With `REDIS_URL` set, job state is in Redis and any API replica answers
+`GET` and `DELETE`, and the 429 cap counts jobs on every replica; without it, jobs live in the API process and a
+restart forgets them. Redis unreachable: `503`.
+
+**Daily limits.** Each accepted generation counts against the caller's budget for its generator: Claude (engines
+`massing`, `studio`) 3 per user per UTC day and 100 for everyone, Qwen (`brickspec`, or `"generator": "qwen-rag"`)
+10 per user. The caller is the `X-User-Id` header (8-64 characters of `A-Z a-z 0-9 _ -`), or the client IP without it.
+Over a limit: `429`, `Retry-After`, and `{detail, limit, generator, scope, max, used, remaining, reset_at,
+retry_after_s}`. `GET /api/v1/limits` returns what is left. Details, Redis keys and failure modes:
+[docs/milestone5/JOBS-AND-LIMITS.md](../../../docs/milestone5/JOBS-AND-LIMITS.md).
 
 **Without an API key.** `GENERATOR_FAKE_SCRIPT=/path/script.json` (with `ENABLE_GENERATE=1`) runs the generator with
 its scripted model (`--client fake`, or `--student-fake` for `brickspec`) instead of the Claude API: the whole job
@@ -303,7 +312,10 @@ the dashboard and alert policies: `src/deployment/monitoring/README.md`.
 | `ENABLE_GENERATE` | off | `1` turns on mode=generate |
 | `GENERATOR_CMD` / `GENERATOR_MODEL` / `GENERATOR_TIMEOUT` | `generator` / unset / `900` | The generator CLI, its `--model`, its timeout |
 | `GENERATOR_FAKE_SCRIPT` | unset | A scripted-model file: generate runs without the LLM (tests, CI) |
-| `JOBS_MAX_RUNNING` / `JOBS_MAX_QUEUED` / `JOBS_TTL_S` | `2` / `10` / `3600` | Generate jobs running at once, queued on top before 429, seconds a finished job is kept |
+| `JOBS_MAX_RUNNING` / `JOBS_MAX_QUEUED` / `JOBS_TTL_S` | `2` / `10` / `3600` | Generate jobs running at once (per replica), queued + running before 429 (all replicas), seconds a finished job is kept |
+| `JOBS_POLL_S` / `JOBS_STALE_S` | `1` / `30` | How often a replica heartbeats its jobs and checks for a remote cancel; a job silent this long is marked failed |
+| `REDIS_URL` | unset | `redis://host:6379/0`: jobs and limit counters in Redis, shared by every replica. Unset: in memory |
+| `LIMIT_CLAUDE_PER_DAY` / `LIMIT_QWEN_PER_DAY` / `LIMIT_CLAUDE_GLOBAL_PER_DAY` | `3` / `10` / `100` | Daily generations per user (Claude, Qwen) and for all users (Claude); `0` = unlimited |
 | `ANTHROPIC_API_KEY` | unset | Read by the generator only; on Cloud Run it comes from Secret Manager |
 | `STUDENT_ADAPTER` / `STUDENT_BASE` / `STUDENT_DEVICE` | unset / run card / `auto` | engine=brickspec: the student's LoRA adapter dir, base model id, torch device (read by the generator) |
 | `STUDENT_FAKE` / `TEACHER_FAKE` | unset | engine=brickspec: scripted FakeStudent rounds / FakeClient teacher script instead of the real models (tests, demos) |

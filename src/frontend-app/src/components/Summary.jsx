@@ -8,7 +8,7 @@ const CHECKS = [
   ["weak", "Weak joints"],
 ];
 
-export default function Summary({ result, onRender, onManual }) {
+export default function Summary({ result, onRender }) {
   const v = result.validation;
   return (
     <section className="panel summary">
@@ -33,7 +33,6 @@ export default function Summary({ result, onRender, onManual }) {
 
       <h2>Download</h2>
       <div className="downloads">
-        {onManual && <button type="button" className="button manual-button" onClick={onManual}>Instructions (PDF)</button>}
         <a className="button" href={apiUrl(result.files.ldr)} download>LDraw model (.ldr)</a>
         <a className="button" href={apiUrl(result.files.parts)} download>Parts list (.csv)</a>
         {result.program_source && (

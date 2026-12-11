@@ -180,6 +180,8 @@
   // c) micro-figure: body in the part colour, head in o.head (default light nougat)
   add('figure', { kind: 'figure', name: 'Micro-figure (Round Brick 1 x 1 body)', id: '3062b', w: 1, d: 1, h: 3, top: 'none',
     trim: { name: 'Micro-figure head (Round Plate 1 x 1)', id: '4073', def: 'lightnougat', opt: 'head' } });
+  // c2) minifig-scale dog (LEGO Pick a Brick name "DOG W. DECO"; printed eyes and nose). 1 x 2 footprint, held on one stud.
+  add('dog', { kind: 'dog', name: 'Dog w. deco (Pick a Brick "DOG W. DECO")', id: 'DOG W. DECO', w: 1, d: 2, h: 2, top: 'none' });
   // d) plants
   add('flower 2x2', { kind: 'flower2', name: 'Plant Flower 2 x 2 Rounded (5 petals)', id: '98262', w: 2, d: 2, h: 1, top: 'center' });
   add('leaf plate', { kind: 'leafplate', name: 'Plant Plate, Round 1 x 1 with 3 Leaves', id: '32607', w: 1, d: 1, h: 1, rad: 0.47 });
@@ -531,6 +533,14 @@
         const g = [new THREE.SphereGeometry(0.38, 20, 12).scale(1, 1.15, 1).translate(0, 0.9, 0)];
         for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; g.push(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 5).translate(Math.cos(a) * 0.37, 0.9, Math.sin(a) * 0.37)); }
         return merge(g);
+      }
+      case 'dog': {       // standing dog facing +z: body, head with snout, ears, four legs, tail
+        const leg = (x, z) => new THREE.CylinderGeometry(0.07, 0.07, 0.34, 6).translate(x, 0.17, z);
+        return merge([leg(-0.14, -0.45), leg(0.14, -0.45), leg(-0.14, 0.3), leg(0.14, 0.3),
+          bevelBox(0.42, 0.34, 1.05, 0.06).translate(0, 0.5, -0.08),
+          bevelBox(0.38, 0.36, 0.38, 0.06).translate(0, 0.78, 0.5), bevelBox(0.22, 0.16, 0.2, 0.03).translate(0, 0.7, 0.76),
+          bevelBox(0.1, 0.22, 0.14, 0.02).translate(-0.19, 0.86, 0.42), bevelBox(0.1, 0.22, 0.14, 0.02).translate(0.19, 0.86, 0.42),
+          new THREE.CylinderGeometry(0.04, 0.05, 0.32, 6).rotateX(-0.9).translate(0, 0.72, -0.7)]);
       }
       case 'figure': {    // body only; the head is the trim insert
         return merge([new THREE.CylinderGeometry(0.34, 0.36, 0.08, 16).translate(0, 0.04, 0),
