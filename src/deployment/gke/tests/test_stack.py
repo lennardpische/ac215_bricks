@@ -85,14 +85,14 @@ def test_claude_env_is_vertex_by_default_and_a_secret_key_when_configured():
 
 
 @pulumi.runtime.test
-def test_api_runs_unprivileged_with_probes_and_one_replica_until_jobs_move_to_redis():
+def test_api_runs_unprivileged_with_probes_and_scales_out_on_redis():
     def check(_):
         pod = one("kubernetes:apps/v1:Deployment", "api")["spec"]["template"]["spec"]
         assert pod["securityContext"]["runAsNonRoot"] is True and pod["securityContext"]["runAsUser"] == 10001
         (c,) = pod["containers"]
         assert c["readinessProbe"]["httpGet"] == {"path": "/health", "port": 8000}
         hpa = one("kubernetes:autoscaling/v2:HorizontalPodAutoscaler", "api")["spec"]
-        assert hpa["minReplicas"] == 1 and hpa["maxReplicas"] == 1
+        assert hpa["minReplicas"] == 1 and hpa["maxReplicas"] == 4
         assert hpa["scaleTargetRef"]["name"] == "api"
     return wait(stack.gke.id).apply(check)
 

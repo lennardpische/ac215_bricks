@@ -11,9 +11,8 @@ The stack is in `stack.py` (`__main__.py` only imports it). It has not been appl
 | Public entry | reserved global IP, host `<ip>.sslip.io` (or config `host`), Google-managed certificate, http->https redirect, one Ingress: `/api` -> api, `/` -> frontend, health checks on `/health` and `/healthz` | written |
 | Qwen | `src/model-deploy` on one L4 GPU, only when config `qwenImage` is set | written, off |
 
-The API stays at one replica (`apiMaxReplicas: 1`) until its jobs store moves to Redis: jobs live in one process's
-memory, so a second replica would answer 404 for a job the first one owns. Then raise it for the scaling demo:
-`pulumi config set apiMaxReplicas 4`.
+The API scales from 1 to 4 replicas (`apiMaxReplicas: 4`): generate jobs and the daily limits live in the `redis`
+pod (`REDIS_URL`), so any replica answers for any job (docs/milestone5/JOBS-AND-LIMITS.md).
 
 | File | What |
 |---|---|
@@ -51,7 +50,7 @@ kubectl -n brickedup port-forward svc/api 8000:80   # then curl localhost:8000/h
 
 Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 (`us-central1-docker.pkg.dev/<project>/brickedup`), `modelBucket` (ac215-bricks-data), `enableGenerate` (false),
-`apiMinReplicas` (1), `apiMaxReplicas` (1), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
+`apiMinReplicas` (1), `apiMaxReplicas` (4), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
 `anthropicKeySecret` (unset: Claude on Vertex AI with the pod's identity, no key; set to a Secret Manager secret
 such as `anthropic-api-key`: the Claude API with that key, for when Vertex grants no Claude quota, as happened on
 this project in Dec 2026).

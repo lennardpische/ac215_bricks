@@ -338,9 +338,10 @@ check): [src/deployment/monitoring/README.md](src/deployment/monitoring/README.m
 
 ## Known issues and limitations
 
-- **The API runs one replica for now.** Generation jobs live in one API process's memory, so a second replica would
-  answer 404 for a job the first one owns. The stack caps the API at one pod (`apiMaxReplicas: 1`) until the jobs
-  store moves to Redis; the autoscaling demo waits for that.
+- **A generate job runs in the API pod that accepted it.** Job state and the daily limits are in Redis, so any of the
+  1-4 API pods answers for any job, but if the pod running a job is removed (scale-down, rollout) the job is marked
+  failed after 30 s and the user has to start it again. Redis itself is one pod with no persistence: a restart forgets
+  jobs in flight and resets the day's counters.
 - **The first HTTPS deploy is slow.** The Google-managed certificate provisions 15-60 minutes after the load
   balancer's IP first resolves; until then HTTPS fails (the smoke test retries for 10 minutes).
 - **No Qwen pod until its server exists.** `src/model-deploy` (the Qwen serving container) is in progress, so the

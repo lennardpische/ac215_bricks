@@ -27,10 +27,11 @@ image_tag = cfg.get("imageTag") or "latest"            # the deploy workflow set
 registry = cfg.get("registry") or f"{region}-docker.pkg.dev/{project}/brickedup"
 model_bucket = cfg.get("modelBucket") or "ac215-bricks-data"
 enable_generate = cfg.get_bool("enableGenerate") or False
-# Jobs live in one API process's memory until they move to Redis, so a second replica would answer 404 for a job
-# the first one owns. Raise apiMaxReplicas (and the scaling demo) once the jobs store is on Redis.
+# Generate jobs and the daily limits live in Redis (REDIS_URL below; docs/milestone5/JOBS-AND-LIMITS.md), so any
+# API replica answers for any job and the HPA can scale the API out. A job runs in the replica that accepted it; if
+# that pod goes away mid-job (scale-down), the job is marked failed after JOBS_STALE_S (30 s) instead of hanging.
 api_min_replicas = cfg.get_int("apiMinReplicas") or 1
-api_max_replicas = cfg.get_int("apiMaxReplicas") or 1
+api_max_replicas = cfg.get_int("apiMaxReplicas") or 4
 # src/model-deploy's image name; unset = no Qwen pod (and no GPU bill) until that service exists.
 qwen_image = cfg.get("qwenImage")
 # A Secret Manager secret holding an Anthropic API key. Unset: Claude on Vertex AI with the pod's identity (no key).

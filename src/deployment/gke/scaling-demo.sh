@@ -5,7 +5,7 @@
 #   src/deployment/gke/scaling-demo.sh hpa        # load the API; the HorizontalPodAutoscaler adds pods, then removes them
 #
 # Needs kubectl pointed at the cluster ($(pulumi stack output getCredentials)). `hpa` needs apiMaxReplicas > 1
-# (pulumi config set apiMaxReplicas 4 && pulumi up), which waits for the API's jobs store to move to Redis.
+# (the default is 4: jobs and limits are in Redis, so the API can scale out).
 # The manual part uses the frontend because the HPA owns the api's replica count: a hand-set count on the api
 # is put back by the HPA within seconds.
 set -euo pipefail
