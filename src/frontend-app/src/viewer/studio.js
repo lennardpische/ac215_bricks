@@ -68,6 +68,9 @@ function boxGeometry([w, h, d]) {
 // stands out; the finished model is drawn in full colour.
 const EARLIER = new THREE.Color(0.55, 0.55, 0.55);
 const CURRENT = new THREE.Color(1, 1, 1);
+// On a manual page, darker still, so a section's new bricks stand out on paper. Linear values: 0.1 shows as about a
+// third of full brightness once converted to sRGB.
+const BEFORE_PAGE = new THREE.Color(0.1, 0.1, 0.1);
 // The step just placed drops in from 2.4 units (two bricks) above over a quarter second.
 const DROP_HEIGHT = 2.4;
 const DROP_MS = 250;
@@ -75,6 +78,7 @@ const DROP_MS = 250;
 // Builds the scene and returns a small controller for the step player:
 //   { object, box, total, setStep(k), tick(now) }
 // total = number of steps; setStep(k) shows the model after k steps (k = total: finished); tick() runs each frame.
+// setStep(k, {newFrom: j}) shows the parts of steps j..k-1 in full colour and earlier ones dimmed (a manual page).
 export function buildStudio(model) {
   const root = new THREE.Group();
   const materials = new Map();
@@ -129,18 +133,20 @@ export function buildStudio(model) {
 
   // Show the model after k steps. Stepping forward by exactly one animates that step's parts dropping into place;
   // any other move (back, a jump, the scrubber) just shows the result.
-  function setStep(k, { animate = true } = {}) {
+  function setStep(k, { animate = true, newFrom = null } = {}) {
     k = Math.max(0, Math.min(total, Math.round(k)));
     settle();
-    const building = k < total;
+    // Dim what came before the new parts: while building (the step just placed), or always on a manual page.
+    const building = k < total || newFrom != null;
     const items = [];
     for (const m of meshes) {
       const { parts } = m.userData;
       const done = countDone(parts, stepOf, k);
-      const before = countDone(parts, stepOf, k - 1);     // done before the step just placed
+      const before = countDone(parts, stepOf, newFrom ?? k - 1);     // done before the new parts
       m.count = done;
       if (m.instanceColor) {
-        for (let i = 0; i < done; i++) m.setColorAt(i, building && i < before ? EARLIER : CURRENT);
+        const dim = newFrom != null ? BEFORE_PAGE : EARLIER;
+        for (let i = 0; i < done; i++) m.setColorAt(i, building && i < before ? dim : CURRENT);
         m.instanceColor.needsUpdate = true;
       }
       if (done > before) items.push({ mesh: m, from: before, to: done });

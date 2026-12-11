@@ -33,6 +33,12 @@ done
 # Pulumi state, and the model bucket's IAM (the stack grants the qwen account read access to it).
 g storage buckets add-iam-policy-binding "gs://$STATE_BUCKET" --member "serviceAccount:$SA" --role roles/storage.objectAdmin >/dev/null
 g storage buckets add-iam-policy-binding "gs://ac215-bricks-data" --member "serviceAccount:$SA" --role roles/storage.admin >/dev/null
+# The Anthropic API key, when the stack uses one (config anthropicKeySecret): `pulumi up` reads it to fill the
+# cluster's secret. Only this one secret.
+if gcloud secrets describe anthropic-api-key --project "$PROJECT" >/dev/null 2>&1; then
+  g secrets add-iam-policy-binding anthropic-api-key --project "$PROJECT" --member "serviceAccount:$SA" \
+    --role roles/secretmanager.secretAccessor >/dev/null
+fi
 
 gcloud iam workload-identity-pools describe github --location global --project "$PROJECT" >/dev/null 2>&1 ||
   g iam workload-identity-pools create github --location global --project "$PROJECT" --display-name "GitHub Actions"

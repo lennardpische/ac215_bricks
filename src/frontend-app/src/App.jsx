@@ -5,11 +5,14 @@ import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
+import Manual from "./components/Manual.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
 import { API_BASE_URL } from "./config.js";
+import { cropToContent } from "./viewer/crop.js";
 import { massingToStudio } from "./viewer/massing.js";
+import { inventory, manualPages, partsInRange } from "./viewer/steps.js";
 import { buildStudio } from "./viewer/studio.js";
 
 // A link can open the page on a build: /?engine=studio&building=harvard-hall&step=822 (step optional; target for
@@ -54,6 +57,7 @@ export default function App() {
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
   const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
+  const [manual, setManual] = useState(null);     // the instruction manual being printed, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
@@ -156,6 +160,33 @@ export default function App() {
     }
   }
 
+  // The instruction manual: one render per section from the current camera angle (that section's bricks in full
+  // colour), then the browser's print dialog, where "Save as PDF" makes the file. The 3D view goes back to the step
+  // it was on.
+  async function printManual() {
+    const s = stage.current;
+    if (!s || !scene || !model || !result) return;
+    const renders = manualPages(model).map(p => {
+      scene.setStep(p.end, { animate: false, newFrom: p.start });
+      return { n: p.n, name: p.name, image: s.snapshot(), parts: partsInRange(model, p.start, p.end) };
+    });
+    scene.setStep(scene.total, { animate: false });
+    const cover = await cropToContent(s.snapshot());
+    scene.setStep(step, { animate: false });
+    const pages = await Promise.all(renders.map(async p => ({ ...p, image: await cropToContent(p.image) })));
+    setManual({ name: result.name, pieces: result.pieces, score: result.validation?.score, cover, pages,
+                inventory: inventory(model) });
+  }
+
+  // Print once the manual is on the page; drop it when the dialog closes.
+  useEffect(() => {
+    if (!manual) return;
+    const done = () => setManual(null);
+    window.addEventListener("afterprint", done, { once: true });
+    const id = setTimeout(() => window.print(), 50);
+    return () => { clearTimeout(id); window.removeEventListener("afterprint", done); };
+  }, [manual]);
+
   function downloadRender() {
     if (!stage.current || !result) return;
     const link = document.createElement("a");
@@ -247,8 +278,10 @@ export default function App() {
           <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
           {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
         </section>}
-        {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
+        {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null}
+                                     onManual={scene && model ? printManual : null} />}
       </main>
+      {manual && <Manual manual={manual} />}
       <footer className="footer">
         <span>BrickedUp · AC215 MLOps &amp; LLMOps, Harvard, Fall 2026 · Gianfranco, Josh, Lenny, Elvin, Nate</span>
         <nav aria-label="More">

@@ -86,6 +86,17 @@ describe("buildStudio step player", () => {
     expect(shade(0)).toBe(1);                       // finished: everything in full colour
   });
 
+  it("on a manual page, shows the page's steps in full colour and earlier ones dimmed, even when finished", () => {
+    const scene = buildStudio(model);
+    const red = meshes(scene)[0];
+    const shade = i => red.instanceColor.getX(i);
+    scene.setStep(3, { animate: false, newFrom: 1 });
+    expect(shade(0)).toBeLessThan(1);               // step 1, before the page: dimmed
+    expect(meshes(scene)[1].instanceColor.getX(0)).toBe(1);   // step 2, on the page: full colour
+    scene.setStep(3, { animate: false, newFrom: 0 });
+    expect(shade(0)).toBe(1);                       // a page from the start: everything in full colour
+  });
+
   it("drops the step just placed in from above, and settles it", () => {
     const scene = buildStudio(model);
     scene.setStep(1, { animate: false });

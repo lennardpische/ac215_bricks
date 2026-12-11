@@ -223,3 +223,32 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .summary { animation-delay: 60ms; }
   .viewer-msg, .build-error, .player, .model-title { animation: fade 320ms ease-out backwards; }
 }
+
+/* ---------- the instruction manual: hidden on screen, the only thing printed ---------- */
+.manual { display: none; }
+.downloads .manual-button { border-color: rgb(245 197 24 / .45); color: var(--yellow); font-weight: 600; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; }
+  body > :not(.manual) { display: none !important; }
+  .manual { display: block; color: #1b1d22; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  .manual-page { break-after: page; display: flex; flex-direction: column; gap: 5mm; }
+  .manual-page:last-child { break-after: auto; }
+  .manual img { display: block; max-width: 100%; max-height: 120mm; margin: 0 auto; object-fit: contain; }
+  .manual-cover { justify-content: center; text-align: center; min-height: 260mm; }
+  .manual-cover img { max-height: 170mm; }
+  .manual-cover h1 { font-size: 34pt; letter-spacing: -.02em; margin: 0; }
+  .manual-eyebrow { text-transform: uppercase; letter-spacing: .16em; font-size: 9pt; color: #8a5a00; margin: 0; }
+  .manual-meta { color: #5d6370; margin: 0; }
+  .manual-head { display: flex; align-items: center; gap: 5mm; border-bottom: 1px solid #d9dce2; padding-bottom: 4mm; }
+  .manual-head h2 { margin: 0; font-size: 16pt; color: #1b1d22; text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .manual-head p { margin: 1mm 0 0; color: #5d6370; font-size: 9.5pt; }
+  .manual-num { flex: none; display: grid; place-items: center; width: 14mm; height: 14mm; border-radius: 3mm;
+    background: #f5c518; color: #1b1d22; font-size: 16pt; font-weight: 700; }
+  .manual-parts { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 6mm; font-size: 8.5pt; }
+  .manual-parts li { break-inside: avoid; display: flex; align-items: center; gap: 1.6mm; padding: .9mm 0;
+    border-bottom: 1px solid #eceef1; }
+  .manual-colour { color: #6b7180; }
+  .manual .swatch { border-color: #c7cbd3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .manual-num { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

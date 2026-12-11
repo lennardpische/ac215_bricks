@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countDone, nextBoundary, orderByStep, partsOfStep, prevBoundary, sectionAt, sections, stepOfParts } from "./steps.js";
+import { countDone, inventory, manualPages, nextBoundary, orderByStep, partsInRange, partsOfStep, prevBoundary, sectionAt,
+         sections, stepOfParts } from "./steps.js";
 
 // A small model in the studio shape: 6 parts, 4 steps, 2 sections.
 const model = {
@@ -81,5 +82,34 @@ describe("partsOfStep", () => {
   it("is empty before the first step and after the last", () => {
     expect(partsOfStep(model, 0)).toEqual([]);
     expect(partsOfStep(model, 5)).toEqual([]);
+  });
+});
+
+describe("the instruction manual", () => {
+  it("has one page per section, each covering that section's steps", () => {
+    expect(manualPages(model)).toEqual([
+      { n: 1, name: "Base", start: 0, end: 2 },
+      { n: 2, name: "Walls", start: 2, end: 4 },
+    ]);
+  });
+
+  it("lists the parts a page's steps place", () => {
+    expect(partsInRange(model, 0, 2)).toEqual([
+      { type: "brick 1x2", colour: "red", count: 2 },
+      { type: "plate 2x4", colour: "green", count: 2 },
+    ]);
+    expect(partsInRange(model, 2, 4)).toEqual([
+      { type: "brick 1x2", colour: "red", count: 1 },
+      { type: "tile 1x1", colour: "white", count: 1 },
+    ]);
+  });
+
+  it("inventories every part, even one no step places", () => {
+    const m = { ...model, parts: [...model.parts, { t: "tile 1x1", c: "white" }] };
+    expect(inventory(m)).toEqual([
+      { type: "brick 1x2", colour: "red", count: 3 },
+      { type: "plate 2x4", colour: "green", count: 2 },
+      { type: "tile 1x1", colour: "white", count: 2 },
+    ]);
   });
 });

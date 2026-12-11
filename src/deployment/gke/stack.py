@@ -6,6 +6,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
                   and removed when idle, so the GPU pool "scales to zero" without a node pool to manage
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
+    claude_env()  how the API reaches Claude: Vertex AI (default, no key) or an Anthropic API key from Secret Manager
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
@@ -32,9 +33,22 @@ api_min_replicas = cfg.get_int("apiMinReplicas") or 1
 api_max_replicas = cfg.get_int("apiMaxReplicas") or 1
 # src/model-deploy's image name; unset = no Qwen pod (and no GPU bill) until that service exists.
 qwen_image = cfg.get("qwenImage")
+# A Secret Manager secret holding an Anthropic API key. Unset: Claude on Vertex AI with the pod's identity (no key).
+# Set (e.g. anthropic-api-key): the API calls the Claude API with that key instead, for when Vertex has no quota
+# for Claude on this project.
+anthropic_key_secret = cfg.get("anthropicKeySecret")
 
 NAMESPACE = "brickedup"
 LABELS = {"app.kubernetes.io/part-of": "brickedup"}
+
+
+def claude_env(key_secret):
+    """The API container's environment for Claude. The generator uses Vertex when ANTHROPIC_VERTEX_PROJECT_ID is
+    set and the Claude API (ANTHROPIC_API_KEY) otherwise, so exactly one of the two is given."""
+    if key_secret:
+        return [{"name": "ANTHROPIC_API_KEY", "value_from": {"secret_key_ref": {"name": "anthropic", "key": "api-key"}}}]
+    # Claude on Vertex AI, authenticated as the api Google service account through Workload Identity: no key.
+    return [{"name": "ANTHROPIC_VERTEX_PROJECT_ID", "value": project}, {"name": "CLOUD_ML_REGION", "value": "global"}]
 
 
 def lb_backend(name, nsopts, health_path, timeout_sec):
@@ -149,11 +163,14 @@ def workloads(provider, gsas):
         "PORT": "8000", "DATA_DIR": "/data", "LOCK_DIR": "/tmp/brickedup-locks", "LOG_FORMAT": "json", "LOG_LEVEL": "INFO",
         "GOOGLE_CLOUD_PROJECT": project, "ENABLE_GENERATE": "1" if enable_generate else "0",
         "COMPILER_TIMEOUT": "120", "PROGRAM_TIMEOUT": "60", "PROGRAM_MAX_BYTES": "200000",
-        # Claude on Vertex AI, authenticated as the api Google service account through Workload Identity: no key.
-        "ANTHROPIC_VERTEX_PROJECT_ID": project, "CLOUD_ML_REGION": "global",
         "REDIS_URL": "redis://redis:6379/0",
         "QWEN_URL": "http://qwen.brickedup.svc.cluster.local" if qwen_image else "",   # the brickspec engine's server
     }
+    if anthropic_key_secret:
+        # The key is copied from Secret Manager into a Kubernetes secret; Pulumi keeps it encrypted in the stack state.
+        key = gcp.secretmanager.get_secret_version_output(secret=anthropic_key_secret, project=project).secret_data
+        k8s.core.v1.Secret("anthropic", metadata={"name": "anthropic", "namespace": NAMESPACE},
+                           string_data={"api-key": pulumi.Output.secret(key)}, opts=nsopts)
     probe = {"http_get": {"path": "/health", "port": 8000}}
     api = k8s.apps.v1.Deployment("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
         "replicas": api_min_replicas,
@@ -165,7 +182,7 @@ def workloads(provider, gsas):
             "containers": [{
                 "name": "api", "image": f"{registry}/api-service:{image_tag}",
                 "ports": [{"container_port": 8000}],
-                "env": [{"name": k, "value": v} for k, v in env.items()],
+                "env": [{"name": k, "value": v} for k, v in env.items()] + claude_env(anthropic_key_secret),
                 # Autopilot sets limits equal to requests. Same size as the Cloud Run service (2 vCPU, 2 GiB).
                 "resources": {"requests": {"cpu": "2", "memory": "2Gi", "ephemeral-storage": "2Gi"}},
                 "startup_probe": {**probe, "period_seconds": 5, "failure_threshold": 24},

@@ -75,6 +75,15 @@ def test_api_calls_claude_on_vertex_through_workload_identity_without_a_key():
     return wait(stack.gsas["api"].email).apply(check)
 
 
+def test_claude_env_is_vertex_by_default_and_a_secret_key_when_configured():
+    vertex = {e["name"]: e for e in stack.claude_env(None)}
+    assert vertex["ANTHROPIC_VERTEX_PROJECT_ID"]["value"] == "proj" and "ANTHROPIC_API_KEY" not in vertex
+    key = {e["name"]: e for e in stack.claude_env("anthropic-api-key")}
+    # Never the Vertex variable as well: the generator would pick Vertex and ignore the key.
+    assert set(key) == {"ANTHROPIC_API_KEY"}
+    assert key["ANTHROPIC_API_KEY"]["value_from"]["secret_key_ref"] == {"name": "anthropic", "key": "api-key"}
+
+
 @pulumi.runtime.test
 def test_api_runs_unprivileged_with_probes_and_one_replica_until_jobs_move_to_redis():
     def check(_):

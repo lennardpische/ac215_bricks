@@ -52,6 +52,9 @@ kubectl -n brickedup port-forward svc/api 8000:80   # then curl localhost:8000/h
 Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 (`us-central1-docker.pkg.dev/<project>/brickedup`), `modelBucket` (ac215-bricks-data), `enableGenerate` (false),
 `apiMinReplicas` (1), `apiMaxReplicas` (1), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
+`anthropicKeySecret` (unset: Claude on Vertex AI with the pod's identity, no key; set to a Secret Manager secret
+such as `anthropic-api-key`: the Claude API with that key, for when Vertex grants no Claude quota, as happened on
+this project in Dec 2026).
 `Pulumi.dev.yaml` holds the dev stack's config. `pulumi stack select dev --create` adds an `encryptionsalt` line to it
 (derived from your passphrase, not secret): commit that change, because the deploy workflow needs it to decrypt
 the stack. `imageTag` is not in the file on purpose: set it by hand for the first `pulumi up`; after that the deploy

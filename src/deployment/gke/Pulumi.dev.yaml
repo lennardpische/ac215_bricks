@@ -2,6 +2,7 @@ config:
   gcp:project: ac215-bricks
   gcp:region: us-central1
   brickedup-gke:enableGenerate: "true"
+  brickedup-gke:anthropicKeySecret: anthropic-api-key
   brickedup-gke:apiMinReplicas: "1"
   brickedup-gke:apiMaxReplicas: "1"
   brickedup-gke:imageTag: 3103fb5

@@ -63,14 +63,33 @@ export function prevBoundary(secs, k) {
 
 // What step k places, as a parts list: [{type, colour, count}], most numerous first.
 export function partsOfStep(model, k) {
-  const step = model.steps[k - 1];
-  if (!step) return [];
+  return k >= 1 && k <= model.steps.length ? partsInRange(model, k - 1, k) : [];
+}
+
+// What steps from..to-1 (0-based) place together, as a parts list: one manual page's parts.
+export function partsInRange(model, from, to) {
+  return countParts(model, model.steps.slice(from, to).flatMap(s => s.parts));
+}
+
+// Every part of the model (including any no step places), as a parts list: the manual's inventory.
+export function inventory(model) {
+  return countParts(model, model.parts.map((_, i) => i));
+}
+
+function countParts(model, indices) {
   const counts = new Map();
-  for (const pi of step.parts) {
+  for (const pi of indices) {
     const p = model.parts[pi];
     const key = `${p.t}|${p.c}`;
     if (!counts.has(key)) counts.set(key, { type: p.t, colour: p.c, count: 0 });
     counts.get(key).count += 1;
   }
   return [...counts.values()].sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
+}
+
+// The instruction manual's pages: one per section, [{n, name, start, end}] where the page covers positions
+// start..end (its steps are start..end-1, 0-based) and shows the model after `end` steps.
+export function manualPages(model) {
+  const secs = sections(model);
+  return secs.map((s, i) => ({ n: i + 1, name: s.name, start: s.start, end: secs[i + 1]?.start ?? model.steps.length }));
 }
