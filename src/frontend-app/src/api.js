@@ -9,7 +9,20 @@ export class ApiError extends Error {
     this.status = status;
     this.log = log;               // compiler output, when the API sends one (detail.log)
     this.requestId = requestId;   // X-Request-ID: the key to this request's lines in Cloud Logging
+    this.limit = null;            // on a 429 for a daily limit: {generator, scope, max, used, remaining, reset_at}
+    this.retryAfter = null;       // on a 429: seconds until trying again makes sense (Retry-After)
   }
+}
+
+// What a 429 says. A daily limit names the generator and the scope ("user" or "global"); a full job queue does not.
+function tooMany(err, body, headers) {
+  const seconds = Number(headers.get("Retry-After") ?? body.retry_after_s);
+  err.retryAfter = Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+  if (body.generator) {
+    const { generator, scope = "user", max = null, used = null, remaining = 0, reset_at: resetAt = null } = body;
+    err.limit = { generator, scope, max, used, remaining, resetAt };
+  }
+  return err;
 }
 
 // The API reports errors as {detail}, where detail is a message, {error, log} for compiler failures, or a list of
@@ -33,8 +46,9 @@ async function request(path, options = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = body.detail ?? body;
-    throw new ApiError(errorMessage(detail, response.status), response.status, detail?.log,
-                       response.headers.get("X-Request-ID"));
+    const err = new ApiError(errorMessage(detail, response.status), response.status, detail?.log,
+                             response.headers.get("X-Request-ID"));
+    throw response.status === 429 ? tooMany(err, body, response.headers) : err;
   }
   return body;
 }
@@ -67,6 +81,25 @@ export const getFile = path => request(path);
 export const startJob = (body, signal) => post("/api/v1/jobs", body, signal, userHeader());
 export const getJob = id => request(`/api/v1/jobs/${encodeURIComponent(id)}`);
 export const cancelJob = id => request(`/api/v1/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// Daily generation limits (GET /api/v1/limits): what this user has left today, per generator, and when it resets:
+// {day, reset_at, retry_after_s, generators: {claude: {label, limit, used, remaining, global}, qwen: {...}}}.
+// Resolves null on an API without limits (404), so the page can simply not show them.
+export async function getLimits() {
+  try {
+    return await request("/api/v1/limits", { headers: userHeader() });
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
+// The request's `generator` and the key it is counted under in the limits. Qwen + RAG is the student model
+// (engine brickspec); Claude writes for the massing and studio engines.
+export const GENERATORS = {
+  claude: { limitKey: "claude", engines: ["studio", "massing"] },
+  "qwen-rag": { limitKey: "qwen", engines: ["brickspec"] },
+};
 
 export const POLL_MS = 1500;
 const FINAL = new Set(["succeeded", "failed", "cancelled"]);
