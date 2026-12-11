@@ -7,6 +7,8 @@ import Loading from "./components/Loading.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { quotaFor } from "./limits.js";
+import useLimits from "./useLimits.js";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
 
@@ -53,6 +55,7 @@ export default function App() {
   const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
+  const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
@@ -140,11 +143,13 @@ export default function App() {
     } catch (err) {
       setResult(null);
       // A cancel is the user's choice, not an error.
+      if (err.limit) noteLimitHit(err.limit);
       if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
       cancelGeneration.current = null;
+      if (firstPhase === "generating") refreshLimits();   // the count changed (or a limit was hit)
     }
   }
 
@@ -219,7 +224,7 @@ export default function App() {
                            engines={genEngines} name={gen.name} engine={genEngine ?? ""}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
-                           generating={generating} busy={busy} />
+                           generating={generating} busy={busy} quota={quotaFor(limits, genGenerator)} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">

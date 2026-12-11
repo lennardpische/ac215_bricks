@@ -127,3 +127,4 @@ button.primary.secondary { background: var(--panel); color: var(--text); border-
 .picker .generator input { margin-top: 3px; width: auto; }
 .generator > span { display: grid; gap: 2px; }
 .picker .generator.unavailable { opacity: .6; cursor: not-allowed; }
+.quota { margin: 0.25rem 0 0.5rem; }

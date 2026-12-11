@@ -1,6 +1,6 @@
 // The page as a whole, with the API client and the 3D parts replaced: what the user sees while connecting,
 // building, and when something goes wrong.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api.js";
@@ -9,7 +9,7 @@ import { health, models, result } from "./test/fixtures.js";
 
 vi.mock("./api.js", async importOriginal => ({
   ...(await importOriginal()),
-  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(),
+  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(), getLimits: vi.fn(),
 }));
 // WebGL is not available in jsdom: the viewer shows its message only, the player and scene builder are stubs.
 vi.mock("./components/Viewer.jsx", () => ({
@@ -25,6 +25,7 @@ beforeEach(() => {
   api.getHealth.mockResolvedValue(health());
   api.getModels.mockResolvedValue(models());
   api.getFile.mockResolvedValue({ parts: [], steps: [] });
+  api.getLimits.mockResolvedValue(null);
   window.history.replaceState(null, "", "/");
 });
 afterEach(() => vi.clearAllMocks());
@@ -213,6 +214,39 @@ describe("App: generating a building", () => {
     expect(alert).toHaveTextContent("Generation failed");
     expect(alert).toHaveTextContent("generator exited with 1");
     expect(alert).toHaveTextContent("anthropic: overloaded");
+  });
+
+  const limitsWith = (claudeUsed, qwenUsed = 0) => ({
+    day: "2026-12-10", reset_at: "2026-12-11T00:00:00Z", retry_after_s: 3600,
+    generators: {
+      claude: { label: "Claude", limit: 3, used: claudeUsed, remaining: 3 - claudeUsed, global: { limit: 100, used: 10, remaining: 90 } },
+      qwen: { label: "Qwen", limit: 10, used: qwenUsed, remaining: 10 - qwenUsed, global: { limit: 1000, used: 0, remaining: 1000 } },
+    },
+  });
+
+  it("says how many builds are left today, and counts down after each generation", async () => {
+    generateOn();
+    api.getLimits.mockResolvedValueOnce(limitsWith(1)).mockResolvedValueOnce(limitsWith(2));
+    api.generate.mockResolvedValue(generated());
+    render(<App />);
+    const p = await panel();
+    expect(await p.findByText(/builds left/)).toHaveTextContent("2 of 3 Claude builds left today.");
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    await waitFor(() => expect(p.getByText(/builds left/)).toHaveTextContent("1 of 3 Claude builds left today."));
+    expect(api.getLimits).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for limits when generating is off, and shows no count when the API has none", async () => {
+    render(<App />);
+    await panel();
+    expect(api.getLimits).not.toHaveBeenCalled();
+    cleanup();
+    generateOn();
+    render(<App />);
+    await panel();
+    await waitFor(() => expect(api.getLimits).toHaveBeenCalled());
+    expect(screen.queryByText(/builds left/)).not.toBeInTheDocument();
   });
 
   it("offers Qwen + RAG only when the API has its engine, and sends it as brickspec", async () => {

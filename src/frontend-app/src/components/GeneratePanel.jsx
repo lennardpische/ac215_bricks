@@ -1,6 +1,7 @@
 // The "any building" panel: type a name, pick who designs it, and the API builds it (POST /api/v1/jobs). Shown
 // under the catalogue picker. When this deployment has generate turned off, the panel says why instead of offering
 // a button that can only fail.
+import QuotaLine from "./QuotaLine.jsx";
 
 // Claude writes programs for these engines; Qwen + RAG (our fine-tuned student) always uses brickspec.
 export const GENERATE_ENGINES = {
@@ -21,7 +22,7 @@ export const GENERATOR_INFO = {
 };
 
 export default function GeneratePanel({ enabled, reason, generators, generator, engines, name, engine, onChange,
-                                        onGenerate, onCancel, generating, busy }) {
+                                        onGenerate, onCancel, generating, busy, quota = null }) {
   const chosen = generators.find(g => g.key === generator);
   const ready = enabled && Boolean(chosen?.available) && name.trim().length > 0 && !busy;
   const locked = !enabled || busy;
@@ -65,6 +66,8 @@ export default function GeneratePanel({ enabled, reason, generators, generator, 
           </select>
         </>
       )}
+
+      {enabled && chosen?.available && <QuotaLine quota={quota} label={GENERATOR_INFO[generator]?.label ?? generator} />}
 
       {/* Separate keys: React must not turn the clicked Cancel button into the submit button while the click is
           still being handled, or the click would also submit the form and start a new generation. */}

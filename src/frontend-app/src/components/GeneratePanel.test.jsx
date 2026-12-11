@@ -75,6 +75,12 @@ describe("GeneratePanel", () => {
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
   });
 
+  it("shows the day's count for the chosen generator", () => {
+    renderPanel({ quota: { max: 10, left: 7, globalMax: null, globalLeft: null, exhausted: null, resetAt: null },
+                  generator: "qwen-rag" });
+    expect(screen.getByText(/builds left/)).toHaveTextContent("7 of 10 Qwen + RAG builds left today.");
+  });
+
   it("offers Cancel while its generation runs", async () => {
     const { onCancel } = renderPanel({ name: "Lowell House", generating: true, busy: true });
     expect(screen.queryByRole("button", { name: "Generate" })).not.toBeInTheDocument();
