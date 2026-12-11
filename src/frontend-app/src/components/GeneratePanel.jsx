@@ -1,16 +1,30 @@
-// The "any building" panel: type a name and the API's agent designs it (POST /api/v1/jobs). Shown under the
-// catalogue picker. When this deployment has generate turned off, the panel says why instead of offering a
-// button that can only fail.
+// The "any building" panel: type a name, pick who designs it, and the API builds it (POST /api/v1/jobs). Shown
+// under the catalogue picker. When this deployment has generate turned off, the panel says why instead of offering
+// a button that can only fail.
 
+// Claude writes programs for these engines; Qwen + RAG (our fine-tuned student) always uses brickspec.
 export const GENERATE_ENGINES = {
   studio: "Brick Studio (detailed)",
   massing: "Massing (Model 0)",
-  brickspec: "Fine-tuned student (BrickSpec)",
 };
 
-export default function GeneratePanel({ enabled, reason, engines, name, engine, onChange, onGenerate, onCancel,
-                                        generating, busy }) {
-  const ready = enabled && name.trim().length > 0 && !busy;
+// Who designs the building. The API counts each one's daily builds separately (GET /api/v1/limits).
+export const GENERATOR_INFO = {
+  claude: {
+    label: "Claude",
+    blurb: "The most detailed designs. A paid AI model, so builds are limited per day. About a minute.",
+  },
+  "qwen-rag": {
+    label: "Qwen + RAG",
+    blurb: "Our own fine-tuned open model on our GPU, using tips from real LEGO manuals. Simpler shapes, more builds a day.",
+  },
+};
+
+export default function GeneratePanel({ enabled, reason, generators, generator, engines, name, engine, onChange,
+                                        onGenerate, onCancel, generating, busy }) {
+  const chosen = generators.find(g => g.key === generator);
+  const ready = enabled && Boolean(chosen?.available) && name.trim().length > 0 && !busy;
+  const locked = !enabled || busy;
   return (
     <form className="panel picker generate" aria-label="Generate a building"
           onSubmit={e => { e.preventDefault(); if (ready) onGenerate(); }}>
@@ -24,12 +38,33 @@ export default function GeneratePanel({ enabled, reason, engines, name, engine, 
 
       <label htmlFor="gen-name">Building name</label>
       <input id="gen-name" type="text" maxLength={200} placeholder="e.g. Lowell House" autoComplete="off"
-             value={name} disabled={!enabled || busy} onChange={e => onChange({ name: e.target.value })} />
+             value={name} disabled={locked} onChange={e => onChange({ name: e.target.value })} />
 
-      <label htmlFor="gen-engine">Engine</label>
-      <select id="gen-engine" value={engine} disabled={!enabled || busy} onChange={e => onChange({ engine: e.target.value })}>
-        {engines.map(key => <option key={key} value={key}>{GENERATE_ENGINES[key] ?? key}</option>)}
-      </select>
+      <fieldset className="generators" disabled={locked}>
+        <legend>Designed by</legend>
+        {generators.map(g => {
+          const info = GENERATOR_INFO[g.key] ?? { label: g.key, blurb: "" };
+          return (
+            <label key={g.key} className={`generator${g.available ? "" : " unavailable"}`}>
+              <input type="radio" name="generator" value={g.key} checked={generator === g.key}
+                     disabled={!g.available} onChange={() => onChange({ generator: g.key })} />
+              <span>
+                <strong>{info.label}</strong>
+                <span className="muted small">{g.available ? info.blurb : g.reason}</span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+
+      {generator === "claude" && engines.length > 1 && (
+        <>
+          <label htmlFor="gen-engine">Engine</label>
+          <select id="gen-engine" value={engine} disabled={locked} onChange={e => onChange({ engine: e.target.value })}>
+            {engines.map(key => <option key={key} value={key}>{GENERATE_ENGINES[key] ?? key}</option>)}
+          </select>
+        </>
+      )}
 
       {/* Separate keys: React must not turn the clicked Cancel button into the submit button while the click is
           still being handled, or the click would also submit the form and start a new generation. */}
@@ -38,7 +73,6 @@ export default function GeneratePanel({ enabled, reason, engines, name, engine, 
       ) : (
         <button key="generate" type="submit" className="primary" disabled={!ready}>Generate</button>
       )}
-      {enabled && <p className="muted small hint">An AI agent designs it, then the compiler builds it. Takes about a minute.</p>}
     </form>
   );
 }

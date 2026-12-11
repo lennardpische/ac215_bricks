@@ -215,12 +215,23 @@ describe("App: generating a building", () => {
     expect(alert).toHaveTextContent("anthropic: overloaded");
   });
 
-  it("offers the student model only when the API has it", async () => {
+  it("offers Qwen + RAG only when the API has its engine, and sends it as brickspec", async () => {
     generateOn();
+    api.generate.mockResolvedValue(generated());
+    const { unmount } = render(<App />);
+    expect((await panel()).getByRole("radio", { name: /Qwen \+ RAG/ })).toBeDisabled();
+    unmount();
+
     api.getHealth.mockResolvedValue(health({ engines: { massing: true, studio: true, brickspec: true } }));
     render(<App />);
-    const engines = [...(await panel()).getByLabelText("Engine").options].map(o => o.value);
-    expect(engines).toEqual(["studio", "massing", "brickspec"]);
+    const p = await panel();
+    await waitFor(() => expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeEnabled());
+    expect([...p.getByLabelText("Engine").options].map(o => o.value)).toEqual(["studio", "massing"]);
+    await userEvent.click(p.getByRole("radio", { name: /Qwen \+ RAG/ }));
+    expect(p.queryByLabelText("Engine")).not.toBeInTheDocument();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenCalledWith({ name: "Lowell House", engine: "brickspec" }, expect.anything());
   });
 });
 

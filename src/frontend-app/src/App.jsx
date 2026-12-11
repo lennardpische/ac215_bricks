@@ -50,7 +50,7 @@ export default function App() {
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
-  const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
+  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
@@ -103,7 +103,9 @@ export default function App() {
     cancelGeneration.current = control;
     const name = gen.name.trim();
     setJob({ status: "queued", name });
-    return show("generating", () => generate({ name, engine: genEngine }, {
+    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way.
+    const engine = genGenerator === "qwen-rag" ? "brickspec" : genEngine;
+    return show("generating", () => generate({ name, engine }, {
       signal: control.signal,
       onUpdate: update => setJob({ ...update, name }),
     }));
@@ -159,9 +161,15 @@ export default function App() {
   const busy = phase !== null;
   const generating = job !== null;
   // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
-  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
-    key === "brickspec" ? health?.engines?.brickspec : models.engines[key]?.available) : [];
+  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key => models.engines[key]?.available) : [];
   const genEngine = genEngines.includes(gen.engine) ? gen.engine : genEngines[0];
+  // Who can design a building on this deployment: Claude needs an engine, Qwen + RAG its server (engine brickspec).
+  const generators = [
+    { key: "claude", available: genEngines.length > 0, reason: "No engine for Claude on this deployment." },
+    { key: "qwen-rag", available: Boolean(health?.engines?.brickspec), reason: "Not running on this deployment yet." },
+  ];
+  const genGenerator = generators.find(g => g.key === gen.generator)?.available ? gen.generator
+    : (generators.find(g => g.available)?.key ?? gen.generator);
   let message = null;
   if (busy) {
     const text = phase === "generating" ? generatingText(job?.name ?? gen.name, job) : PHASES[phase];
@@ -206,8 +214,9 @@ export default function App() {
                       onChange={change => setChoice(c => ({ ...c, ...change }))}
                       onBuild={() => build()} />
             )}
-            <GeneratePanel enabled={Boolean(models.modes?.generate) && genEngines.length > 0}
-                           reason={health?.generate_reason} engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+            <GeneratePanel enabled={Boolean(models.modes?.generate) && generators.some(g => g.available)}
+                           reason={health?.generate_reason} generators={generators} generator={genGenerator}
+                           engines={genEngines} name={gen.name} engine={genEngine ?? ""}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
                            generating={generating} busy={busy} />

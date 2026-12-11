@@ -120,3 +120,10 @@ button.primary.secondary { background: var(--panel); color: var(--text); border-
 .generate [role="note"] { margin: 0 0 4px; }
 .generate [role="note"] p { margin: 0 0 4px; }
 .generate summary { cursor: pointer; }
+
+.generators { border: 0; padding: 0; margin: 10px 0 0; min-width: 0; }
+.generators legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.picker .generator { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-weight: 400; cursor: pointer; }
+.picker .generator input { margin-top: 3px; width: auto; }
+.generator > span { display: grid; gap: 2px; }
+.picker .generator.unavailable { opacity: .6; cursor: not-allowed; }
