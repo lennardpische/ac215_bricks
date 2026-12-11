@@ -76,9 +76,25 @@ describe("GeneratePanel", () => {
   });
 
   it("shows the day's count for the chosen generator", () => {
-    renderPanel({ quota: { max: 10, left: 7, globalMax: null, globalLeft: null, exhausted: null, resetAt: null },
+    renderPanel({ quotas: { "qwen-rag": { max: 10, left: 7, globalMax: null, globalLeft: null, exhausted: null, resetAt: null } },
                   generator: "qwen-rag" });
     expect(screen.getByText(/builds left/)).toHaveTextContent("7 of 10 Qwen + RAG builds left today.");
+  });
+
+  it("stops Claude when its builds are used up, and offers Qwen + RAG instead", async () => {
+    const usedUp = { max: 3, left: 0, globalMax: 100, globalLeft: 50, exhausted: "user", resetAt: null };
+    const { onChange } = renderPanel({ name: "Lowell House", quotas: { claude: usedUp } });
+    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(screen.queryByText(/builds left/)).not.toBeInTheDocument();
+    expect(screen.getByRole("note", { name: "Daily limit" })).toHaveTextContent("You've used today's 3 Claude builds.");
+    await userEvent.click(screen.getByRole("button", { name: "Use Qwen + RAG" }));
+    expect(onChange).toHaveBeenLastCalledWith({ generator: "qwen-rag" });
+  });
+
+  it("offers no switch when the other generator is not running", () => {
+    const usedUp = { max: 3, left: 0, globalMax: 100, globalLeft: 50, exhausted: "user", resetAt: null };
+    renderPanel({ quotas: { claude: usedUp }, generators: NO_QWEN });
+    expect(screen.queryByRole("button", { name: /Use/ })).not.toBeInTheDocument();
   });
 
   it("offers Cancel while its generation runs", async () => {

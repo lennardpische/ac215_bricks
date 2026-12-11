@@ -128,3 +128,8 @@ button.primary.secondary { background: var(--panel); color: var(--text); border-
 .generator > span { display: grid; gap: 2px; }
 .picker .generator.unavailable { opacity: .6; cursor: not-allowed; }
 .quota { margin: 0.25rem 0 0.5rem; }
+.limit-notice { margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid var(--warn); border-radius: 4px; }
+.limit-notice p { margin: 0; }
+.limit-notice p + p { margin-top: 6px; }
+button.link { padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer; }

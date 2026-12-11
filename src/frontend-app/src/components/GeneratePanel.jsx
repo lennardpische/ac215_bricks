@@ -1,6 +1,7 @@
 // The "any building" panel: type a name, pick who designs it, and the API builds it (POST /api/v1/jobs). Shown
 // under the catalogue picker. When this deployment has generate turned off, the panel says why instead of offering
 // a button that can only fail.
+import LimitNotice from "./LimitNotice.jsx";
 import QuotaLine from "./QuotaLine.jsx";
 
 // Claude writes programs for these engines; Qwen + RAG (our fine-tuned student) always uses brickspec.
@@ -22,9 +23,14 @@ export const GENERATOR_INFO = {
 };
 
 export default function GeneratePanel({ enabled, reason, generators, generator, engines, name, engine, onChange,
-                                        onGenerate, onCancel, generating, busy, quota = null }) {
+                                        onGenerate, onCancel, generating, busy, quotas = {} }) {
   const chosen = generators.find(g => g.key === generator);
-  const ready = enabled && Boolean(chosen?.available) && name.trim().length > 0 && !busy;
+  const quota = quotas[generator] ?? null;
+  const usedUp = Boolean(quota?.exhausted);
+  const ready = enabled && Boolean(chosen?.available) && !usedUp && name.trim().length > 0 && !busy;
+  // Where to send the visitor when this generator's day is used up: another one that is running and has builds.
+  const other = generators.find(g => g.key !== generator && g.available && !quotas[g.key]?.exhausted);
+  const labelOf = key => GENERATOR_INFO[key]?.label ?? key;
   const locked = !enabled || busy;
   return (
     <form className="panel picker generate" aria-label="Generate a building"
@@ -67,7 +73,10 @@ export default function GeneratePanel({ enabled, reason, generators, generator, 
         </>
       )}
 
-      {enabled && chosen?.available && <QuotaLine quota={quota} label={GENERATOR_INFO[generator]?.label ?? generator} />}
+      {enabled && chosen?.available && !generating && (usedUp
+        ? <LimitNotice quota={quota} label={labelOf(generator)} other={other && { key: other.key, label: labelOf(other.key) }}
+                       onSwitch={() => onChange({ generator: other.key })} />
+        : <QuotaLine quota={quota} label={labelOf(generator)} />)}
 
       {/* Separate keys: React must not turn the clicked Cancel button into the submit button while the click is
           still being handled, or the click would also submit the form and start a new generation. */}

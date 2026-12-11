@@ -249,6 +249,49 @@ describe("App: generating a building", () => {
     expect(screen.queryByText(/builds left/)).not.toBeInTheDocument();
   });
 
+  const tooMany = (message, extra) => Object.assign(new api.ApiError(message, 429), extra);
+
+  it("when Claude's builds run out mid-day, says so in the panel and switches to Qwen + RAG", async () => {
+    generateOn();
+    api.getHealth.mockResolvedValue(health({ engines: { massing: true, studio: true, brickspec: true } }));
+    api.getLimits.mockResolvedValueOnce(limitsWith(2)).mockResolvedValue(limitsWith(3));
+    api.generate.mockRejectedValueOnce(tooMany("Daily limit reached for claude", {
+      limit: { generator: "claude", scope: "user", max: 3, used: 3, remaining: 0, resetAt: "2026-12-11T00:00:00Z" },
+      retryAfter: 3600,
+    }));
+    render(<App />);
+    const p = await panel();
+    await p.findByText(/builds left/);
+    await waitFor(() => expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeEnabled());
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+
+    const notice = await p.findByRole("note", { name: "Daily limit" });
+    expect(notice).toHaveTextContent("You've used today's 3 Claude builds.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();   // the panel says it; no second error box
+    expect(p.getByRole("button", { name: "Generate" })).toBeDisabled();
+
+    api.generate.mockResolvedValue(generated());
+    await userEvent.click(p.getByRole("button", { name: "Use Qwen + RAG" }));
+    expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeChecked();
+    expect(p.getByText(/builds left/)).toHaveTextContent("10 of 10 Qwen + RAG builds left today.");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenLastCalledWith({ name: "Lowell House", engine: "brickspec" }, expect.anything());
+  });
+
+  it("says the API is busy, and for how long, when the job queue is full", async () => {
+    generateOn();
+    api.generate.mockRejectedValueOnce(tooMany("The job queue is full.", { retryAfter: 30 }));
+    render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too busy right now");
+    expect(alert).toHaveTextContent("The job queue is full. Try again in about 30 seconds.");
+    expect(p.queryByRole("note", { name: "Daily limit" })).not.toBeInTheDocument();
+  });
+
   it("offers Qwen + RAG only when the API has its engine, and sends it as brickspec", async () => {
     generateOn();
     api.generate.mockResolvedValue(generated());

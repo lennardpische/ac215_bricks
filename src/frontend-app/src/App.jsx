@@ -30,6 +30,11 @@ const PHASES = {
   drawing: "Drawing the parts…",
 };
 
+// "40 seconds", "3 minutes": how long a busy API asked us to wait (Retry-After).
+function waitText(seconds) {
+  return seconds < 90 ? `${Math.max(1, Math.round(seconds))} seconds` : `${Math.round(seconds / 60)} minutes`;
+}
+
 // While generating, the job's stage says more than "Generating…" (GET /api/v1/jobs/{id}).
 function generatingText(name, job) {
   const stage = {
@@ -142,9 +147,11 @@ export default function App() {
       setScene(built);
     } catch (err) {
       setResult(null);
+      if (err.limit) noteLimitHit(err.limit);   // the Generate panel says so, and offers the other generator
+      else if (err.status === 429) setBuildError(Object.assign(err, { title: "Too busy right now",
+        message: `${err.message}${err.retryAfter ? ` Try again in about ${waitText(err.retryAfter)}.` : ""}` }));
       // A cancel is the user's choice, not an error.
-      if (err.limit) noteLimitHit(err.limit);
-      if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
+      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
@@ -224,7 +231,7 @@ export default function App() {
                            engines={genEngines} name={gen.name} engine={genEngine ?? ""}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
-                           generating={generating} busy={busy} quota={quotaFor(limits, genGenerator)} />
+                           generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">
