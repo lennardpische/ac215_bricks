@@ -64,7 +64,7 @@ export default function GeneratePanel({ enabled, reason, generators, generator, 
         })}
       </fieldset>
 
-      {generator === "claude" && engines.length > 1 && (
+      {generator === "claude" && engines.length > 1 && !usedUp && (
         <>
           <label htmlFor="gen-engine">Engine</label>
           <select id="gen-engine" value={engine} disabled={locked} onChange={e => onChange({ engine: e.target.value })}>

@@ -86,6 +86,7 @@ describe("GeneratePanel", () => {
     const { onChange } = renderPanel({ name: "Lowell House", quotas: { claude: usedUp } });
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
     expect(screen.queryByText(/builds left/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Engine")).not.toBeInTheDocument();   // nothing to choose for a used-up generator
     expect(screen.getByRole("note", { name: "Daily limit" })).toHaveTextContent("You've used today's 3 Claude builds.");
     await userEvent.click(screen.getByRole("button", { name: "Use Qwen + RAG" }));
     expect(onChange).toHaveBeenLastCalledWith({ generator: "qwen-rag" });
