@@ -1,6 +1,7 @@
 // The api-service client: every request the frontend makes goes through here.
 // Endpoints and shapes are documented in src/api-service/docs/API.md (and live at <API>/docs).
 import { API_BASE_URL } from "./config.js";
+import { getUserId } from "./userId.js";
 
 export class ApiError extends Error {
   constructor(message, status, log, requestId) {
@@ -45,20 +46,25 @@ export function apiUrl(path) {
 
 export const getHealth = () => request("/api/v1/health");
 export const getModels = () => request("/api/v1/models");
-const post = (path, body, signal) => request(path, {
+// Requests that spend the user's daily generations carry the anonymous user id (X-User-Id); the API counts by it.
+// Only those: catalogue builds and file downloads cost nothing, and leaving the header off keeps them working
+// against an API whose CORS rules predate it.
+const userHeader = () => ({ "X-User-Id": getUserId() });
+const post = (path, body, signal, headers = {}) => request(path, {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", ...headers },
   body: JSON.stringify(body),
   signal,
 });
-export const predict = (body, signal) => post("/api/v1/predict", body, signal);
+export const predict = (body, signal) =>
+  post("/api/v1/predict", body, signal, body?.mode === "generate" ? userHeader() : {});
 // model.json can be several MB for studio buildings; fetched separately from the summary.
 export const getFile = path => request(path);
 
 // Generating a building that is not in the catalogue takes tens of seconds, so it runs as a job on the API:
 // POST /api/v1/jobs starts it, GET /api/v1/jobs/{id} reports status and stage, DELETE cancels it.
 // Contract: docs/milestone4/GENERATE-JOBS.md.
-export const startJob = (body, signal) => post("/api/v1/jobs", body, signal);
+export const startJob = (body, signal) => post("/api/v1/jobs", body, signal, userHeader());
 export const getJob = id => request(`/api/v1/jobs/${encodeURIComponent(id)}`);
 export const cancelJob = id => request(`/api/v1/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
 
