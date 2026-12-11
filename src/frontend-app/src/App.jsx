@@ -9,6 +9,8 @@ import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
 import { API_BASE_URL } from "./config.js";
+import { quotaFor } from "./limits.js";
+import useLimits from "./useLimits.js";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
 
@@ -33,6 +35,11 @@ const PHASES = {
   drawing: "Drawing the parts…",
 };
 
+// "40 seconds", "3 minutes": how long a busy API asked us to wait (Retry-After).
+function waitText(seconds) {
+  return seconds < 90 ? `${Math.max(1, Math.round(seconds))} seconds` : `${Math.round(seconds / 60)} minutes`;
+}
+
 // While generating, the job's stage says more than "Generating…" (GET /api/v1/jobs/{id}).
 function generatingText(name, job) {
   const stage = {
@@ -56,9 +63,10 @@ export default function App() {
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
-  const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
+  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
+  const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
@@ -117,7 +125,9 @@ export default function App() {
     cancelGeneration.current = control;
     const name = gen.name.trim();
     setJob({ status: "queued", name });
-    return show("generating", () => generate({ name, engine: genEngine }, {
+    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way.
+    const engine = genGenerator === "qwen-rag" ? "brickspec" : genEngine;
+    return show("generating", () => generate({ name, engine }, {
       signal: control.signal,
       onUpdate: update => setJob({ ...update, name }),
     }));
@@ -152,12 +162,16 @@ export default function App() {
       setScene(built);
     } catch (err) {
       setResult(null);
+      if (err.limit) noteLimitHit(err.limit);   // the Generate panel says so, and offers the other generator
+      else if (err.status === 429) setBuildError(Object.assign(err, { title: "Too busy right now",
+        message: `${err.message}${err.retryAfter ? ` Try again in about ${waitText(err.retryAfter)}.` : ""}` }));
       // A cancel is the user's choice, not an error.
-      if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
+      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
       cancelGeneration.current = null;
+      if (firstPhase === "generating") refreshLimits();   // the count changed (or a limit was hit)
     }
   }
 
@@ -175,9 +189,15 @@ export default function App() {
   const showManual = view === "manual" && Boolean(model && scene) && !busy;
   const generating = job !== null;
   // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
-  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
-    key === "brickspec" ? health?.engines?.brickspec : models.engines[key]?.available) : [];
+  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key => models.engines[key]?.available) : [];
   const genEngine = genEngines.includes(gen.engine) ? gen.engine : genEngines[0];
+  // Who can design a building on this deployment: Claude needs an engine, Qwen + RAG its server (engine brickspec).
+  const generators = [
+    { key: "claude", available: genEngines.length > 0, reason: "No engine for Claude on this deployment." },
+    { key: "qwen-rag", available: Boolean(health?.engines?.brickspec), reason: "Not running on this deployment yet." },
+  ];
+  const genGenerator = generators.find(g => g.key === gen.generator)?.available ? gen.generator
+    : (generators.find(g => g.available)?.key ?? gen.generator);
   let message = null;
   if (busy) {
     const text = phase === "generating" ? generatingText(job?.name ?? gen.name, job) : PHASES[phase];
@@ -230,11 +250,12 @@ export default function App() {
                       onChange={change => setChoice(c => ({ ...c, ...change }))}
                       onBuild={() => build()} />
             )}
-            <GeneratePanel enabled={Boolean(models.modes?.generate) && genEngines.length > 0}
-                           reason={health?.generate_reason} engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+            <GeneratePanel enabled={Boolean(models.modes?.generate) && generators.some(g => g.available)}
+                           reason={health?.generate_reason} generators={generators} generator={genGenerator}
+                           engines={genEngines} name={gen.name} engine={genEngine ?? ""}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
-                           generating={generating} busy={busy} />
+                           generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">

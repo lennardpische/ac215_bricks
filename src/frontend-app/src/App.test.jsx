@@ -1,6 +1,6 @@
 // The page as a whole, with the API client and the 3D parts replaced: what the user sees while connecting,
 // building, and when something goes wrong.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api.js";
@@ -9,7 +9,7 @@ import { health, models, result } from "./test/fixtures.js";
 
 vi.mock("./api.js", async importOriginal => ({
   ...(await importOriginal()),
-  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(),
+  getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(), getLimits: vi.fn(),
 }));
 // WebGL is not available in jsdom: the viewer shows its message only, the player and scene builder are stubs.
 vi.mock("./components/Viewer.jsx", () => ({
@@ -28,6 +28,7 @@ beforeEach(() => {
   api.getHealth.mockResolvedValue(health());
   api.getModels.mockResolvedValue(models());
   api.getFile.mockResolvedValue({ parts: [], steps: [] });
+  api.getLimits.mockResolvedValue(null);
   window.history.replaceState(null, "", "/");
 });
 afterEach(() => vi.clearAllMocks());
@@ -244,12 +245,99 @@ describe("App: generating a building", () => {
     expect(alert).toHaveTextContent("anthropic: overloaded");
   });
 
-  it("offers the student model only when the API has it", async () => {
+  const limitsWith = (claudeUsed, qwenUsed = 0) => ({
+    day: "2026-12-10", reset_at: "2026-12-11T00:00:00Z", retry_after_s: 3600,
+    generators: {
+      claude: { label: "Claude", limit: 3, used: claudeUsed, remaining: 3 - claudeUsed, global: { limit: 100, used: 10, remaining: 90 } },
+      qwen: { label: "Qwen", limit: 10, used: qwenUsed, remaining: 10 - qwenUsed, global: { limit: 1000, used: 0, remaining: 1000 } },
+    },
+  });
+
+  it("says how many builds are left today, and counts down after each generation", async () => {
+    generateOn();
+    api.getLimits.mockResolvedValueOnce(limitsWith(1)).mockResolvedValueOnce(limitsWith(2));
+    api.generate.mockResolvedValue(generated());
+    render(<App />);
+    const p = await panel();
+    expect(await p.findByText(/builds left/)).toHaveTextContent("2 of 3 Claude builds left today.");
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    await waitFor(() => expect(p.getByText(/builds left/)).toHaveTextContent("1 of 3 Claude builds left today."));
+    expect(api.getLimits).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for limits when generating is off, and shows no count when the API has none", async () => {
+    render(<App />);
+    await panel();
+    expect(api.getLimits).not.toHaveBeenCalled();
+    cleanup();
+    generateOn();
+    render(<App />);
+    await panel();
+    await waitFor(() => expect(api.getLimits).toHaveBeenCalled());
+    expect(screen.queryByText(/builds left/)).not.toBeInTheDocument();
+  });
+
+  const tooMany = (message, extra) => Object.assign(new api.ApiError(message, 429), extra);
+
+  it("when Claude's builds run out mid-day, says so in the panel and switches to Qwen + RAG", async () => {
     generateOn();
     api.getHealth.mockResolvedValue(health({ engines: { massing: true, studio: true, brickspec: true } }));
+    api.getLimits.mockResolvedValueOnce(limitsWith(2)).mockResolvedValue(limitsWith(3));
+    api.generate.mockRejectedValueOnce(tooMany("Daily limit reached for claude", {
+      limit: { generator: "claude", scope: "user", max: 3, used: 3, remaining: 0, resetAt: "2026-12-11T00:00:00Z" },
+      retryAfter: 3600,
+    }));
     render(<App />);
-    const engines = [...(await panel()).getByLabelText("Engine").options].map(o => o.value);
-    expect(engines).toEqual(["studio", "massing", "brickspec"]);
+    const p = await panel();
+    await p.findByText(/builds left/);
+    await waitFor(() => expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeEnabled());
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+
+    const notice = await p.findByRole("note", { name: "Daily limit" });
+    expect(notice).toHaveTextContent("You've used today's 3 Claude builds.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();   // the panel says it; no second error box
+    expect(p.getByRole("button", { name: "Generate" })).toBeDisabled();
+
+    api.generate.mockResolvedValue(generated());
+    await userEvent.click(p.getByRole("button", { name: "Use Qwen + RAG" }));
+    expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeChecked();
+    expect(p.getByText(/builds left/)).toHaveTextContent("10 of 10 Qwen + RAG builds left today.");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenLastCalledWith({ name: "Lowell House", engine: "brickspec" }, expect.anything());
+  });
+
+  it("says the API is busy, and for how long, when the job queue is full", async () => {
+    generateOn();
+    api.generate.mockRejectedValueOnce(tooMany("The job queue is full.", { retryAfter: 30 }));
+    render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too busy right now");
+    expect(alert).toHaveTextContent("The job queue is full. Try again in about 30 seconds.");
+    expect(p.queryByRole("note", { name: "Daily limit" })).not.toBeInTheDocument();
+  });
+
+  it("offers Qwen + RAG only when the API has its engine, and sends it as brickspec", async () => {
+    generateOn();
+    api.generate.mockResolvedValue(generated());
+    const { unmount } = render(<App />);
+    expect((await panel()).getByRole("radio", { name: /Qwen \+ RAG/ })).toBeDisabled();
+    unmount();
+
+    api.getHealth.mockResolvedValue(health({ engines: { massing: true, studio: true, brickspec: true } }));
+    render(<App />);
+    const p = await panel();
+    await waitFor(() => expect(p.getByRole("radio", { name: /Qwen \+ RAG/ })).toBeEnabled());
+    expect([...p.getByLabelText("Engine").options].map(o => o.value)).toEqual(["studio", "massing"]);
+    await userEvent.click(p.getByRole("radio", { name: /Qwen \+ RAG/ }));
+    expect(p.queryByLabelText("Engine")).not.toBeInTheDocument();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenCalledWith({ name: "Lowell House", engine: "brickspec" }, expect.anything());
   });
 });
 
