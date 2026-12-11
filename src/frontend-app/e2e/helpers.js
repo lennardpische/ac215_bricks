@@ -6,6 +6,23 @@ export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 // A small, quick build: the Giza massing model at a 100-piece budget (the same one CI's smoke test compiles).
 export const QUICK = { engine: "massing", building: "giza", target: 100, name: "Great Pyramid of Giza" };
 
+export const json = (route, status, body) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+// Make the page believe this API has generate turned on (the real catalogue and health, one flag changed).
+// brickspec true/false: report the Qwen + RAG engine (engine brickspec) as there or not, whatever this API has.
+export async function generateOn(page, { brickspec } = {}) {
+  await page.route(`${API_URL}/api/v1/models`, async route => {
+    const real = await (await route.fetch()).json();
+    await json(route, 200, { ...real, modes: { ...real.modes, generate: true } });
+  });
+  await page.route(`${API_URL}/api/v1/health`, async route => {
+    const real = await (await route.fetch()).json();
+    const engines = brickspec === undefined ? real.engines : { ...real.engines, brickspec };
+    await json(route, 200, { ...real, engines, generate: true, generate_reason: null });
+  });
+}
+
 export async function openApp(page, path = "/") {
   await page.goto(path);
   await expect(page.getByText("API online")).toBeVisible();
