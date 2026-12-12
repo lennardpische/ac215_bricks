@@ -51,22 +51,22 @@ def runner_writing_eval(repo: Path, rate: float, fail_at: str | None = None):
             return subprocess.CompletedProcess(cmd, 2)
         if "model-evaluation" in cmd:
             d = repo / "data" / "models" / "lora-v1"
-            d.mkdir(parents=True, exist_ok=True)
-            (d / "eval.json").write_text(json.dumps({"validity_rate": rate}))
+            (d / "adapter").mkdir(parents=True, exist_ok=True)   # what train would have written
+            (d / "eval.json").write_text(json.dumps({"validity_rate": rate, "mean_footprint_iou": 0.8}))
         return subprocess.CompletedProcess(cmd, 0)
 
     return run, calls
 
 
-@pytest.mark.parametrize("rate,candidate", [(0.9, True), (0.5, False)])
-def test_full_local_run_and_gate(tmp_path, rate, candidate):
+@pytest.mark.parametrize("rate,promoted", [(0.9, True), (0.5, False)])
+def test_full_local_run_and_gate(tmp_path, rate, promoted):
     repo = fake_repo(tmp_path)
     run, calls = runner_writing_eval(repo, rate)
     out = io.StringIO()
     assert run_local(repo=repo, out=out, runner=run) == 0
     assert len(calls) == 5
-    assert (repo / "data" / "models" / "CANDIDATE").exists() is candidate
-    assert ("PASSED" if candidate else "FAILED") in out.getvalue()
+    assert (repo / "data" / "models" / "production" / "promoted.json").exists() is promoted
+    assert ("PASSED" if promoted else "FAILED") in out.getvalue()
 
 
 def test_failure_stops_the_run(tmp_path):
@@ -82,7 +82,37 @@ def test_uv_mode_uses_host_data_dir(tmp_path):
     out = io.StringIO()
     run_local(mode="uv", dry_run=True, repo=repo, out=out)
     assert f"--data-dir {repo / 'data'}" in out.getvalue()
-    assert f"uv run --directory {repo / 'src' / 'data-collector'} data-collector" in out.getvalue()
+    assert f"uv run --directory {repo / 'src' / 'data-collector'} sh -c" in out.getvalue()
+
+
+@pytest.mark.parametrize("manifest,buildings,scrapes", [
+    ('{"sources": {"buildings": {"status": "ok"}}}', "{}\n", False),     # complete: reused (new-data trigger)
+    ('{"sources": {"buildings": {"status": "failed"}}}', "{}\n", True),  # a failed scrape is not a snapshot
+    (None, "{}\n", True),                                               # half-written: no manifest yet
+    ('{"sources": {"buildings": {"status": "ok"}}}', "", True),         # empty buildings file
+    (None, None, True),                                                 # new snapshot id: scrape
+])
+def test_collect_reuses_a_complete_snapshot(tmp_path, manifest, buildings, scrapes):
+    """Runs collect's real shell command, with a fake data-collector on PATH that records its arguments."""
+    bin_dir, snap = tmp_path / "bin", tmp_path / "data" / "raw" / "s1"
+    bin_dir.mkdir()
+    (bin_dir / "data-collector").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/scraped\n')
+    (bin_dir / "data-collector").chmod(0o755)
+    if buildings is not None:
+        (snap / "buildings").mkdir(parents=True)
+        (snap / "buildings" / "buildings.jsonl").write_text(buildings)
+    if manifest is not None:
+        snap.mkdir(parents=True, exist_ok=True)
+        (snap / "manifest.json").write_text(json.dumps(json.loads(manifest), indent=2))
+    collect = STEPS[0]
+    args = [str(a) for a in collect.render({"data_dir": str(tmp_path / "data"), "snapshot_id": "s1", "scrape_limit": 7})]
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin"}
+    subprocess.run([*collect.command, *args], check=True, env=env, capture_output=True)
+    scraped = tmp_path / "scraped"
+    assert scraped.exists() is scrapes
+    if scrapes:
+        assert scraped.read_text().split() == ["--data-dir", str(tmp_path / "data"), "scrape", "--sources", "buildings",
+                                               "--snapshot-id", "s1", "--limit", "7"]
 
 
 def test_parse_params_types():

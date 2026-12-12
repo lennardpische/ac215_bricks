@@ -141,6 +141,12 @@ in-memory design, and the fix belongs in M5: a `GET` can land on a different ins
 job state in GCS or Firestore, or run one instance), and Cloud Run throttles CPU after a response is sent (fix:
 `--no-cpu-throttling`). Worth a line in the M5 plan.
 
+> **M5 (done):** job state is in Redis when `REDIS_URL` is set, so any API replica answers `GET` and `DELETE`;
+> the work still runs in the replica that took the `POST`. M5 runs on GKE, where CPU is not throttled after a
+> response. Jobs now also count against daily per-user limits (`X-User-Id`, 429 with `Retry-After`,
+> `GET /api/v1/limits`). The contract above is unchanged. See
+> [../milestone5/JOBS-AND-LIMITS.md](../milestone5/JOBS-AND-LIMITS.md).
+
 ## Frontend side (Elvin)
 
 - `api.js`: `startJob(body)`, `getJob(id)`, `cancelJob(id)`, and `generate(body, onUpdate, signal)` that starts the job,

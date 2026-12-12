@@ -1,0 +1,5 @@
+# The function needs only trigger.py's imports (no kfp: it submits the already compiled template).
+# Versions as in ../uv.lock.
+functions-framework>=3.8,<4
+google-cloud-aiplatform==2.7.0
+google-cloud-storage==3.17.1

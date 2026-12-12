@@ -1,0 +1,98 @@
+# Milestone 5 CD: deploy to GKE (src/deployment/gke) on every merge to main, once CI has passed on that commit.
+# Also runnable by hand (Actions -> Deploy -> Run workflow). Skips itself until the one-time setup below is done.
+#
+# GitHub signs in to GCP with Workload Identity Federation: a short-lived token for the github-deployer service
+# account, no JSON key stored anywhere. One-time setup: src/deployment/gke/setup-github-wif.sh, then the repository
+# variables GCP_WIF_PROVIDER and GCP_DEPLOY_SA it prints.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write          # the OIDC token Workload Identity Federation exchanges for GCP credentials
+
+# One deploy at a time, and never cancel one half way through `pulumi up`.
+concurrency:
+  group: deploy-gke
+  cancel-in-progress: false
+
+env:
+  PROJECT: ac215-bricks
+  REGION: us-central1
+  REGISTRY: us-central1-docker.pkg.dev/ac215-bricks/brickedup
+
+jobs:
+  deploy:
+    # CI passed (or a manual run), and the WIF variables exist: until then a merge does nothing instead of failing.
+    if: >
+      vars.GCP_WIF_PROVIDER != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the commit CI tested, not whatever main points at by now
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Authenticate to GCP (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+      - name: Image tag = short commit sha
+        run: echo "TAG=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Docker login to Artifact Registry
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      # The same builds as src/deployment/cloudrun/cloudbuild*.yaml, on the runner instead of Cloud Build. The frontend
+      # image runs its Vitest suite while it builds, so a failing test never reaches the cluster.
+      - name: Build and push api-service
+        run: >
+          docker buildx build --platform linux/amd64 --push
+          --build-context compiler=src/compiler --build-context generator=src/generator
+          --build-context data-processor=src/data-processor
+          --build-context model-training=src/model-training --build-context model-evaluation=src/model-evaluation
+          --tag "$REGISTRY/api-service:$TAG" src/api-service
+      - name: Build and push frontend-app
+        run: >
+          docker buildx build --platform linux/amd64 --push
+          --build-context engine=src/compiler/studio/engine
+          --tag "$REGISTRY/frontend-app:$TAG" src/frontend-app
+      # Pulumi state lives in gs://ac215-bricks-pulumi (no Pulumi Cloud account). The passphrase decrypts the stack's
+      # config secrets; it is the one the dev stack was created with.
+      - uses: astral-sh/setup-uv@v6
+      - uses: pulumi/actions@v6
+      - name: pulumi up (imageTag = this commit)
+        working-directory: src/deployment/gke
+        env:
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+        run: |
+          pulumi login gs://ac215-bricks-pulumi
+          pulumi stack select dev
+          # Pulumi.dev.yaml (committed: config and the passphrase's salt, no plaintext secrets) holds the rest of
+          # the config; these two are set here too so a fresh checkout can never deploy to the wrong project.
+          pulumi config set gcp:project "$PROJECT"
+          pulumi config set gcp:region "$REGION"
+          pulumi config set imageTag "$TAG"
+          pulumi up --yes --skip-preview --diff
+          echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
+          echo "CLUSTER=$(pulumi stack output cluster)" >> "$GITHUB_ENV"
+      - name: Wait for the rollouts
+        run: |
+          gcloud container clusters get-credentials "$CLUSTER" --region "$REGION" --project "$PROJECT"
+          for d in api frontend; do
+            kubectl -n brickedup rollout status "deployment/$d" --timeout 10m
+          done
+          kubectl -n brickedup get pods -o wide
+      - name: Smoke-test the public URL
+        run: src/deployment/gke/smoke.sh "$URL"
+      - name: Summary
+        run: echo "Deployed \`$TAG\` to $URL" >> "$GITHUB_STEP_SUMMARY"

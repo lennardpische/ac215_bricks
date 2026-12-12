@@ -46,7 +46,9 @@ Milestone 3). The file exports a `BUILDINGS`-style entry, or a function `(api) =
 ## Engine 2: Brick Studio (`--engine studio`, Milestone 3)
 
 `--engine massing` (the default) is everything above, unchanged. `--engine studio` runs the Brick Studio engine
-(vendored in `studio/engine/`, source and copy date in its README) on a **studio program**: a CommonJS module
+(vendored in `studio/engine/`, source and copy date in its README; last synced with the local Brick Studio on
+2026-12-10: `B.options({ avoid })`, the physical build-order pass in the step planner, the `dog` part) on a
+**studio program**: a CommonJS module
 
 ```js
 module.exports = { key: 'memorial-hall', title: 'Memorial Hall', design(B, Math) { B.base(112, 64, 'green'); ... } };

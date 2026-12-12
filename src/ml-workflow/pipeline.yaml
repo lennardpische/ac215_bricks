@@ -4,6 +4,7 @@
 # Inputs:
 #    data_dir: str [Default: '/gcs/ac215-bricks-data/data']
 #    dataset_version: str [Default: 'pipeline-v1']
+#    footprint_iou_threshold: float [Default: 0.7]
 #    max_steps: int [Default: 300.0]
 #    n_procedural: int [Default: 1500.0]
 #    run_name: str [Default: 'lora-v1']
@@ -25,40 +26,34 @@ components:
   comp-condition-1:
     dag:
       tasks:
-        mark-candidate:
+        promote:
           cachingOptions: {}
           componentRef:
-            name: comp-mark-candidate
+            name: comp-promote
           inputs:
             parameters:
               data_dir:
                 componentInputParameter: pipelinechannel--data_dir
               run_name:
                 componentInputParameter: pipelinechannel--run_name
-              validity_rate:
-                componentInputParameter: pipelinechannel--deploy-gate-validity_rate
-              validity_threshold:
-                componentInputParameter: pipelinechannel--validity_threshold
           taskInfo:
-            name: mark candidate
+            name: promote to production
     inputDefinitions:
       parameters:
         pipelinechannel--data_dir:
           parameterType: STRING
         pipelinechannel--deploy-gate-passed:
           parameterType: BOOLEAN
-        pipelinechannel--deploy-gate-validity_rate:
-          parameterType: NUMBER_DOUBLE
         pipelinechannel--run_name:
           parameterType: STRING
-        pipelinechannel--validity_threshold:
-          parameterType: NUMBER_DOUBLE
   comp-deploy-gate:
     executorLabel: exec-deploy-gate
     inputDefinitions:
       parameters:
         data_dir:
           parameterType: STRING
+        footprint_iou_threshold:
+          parameterType: NUMBER_DOUBLE
         run_name:
           parameterType: STRING
         validity_threshold:
@@ -96,22 +91,6 @@ components:
           parameterType: STRING
         run_name:
           parameterType: STRING
-  comp-mark-candidate:
-    executorLabel: exec-mark-candidate
-    inputDefinitions:
-      parameters:
-        data_dir:
-          parameterType: STRING
-        run_name:
-          parameterType: STRING
-        validity_rate:
-          parameterType: NUMBER_DOUBLE
-        validity_threshold:
-          parameterType: NUMBER_DOUBLE
-    outputDefinitions:
-      parameters:
-        Output:
-          parameterType: STRING
   comp-preprocess:
     executorLabel: exec-preprocess
     inputDefinitions:
@@ -123,6 +102,18 @@ components:
         n_procedural:
           parameterType: NUMBER_INTEGER
         snapshot_id:
+          parameterType: STRING
+  comp-promote:
+    executorLabel: exec-promote
+    inputDefinitions:
+      parameters:
+        data_dir:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
           parameterType: STRING
   comp-train:
     executorLabel: exec-train
@@ -143,17 +134,18 @@ deploymentSpec:
     exec-collect:
       container:
         args:
-        - --data-dir
         - '{{$.inputs.parameters[''data_dir'']}}'
-        - scrape
-        - --sources
-        - buildings
-        - --snapshot-id
         - '{{$.inputs.parameters[''snapshot_id'']}}'
-        - --limit
         - '{{$.inputs.parameters[''scrape_limit'']}}'
         command:
-        - data-collector
+        - sh
+        - -c
+        - 'set -eu; D=$1; S=$2; N=$3; R="$D/raw/$S"; if [ -s "$R/buildings/buildings.jsonl"
+          ] && [ -f "$R/manifest.json" ] && ! grep -q ''"status": "failed"'' "$R/manifest.json";
+          then echo "snapshot $S is complete: reusing it, not scraping"; else data-collector
+          --data-dir "$D" scrape --sources buildings --snapshot-id "$S" --limit "$N";
+          fi'
+        - collect
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/data-collector:m3
     exec-deploy-gate:
       container:
@@ -175,14 +167,18 @@ deploymentSpec:
           '
         - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
           \ *\n\ndef deploy_gate(data_dir: str, run_name: str, validity_threshold:\
-          \ float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple(\"GateOutputs\"\
-          , [(\"passed\", bool), (\"validity_rate\", float), (\"reason\", str)]):\n\
-          \    \"\"\"Read models/<run>/eval.json and decide. Logs the rate as a KFP\
-          \ metric (visible in the Vertex UI).\"\"\"\n    from collections import\
-          \ namedtuple\n\n    from ml_workflow.gate import read_and_decide\n\n   \
-          \ passed, rate, reason = read_and_decide(data_dir, run_name, validity_threshold)\n\
-          \    print(reason)\n    metrics.log_metric(\"validity_rate\", rate)\n  \
-          \  metrics.log_metric(\"validity_threshold\", validity_threshold)\n    metrics.log_metric(\"\
+          \ float, footprint_iou_threshold: float,\n                metrics: dsl.Output[dsl.Metrics])\
+          \ -> NamedTuple(\"GateOutputs\", [(\"passed\", bool), (\"validity_rate\"\
+          , float), (\"reason\", str)]):\n    \"\"\"Read models/<run>/eval.json (and\
+          \ production's) and decide. Logs the numbers as KFP metrics (Vertex UI).\"\
+          \"\"\n    import json\n    from collections import namedtuple\n\n    from\
+          \ ml_workflow import gate\n\n    passed, rate, reason = gate.read_and_decide(data_dir,\
+          \ run_name, validity_threshold, footprint_iou_threshold)\n    print(reason)\n\
+          \    iou = gate.footprint_iou(json.loads(gate.eval_path(data_dir, run_name).read_text()))\n\
+          \    metrics.log_metric(\"validity_rate\", rate)\n    metrics.log_metric(\"\
+          validity_threshold\", validity_threshold)\n    if iou is not None:\n   \
+          \     metrics.log_metric(\"footprint_iou\", iou)\n    metrics.log_metric(\"\
+          footprint_iou_threshold\", footprint_iou_threshold)\n    metrics.log_metric(\"\
           passed\", 1.0 if passed else 0.0)\n    return namedtuple(\"GateOutputs\"\
           , [\"passed\", \"validity_rate\", \"reason\"])(passed, rate, reason)\n\n"
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
@@ -225,32 +221,6 @@ deploymentSpec:
           memoryLimit: 32.0
           resourceCpuLimit: '8'
           resourceMemoryLimit: 32G
-    exec-mark-candidate:
-      container:
-        args:
-        - --executor_input
-        - '{{$}}'
-        - --function_to_execute
-        - mark_candidate
-        command:
-        - sh
-        - -ec
-        - 'program_path=$(mktemp -d)
-
-
-          printf "%s" "$0" > "$program_path/ephemeral_component.py"
-
-          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
-
-          '
-        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
-          \ *\n\ndef mark_candidate(data_dir: str, run_name: str, validity_rate: float,\
-          \ validity_threshold: float) -> str:\n    \"\"\"Write models/<run>/candidate.json\
-          \ and the models/CANDIDATE pointer (only reached when the gate passed).\"\
-          \"\"\n    from ml_workflow.gate import mark_candidate as mark\n\n    path\
-          \ = mark(data_dir, run_name, validity_rate, validity_threshold)\n    print(f\"\
-          marked {run_name} as candidate: {path}\")\n    return str(path)\n\n"
-        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
     exec-preprocess:
       container:
         args:
@@ -266,6 +236,31 @@ deploymentSpec:
         command:
         - data-builder
         image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-training:m3
+    exec-promote:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - promote
+        command:
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef promote(data_dir: str, run_name: str) -> str:\n    \"\"\"Copy\
+          \ the run's adapter to models/production/ (only reached when the gate passed).\"\
+          \"\"\n    from ml_workflow.gate import promote as promote_run\n\n    path\
+          \ = promote_run(data_dir, run_name)\n    print(f\"promoted {run_name} to\
+          \ production: {path}\")\n    return str(path)\n\n"
+        image: us-central1-docker.pkg.dev/ac215-bricks/brickedup/ml-workflow:m3
     exec-train:
       container:
         args:
@@ -330,16 +325,10 @@ root:
               taskOutputParameter:
                 outputParameterKey: passed
                 producerTask: deploy-gate
-            pipelinechannel--deploy-gate-validity_rate:
-              taskOutputParameter:
-                outputParameterKey: validity_rate
-                producerTask: deploy-gate
             pipelinechannel--run_name:
               componentInputParameter: run_name
-            pipelinechannel--validity_threshold:
-              componentInputParameter: validity_threshold
         taskInfo:
-          name: validity-gate
+          name: gate-passed
         triggerPolicy:
           condition: inputs.parameter_values['pipelinechannel--deploy-gate-passed']
             == true
@@ -353,6 +342,8 @@ root:
           parameters:
             data_dir:
               componentInputParameter: data_dir
+            footprint_iou_threshold:
+              componentInputParameter: footprint_iou_threshold
             run_name:
               componentInputParameter: run_name
             validity_threshold:
@@ -443,6 +434,10 @@ root:
         defaultValue: pipeline-v1
         isOptional: true
         parameterType: STRING
+      footprint_iou_threshold:
+        defaultValue: 0.7
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
       max_steps:
         defaultValue: 300.0
         isOptional: true

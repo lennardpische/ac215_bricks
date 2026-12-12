@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The program-writing agent: building spec -> LLM-written program -> compile/fix loop -> best program + trace."
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic>=2.3.0",
+    "anthropic[vertex]>=2.3.0",   # vertex: Claude on Vertex AI with Google credentials (google-auth)
     # The compiler's CLI, installed from ../compiler (editable, so cli.py still finds js/run.js next to it).
     "brickedup-compiler",
     "httpx>=0.28.1",

@@ -15,9 +15,21 @@ GENERATOR_MODEL     passed as --model when set
 GENERATOR_TIMEOUT   seconds one generator run may take (default 900)
 GENERATOR_FAKE_SCRIPT  path to a scripted-model file: the generator runs with --client fake (or --student-fake for
                     brickspec) instead of calling the LLM. For tests and CI only; still needs ENABLE_GENERATE=1
+QWEN_URL            the Qwen student server (src/model-deploy). Set: engine brickspec samples from it (the generator
+                    reads the same variable) and health reports brickspec available. Unset: brickspec needs torch here
 JOBS_MAX_RUNNING    generate jobs (POST /api/v1/jobs) that run at once (default 2); the rest wait as `queued`
 JOBS_MAX_QUEUED     queued jobs allowed on top of the running ones before POST answers 429 (default 10)
 JOBS_TTL_S          seconds a finished job is kept for GET before it is forgotten (default 3600)
+JOBS_POLL_S         how often (seconds) the replica running a job writes its heartbeat and checks for a cancel
+                    requested on another replica (default 1)
+JOBS_STALE_S        an active job whose heartbeat is older than this many seconds is marked failed: the replica
+                    running it is gone (default 30)
+REDIS_URL           e.g. redis://redis:6379/0. When set, jobs and usage counters live in Redis and every API replica
+                    shares them. Unset: both stay in this process's memory (one replica only). See state.py
+LIMIT_CLAUDE_PER_DAY         Claude generations per user per UTC day (default 3; 0 = unlimited)
+LIMIT_QWEN_PER_DAY           Qwen (engine=brickspec) generations per user per UTC day (default 10; 0 = unlimited)
+LIMIT_CLAUDE_GLOBAL_PER_DAY  Claude generations per UTC day for all users together (default 100; 0 = unlimited).
+                    Limits are counted on POST /api/v1/jobs and on POST /api/v1/predict with mode=generate; see limits.py
 LOG_FORMAT          json (default; Cloud Logging structured logs) or text (for reading on a laptop)
 LOG_LEVEL           INFO (default), DEBUG, WARNING, ...
 GOOGLE_CLOUD_PROJECT  when set, trace ids are written in Cloud Logging's projects/<p>/traces/<id> form
@@ -98,6 +110,10 @@ def gcp_project() -> str | None:
     return os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCP_PROJECT_ID") or None
 
 
+def qwen_url() -> str | None:
+    return os.environ.get("QWEN_URL") or None
+
+
 def generator_fake_script() -> str | None:
     return os.environ.get("GENERATOR_FAKE_SCRIPT") or None
 
@@ -112,3 +128,31 @@ def jobs_max_queued() -> int:
 
 def jobs_ttl_s() -> float:
     return float(os.environ.get("JOBS_TTL_S", "3600"))
+
+
+def jobs_poll_s() -> float:
+    return max(0.05, float(os.environ.get("JOBS_POLL_S", "1")))
+
+
+def jobs_stale_s() -> float:
+    return float(os.environ.get("JOBS_STALE_S", "30"))
+
+
+def redis_url() -> str | None:
+    return os.environ.get("REDIS_URL", "").strip() or None
+
+
+def _limit(name: str, default: int) -> int:
+    return max(0, int(os.environ.get(name, str(default))))
+
+
+def limit_claude_per_day() -> int:
+    return _limit("LIMIT_CLAUDE_PER_DAY", 3)
+
+
+def limit_qwen_per_day() -> int:
+    return _limit("LIMIT_QWEN_PER_DAY", 10)
+
+
+def limit_claude_global_per_day() -> int:
+    return _limit("LIMIT_CLAUDE_GLOBAL_PER_DAY", 100)

@@ -26,9 +26,9 @@ import os
 import sys
 from pathlib import Path
 
-from . import agent, brickspec_agent, spec as specmod
-from .llm import DEFAULT_MODEL, FakeClient, make_client
-from .student import FakeStudent, HFStudent
+from . import agent, brickspec_agent, designer, spec as specmod
+from .llm import DEFAULT_MODEL, FakeClient, default_claude_client, make_client
+from .student import FakeStudent, HFStudent, RemoteStudent
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,12 +39,21 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--spec", type=Path, help="spec JSON (buildings-dataset row shape); otherwise looked up by name")
     g.add_argument("--engine", choices=["massing", "studio", "brickspec"], default="massing",
                    help="massing / studio: the program-writing agent; brickspec: the student agent (BrickSpec JSON)")
-    g.add_argument("--client", choices=["anthropic", "fake", "openai-compat", "student"], default=None,
-                   help="the LLM (default anthropic; student for --engine brickspec). With brickspec, fake = FakeStudent "
+    g.add_argument("--agent", choices=["designer", "classic"], default=None,
+                   help="engine studio: designer (default; photos, edits, renders, inspector, finish) or classic (submit-only "
+                        "loop). engine massing always uses classic")
+    g.add_argument("--max-turns", type=int, default=40, help="designer: model turns (default 40)")
+    g.add_argument("--max-renders", type=int, default=16, help="designer: render images (default 16)")
+    g.add_argument("--max-wall", type=float, default=float(os.environ.get("DESIGNER_MAX_WALL_S", "840")),
+                   help="designer: seconds before it stops and keeps the best version (default 840, $DESIGNER_MAX_WALL_S)")
+    g.add_argument("--no-photos", action="store_true", help="designer: no Wikimedia Commons photo search")
+    g.add_argument("--no-web-search", action="store_true", help="designer: no web search server tool")
+    g.add_argument("--client", choices=["anthropic", "vertex", "fake", "openai-compat", "student"], default=None,
+                   help="the LLM (default: anthropic, or vertex when $CLAUDE_PROVIDER=vertex or only a GCP project is set; student for --engine brickspec). With brickspec, fake = FakeStudent "
                         "from --fake-script (a JSON list of rounds, each a list of completions)")
-    g.add_argument("--model", help=f"model id (default {DEFAULT_MODEL} for anthropic)")
-    g.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"], help="anthropic only")
-    g.add_argument("--no-fallbacks", action="store_true", help="anthropic: no server-side refusal fallback (needed off the Claude API)")
+    g.add_argument("--model", help=f"model id (default {DEFAULT_MODEL} for vertex / anthropic)")
+    g.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"], help="vertex / anthropic only")
+    g.add_argument("--no-fallbacks", action="store_true", help="anthropic: no server-side refusal fallback (vertex never uses it)")
     g.add_argument("--base-url", help="openai-compat endpoint (default $OPENAI_COMPAT_BASE_URL or http://localhost:8000/v1)")
     g.add_argument("--fake-script", type=Path, help="fake client: JSON list of turns (program strings, "
                    '{"program_file": path}, {"program": ..., "notes": ...} or {"text": ...})')
@@ -64,6 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
     b = g.add_argument_group("engine brickspec (student agent)")
     b.add_argument("--student-base", default=os.environ.get("STUDENT_BASE"), help="student base model id (default $STUDENT_BASE, or the adapter's run card)")
     b.add_argument("--student-adapter", default=os.environ.get("STUDENT_ADAPTER"), help="LoRA adapter dir (default $STUDENT_ADAPTER)")
+    b.add_argument("--student-url", default=os.environ.get("QWEN_URL") or None,
+                   help="the Qwen server (src/model-deploy) to sample from instead of loading the model here (default $QWEN_URL)")
     b.add_argument("--student-fake", type=Path, default=os.environ.get("STUDENT_FAKE") or None,
                    help="use a FakeStudent from this rounds file instead of the HF model (default $STUDENT_FAKE)")
     b.add_argument("--device", default=os.environ.get("STUDENT_DEVICE", "auto"))
@@ -72,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--max-samples", type=int, help="total student samples budget (default n x (repair_rounds + 1))")
     b.add_argument("--temperature", type=float, default=0.8)
     b.add_argument("--top-p", type=float, default=0.95)
-    b.add_argument("--max-new-tokens", type=int, default=512)
+    b.add_argument("--max-new-tokens", type=int, help="per sample (default 512; with --student-url the server's default)")
     b.add_argument("--min-score", type=float, default=0.6, help="quality bar: best-of-N score (default 0.6)")
     b.add_argument("--max-silhouette", type=float, default=0.4, help="quality bar: silhouette error, when a reference exists (default 0.4)")
     b.add_argument("--max-aspect", type=float, default=0.3, help="quality bar: height/plan aspect error (default 0.3)")
@@ -119,15 +130,20 @@ def main_brickspec(a) -> int:
         print("generator: --client fake needs --fake-script", file=sys.stderr)
         return 2
     try:
-        student = FakeStudent.from_file(script) if script else HFStudent(
-            a.student_base, a.student_adapter, a.device, temperature=a.temperature, top_p=a.top_p, max_new_tokens=a.max_new_tokens)
+        if script:
+            student = FakeStudent.from_file(script)
+        elif a.student_url:
+            student = RemoteStudent(a.student_url, temperature=a.temperature, top_p=a.top_p, max_new_tokens=a.max_new_tokens)
+        else:
+            student = HFStudent(a.student_base, a.student_adapter, a.device, temperature=a.temperature, top_p=a.top_p,
+                                max_new_tokens=a.max_new_tokens or 512)
     except ValueError as e:
         print(f"generator: {e}", file=sys.stderr)
         return 2
     teacher = None
     if a.fallback == "teacher":
         teacher = (FakeClient(load_script(a.teacher_fake), model=a.model or "fake-teacher") if a.teacher_fake
-                   else make_client("anthropic", a.model, effort=a.effort, fallbacks=not a.no_fallbacks))
+                   else make_client(default_claude_client(), a.model, effort=a.effort, fallbacks=not a.no_fallbacks))
     cfg = brickspec_agent.Config(n=a.n, repair_rounds=a.repair_rounds, fallback=a.fallback, teacher_rounds=a.teacher_rounds,
                                  min_score=a.min_score, max_silhouette=a.max_silhouette, max_aspect=a.max_aspect, max_samples=a.max_samples,
                                  target=a.target or 600, workers=a.workers)
@@ -147,7 +163,30 @@ def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     if a.engine == "brickspec":
         return main_brickspec(a)
-    a.client = a.client or "anthropic"
+    from .claude_client import make_designer_client, provider_from_env, web_search_tool
+    a.client = a.client or provider_from_env()
+    use_designer = a.engine == "studio" and (a.agent or "designer") == "designer" and a.client in ("anthropic", "vertex", "fake")
+    if use_designer:
+        if a.client == "fake":
+            if not a.fake_script:
+                print("generator: --client fake needs --fake-script", file=sys.stderr)
+                return 2
+            client = FakeClient(load_script(a.fake_script), model=a.model or "fake-model")
+        else:
+            client = make_designer_client(a.client, a.model, effort=a.effort)
+            if not a.no_web_search:
+                client.server_tools = [web_search_tool(a.client)]
+        cfg = designer.Config(target=a.target or 1500, max_turns=a.max_turns, max_renders=a.max_renders,
+                              max_wall_s=a.max_wall, photos=not a.no_photos, use_techniques=not a.no_techniques,
+                              language_ref=a.language_ref)
+        try:
+            s = designer.generate(a.name, client, a.out, cfg, spec_file=a.spec, spec_sources=_sources(a))
+        except FileNotFoundError as e:
+            print(f"generator: {e}", file=sys.stderr)
+            return 2
+        print(json.dumps({k: s.get(k) for k in ("key", "program", "agent", "best_version", "versions", "finished", "compiled",
+                                                 "valid", "score", "pieces", "stop_reason", "human_review", "usage")}, indent=2))
+        return 0 if s.get("compiled") and s.get("valid") else 1
     if a.client == "student":
         print("generator: --client student needs --engine brickspec", file=sys.stderr)
         return 2
@@ -156,8 +195,12 @@ def main(argv=None) -> int:
             print("generator: --client fake needs --fake-script", file=sys.stderr)
             return 2
         client = FakeClient(load_script(a.fake_script), model=a.model or "fake-model")
-    elif a.client == "anthropic":
-        client = make_client("anthropic", a.model, effort=a.effort, fallbacks=not a.no_fallbacks)
+    elif a.client in ("vertex", "anthropic"):
+        try:
+            client = make_client(a.client, a.model, effort=a.effort, fallbacks=not a.no_fallbacks)
+        except ValueError as e:
+            print(f"generator: {e}", file=sys.stderr)
+            return 2
     else:
         client = make_client("openai-compat", a.model, base_url=a.base_url)
 

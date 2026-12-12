@@ -2,23 +2,10 @@
 // faked here with page.route, so these tests need no LLM key: the fake job ends with a real build from the API
 // (Giza at 100 pieces), whose model file the page then downloads and draws like any other.
 import { expect, test } from "@playwright/test";
-import { API_URL, QUICK, drawnShare, openApp } from "./helpers.js";
+import { API_URL, QUICK, drawnShare, generateOn, json, openApp } from "./helpers.js";
 
 const JOBS = `${API_URL}/api/v1/jobs`;
 const job = (over = {}) => ({ id: "j-e2e", status: "queued", stage: null, message: null, elapsed_s: 0, result: null, error: null, ...over });
-const json = (route, status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-
-// Make the page believe this API has generate turned on (the real catalogue and health, one flag changed).
-async function generateOn(page) {
-  await page.route(`${API_URL}/api/v1/models`, async route => {
-    const real = await (await route.fetch()).json();
-    await json(route, 200, { ...real, modes: { ...real.modes, generate: true } });
-  });
-  await page.route(`${API_URL}/api/v1/health`, async route => {
-    const real = await (await route.fetch()).json();
-    await json(route, 200, { ...real, generate: true, generate_reason: null });
-  });
-}
 
 // Serve GET /api/v1/jobs/j-e2e from a list of job states, one per poll (the last one repeats).
 async function fakeJob(page, states) {

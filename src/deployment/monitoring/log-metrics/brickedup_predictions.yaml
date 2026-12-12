@@ -1,6 +1,6 @@
 # Counter of successful predictions, by engine, mode, validity and cache hit. From the app's "prediction" log line.
 description: BrickedUp predictions (jsonPayload.event="prediction")
-filter: 'resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api" AND jsonPayload.event="prediction"'
+filter: '((resource.type="cloud_run_revision" AND resource.labels.service_name="brickedup-api") OR (resource.type="k8s_container" AND resource.labels.namespace_name="brickedup" AND resource.labels.container_name="api")) AND jsonPayload.event="prediction"'
 metricDescriptor:
   metricKind: DELTA
   valueType: INT64

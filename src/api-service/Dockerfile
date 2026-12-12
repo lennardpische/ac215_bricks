@@ -3,7 +3,8 @@
 # `compiler pipeline` itself. Same shape as src/compiler/Dockerfile. Runs the same under compose and Cloud Run.
 # Build with compose (it supplies the `compiler` build context), or by hand from the repo root:
 #   docker build --build-context compiler=src/compiler --build-context generator=src/generator \
-#     --build-context data-processor=src/data-processor -t api-service src/api-service
+#     --build-context data-processor=src/data-processor --build-context model-training=src/model-training \
+#     --build-context model-evaluation=src/model-evaluation -t api-service src/api-service
 # For Cloud Run (x86_64): add --platform linux/amd64. src/deployment/cloudrun/ has the scripted build + deploy.
 FROM python:3.12-slim-bookworm
 # uv binary, copied from its official image. Pinned so builds are reproducible.
@@ -38,8 +39,17 @@ RUN uv sync --frozen
 # the one already installed from /compiler. Stays off until ENABLE_GENERATE=1 (api_service/settings.py).
 COPY --from=generator pyproject.toml /generator/pyproject.toml
 COPY --from=generator generator/ /generator/generator/
-RUN uv pip install --python /app/.venv/bin/python "anthropic>=2.3.0" "httpx>=0.28.1" \
+RUN uv pip install --python /app/.venv/bin/python "anthropic[vertex]>=2.3.0" "httpx>=0.28.1" \
     && uv pip install --python /app/.venv/bin/python --no-deps /generator
+# Engine brickspec (the Qwen student, sampled over HTTP from src/model-deploy when QWEN_URL is set) compiles and
+# scores every sample here: trainer.best_of_n (src/model-training; no torch needed for scoring) and
+# model_evaluation.geometry (src/model-evaluation; numpy + matplotlib). Copied as source, not installed: both
+# packages declare torch or the compiler as dependencies. BRICKEDUP_MODEL_TRAINING points the generator at the
+# trainer, and the trainer finds model_evaluation beside it (/opt/model-evaluation).
+COPY --from=model-training trainer/ /opt/model-training/trainer/
+COPY --from=model-evaluation model_evaluation/ /opt/model-evaluation/model_evaluation/
+RUN uv pip install --python /app/.venv/bin/python "numpy>=1.26" "matplotlib>=3.8"
+ENV BRICKEDUP_MODEL_TRAINING=/opt/model-training
 # Unprivileged user: the compiler runs user-submitted programs as code, so the process must not be root.
 # /data is bind-mounted by compose; on Cloud Run it is the container's (in-memory) filesystem or a GCS volume.
 RUN useradd --system --uid 10001 --home-dir /home/app --create-home app \

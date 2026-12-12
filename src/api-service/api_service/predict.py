@@ -61,7 +61,7 @@ def generator_status() -> tuple[bool, str | None]:
 
 def _engine_or_501(engine: str) -> None:
     if not runner.supports_engine(engine):
-        raise PredictError(501, f"engine {engine!r} is not available in this build: the installed compiler has no `--engine {engine}`", "unavailable")
+        raise PredictError(501, f"engine {engine!r} is not available in this build: {runner.unavailable_reason(engine)}", "unavailable")
 
 
 def _run(req: PredictRequest, run_id: str, *, building: str | None = None, program: Path | None = None, spec_input: Path | None = None,
@@ -144,7 +144,9 @@ def run_generator(req: PredictRequest) -> Generated:
         cmd += ["--model", settings.generator_model()]
     fake = settings.generator_fake_script()
     if req.engine == "brickspec":
-        a = req.agent or AgentOptions()
+        # The Qwen server samples on CPU (src/model-deploy): one round of 4 samples is a minute or two, so by default
+        # one repair round instead of two keeps a generation to a few minutes, well inside GENERATOR_TIMEOUT.
+        a = req.agent or (AgentOptions(repair_rounds=1) if runner.brickspec_student() == "qwen-server" else AgentOptions())
         cmd += ["--client", "student", "--n", str(a.n), "--repair-rounds", str(a.repair_rounds), "--fallback", a.fallback,
                 "--target", str(req.target), "--data-dir", str(settings.data_dir().resolve())]
         if fake:
@@ -154,8 +156,9 @@ def run_generator(req: PredictRequest) -> Generated:
         cmd += ["--client", "fake", "--fake-script", fake]
     log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine})
     try:
-        # The generator is our own code and needs ANTHROPIC_API_KEY, so it gets the full environment. The program
-        # it writes does not: it is compiled below through the untrusted path.
+        # The generator is our own code and needs its Claude credentials (a Vertex project and Google credentials,
+        # or ANTHROPIC_API_KEY), so it gets the full environment. The program it writes does not: it is compiled
+        # below through the untrusted path.
         p = runner.run_command(cmd, settings.generator_timeout(), untrusted=False)
     except subprocess.TimeoutExpired as e:
         raise PredictError(504, f"generator timed out after {e.timeout:.0f} s") from e

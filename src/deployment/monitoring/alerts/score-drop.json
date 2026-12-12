@@ -8,9 +8,28 @@
   "enabled": true,
   "conditions": [
     {
-      "displayName": "p50 score < 70 over 1 h",
+      "displayName": "p50 score < 70 over 1 h (Cloud Run)",
       "conditionThreshold": {
         "filter": "metric.type=\"logging.googleapis.com/user/brickedup_prediction_score\" resource.type=\"cloud_run_revision\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "3600s",
+            "perSeriesAligner": "ALIGN_DELTA",
+            "crossSeriesReducer": "REDUCE_PERCENTILE_50"
+          }
+        ],
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 70,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    },
+    {
+      "displayName": "p50 score < 70 over 1 h (GKE)",
+      "conditionThreshold": {
+        "filter": "metric.type=\"logging.googleapis.com/user/brickedup_prediction_score\" resource.type=\"k8s_container\" resource.label.\"namespace_name\"=\"brickedup\"",
         "aggregations": [
           {
             "alignmentPeriod": "3600s",

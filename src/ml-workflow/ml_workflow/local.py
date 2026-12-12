@@ -78,7 +78,7 @@ def run_local(
     order = topo_order(STEPS)
     log(f"ml-workflow local  mode={mode}  dry_run={dry_run}  repo={repo.name}/")
     log("params: " + "  ".join(f"{k}={p[k]}" for k in sorted(p)))
-    log("DAG: " + " -> ".join(s.name for s in order) + " -> deploy-gate -> [passed] mark-candidate")
+    log("DAG: " + " -> ".join(s.name for s in order) + " -> deploy-gate -> [passed] promote")
 
     for i, step in enumerate(order, 1):
         if only and step.name not in only:
@@ -96,17 +96,18 @@ def run_local(
         log(f"  {step.name} ok")
 
     path = gate.eval_path(str(host_data), p["run_name"])
-    threshold = float(p["validity_threshold"])
-    log(f"deploy-gate: read <repo>/{path.relative_to(repo)}, pass if validity_rate >= {threshold}")
+    threshold, iou_threshold = float(p["validity_threshold"]), float(p["footprint_iou_threshold"])
+    log(f"deploy-gate: read <repo>/{path.relative_to(repo)}, pass if validity_rate >= {threshold}, "
+        f"footprint IoU >= {iou_threshold} and not worse than models/production/")
     if dry_run:
-        log("  dry run: gate not evaluated (no eval.json produced); mark-candidate runs only if it passes")
+        log("  dry run: gate not evaluated (no eval.json produced); promote runs only if it passes")
         log("done (dry run, nothing executed)")
         return 0
-    passed, rate, reason = gate.read_and_decide(str(host_data), p["run_name"], threshold)
+    passed, _, reason = gate.read_and_decide(str(host_data), p["run_name"], threshold, iou_threshold)
     log(f"  {reason}: {'PASSED' if passed else 'FAILED'}")
     if passed:
-        log(f"mark-candidate: wrote {gate.mark_candidate(str(host_data), p['run_name'], rate, threshold)}")
+        log(f"promote: wrote {gate.promote(str(host_data), p['run_name'])}")
     else:
-        log("mark-candidate: skipped (gate failed); the model is not a deploy candidate")
+        log("promote: skipped (gate failed); production is unchanged")
     log("done")
     return 0

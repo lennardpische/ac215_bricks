@@ -117,3 +117,21 @@ describe("generate", () => {
     expect(updates[0]).toMatchObject({ stage: "generating", blocking: true });
   });
 });
+
+describe("the anonymous user id", () => {
+  it("goes with generations (job or blocking fallback), not with catalogue builds", async () => {
+    const headers = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+      headers.push([`${options.method ?? "GET"} ${new URL(url).pathname}`, new Headers(options.headers).get("X-User-Id")]);
+      if (url.endsWith("/api/v1/jobs")) return json(404, { detail: "Not Found" });
+      return json(200, RESULT);
+    }));
+    await settle(generate({ name: "X" }));
+    const { predict } = await import("./api.js");
+    await predict({ engine: "studio", building: "harvard-hall" });
+    expect(headers[0][0]).toBe("POST /api/v1/jobs");
+    expect(headers[0][1]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(headers[1]).toEqual(["POST /api/v1/predict", headers[0][1]]);   // the fallback, same id
+    expect(headers[2]).toEqual(["POST /api/v1/predict", null]);            // a catalogue build
+  });
+});

@@ -1,0 +1,119 @@
+# Milestone 5: retrain when the training code changes. A merge to main that touches code a pipeline step runs
+# rebuilds the four step images, compiles the pipeline against them, uploads the template (which the new-data
+# trigger also submits, so both always run the latest code) and asks `ml-workflow trigger` to submit a run.
+# The trigger skips when a run is still active, when this commit was already submitted, or during the cooldown
+# after the last automatic run; the deploy gate decides whether the result reaches production.
+#
+# Also runnable by hand (Actions -> Retrain -> Run workflow): `dry_run` builds and uploads but submits nothing,
+# which is also the one-time setup of the template; `params` passes pipeline parameters ("max_steps=30
+# n_procedural=40" for a smoke-sized run); `force` ignores dedupe and cooldown. Same WIF sign-in as deploy.yml;
+# setup-github-wif.sh grants the extra roles this needs (Cloud Build, Vertex AI).
+name: Retrain
+
+on:
+  push:
+    branches: [main]
+    # What the pipeline's containers run. Not data-processor (the manuals/RAG pipeline, no pipeline step uses
+    # it), not the API or frontend, not tests or docs: none of them change the model. Not trigger.py or cli.py
+    # either: they decide when to submit, not what is trained.
+    paths:
+      - "src/model-training/trainer/**"
+      - "src/model-training/data_builder/**"
+      - "src/model-training/configs/**"
+      - "src/model-training/pyproject.toml"
+      - "src/model-training/Dockerfile"
+      - "src/model-evaluation/model_evaluation/**"
+      - "src/data-collector/data_collector/**"
+      - "src/compiler/js/**"
+      - "src/ml-workflow/ml_workflow/pipeline.py"
+      - "src/ml-workflow/ml_workflow/steps.py"
+      - "src/ml-workflow/ml_workflow/gate.py"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and upload the template, but submit nothing"
+        type: boolean
+        default: true
+      params:
+        description: 'Pipeline parameters, space separated, e.g. "max_steps=30 n_procedural=40"'
+        type: string
+        default: ""
+      force:
+        description: "Ignore dedupe and cooldown (an active run still blocks)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write          # the OIDC token Workload Identity Federation exchanges for GCP credentials
+
+# One at a time and never cancelled half way: a cancelled run could leave images without a template.
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+env:
+  PROJECT: ac215-bricks
+  REGION: us-central1
+  BUCKET: ac215-bricks-data
+  REGISTRY: us-central1-docker.pkg.dev/ac215-bricks/brickedup
+  PIPELINE_SA: brickedup-trainer@ac215-bricks.iam.gserviceaccount.com
+
+jobs:
+  retrain:
+    # Until the WIF variables exist a merge does nothing instead of failing (as deploy.yml).
+    if: vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: src/ml-workflow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.10"
+      # The gate and the trigger are what make automatic runs safe, so their tests pass first.
+      - name: ml-workflow tests
+        run: uv run pytest -q
+      - name: Authenticate to GCP (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Image tag = short commit sha
+        run: echo "TAG=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      # Cloud Build, not the runner: model-training is a multi-GB CUDA image. Same two configs as the manual
+      # build in the README. The source is staged in our bucket (the deploy account can write there), and
+      # --suppress-logs because streaming the default logs bucket needs project Viewer; failures still exit 1.
+      - name: Build data-collector, ml-workflow, model-evaluation (Cloud Build)
+        working-directory: .
+        run: >
+          gcloud builds submit src --project "$PROJECT" --config src/ml-workflow/cloudbuild.yaml
+          --substitutions "_REGION=$REGION,_REPO=brickedup,_TAG=$TAG"
+          --gcs-source-staging-dir "gs://$BUCKET/cloudbuild-staging" --suppress-logs
+      - name: Build model-training (Cloud Build)
+        working-directory: .
+        run: >
+          gcloud builds submit src --project "$PROJECT" --config src/model-training/vertex/cloudbuild.yaml
+          --substitutions "_REGION=$REGION,_REPO=brickedup,_IMAGE=model-training,_TAG=$TAG"
+          --gcs-source-staging-dir "gs://$BUCKET/cloudbuild-staging" --suppress-logs
+      - name: Compile against this commit's images and upload the template
+        run: |
+          uv run ml-workflow compile --registry "$REGISTRY" --tag "$TAG" --out "pipeline-$TAG.yaml"
+          gcloud storage cp "pipeline-$TAG.yaml" "gs://$BUCKET/pipelines/templates/pipeline-$TAG.yaml"
+          gcloud storage cp "pipeline-$TAG.yaml" "gs://$BUCKET/pipelines/templates/pipeline.yaml"
+      - name: Submit (unless a guard says no)
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '--force' || '' }}
+          PARAMS: ${{ inputs.params }}
+        run: |
+          args=()
+          for p in $PARAMS; do args+=(--param "$p"); done
+          uv run ml-workflow trigger --source code --key "$GITHUB_SHA" \
+            --project "$PROJECT" --region "$REGION" --bucket "$BUCKET" --service-account "$PIPELINE_SA" \
+            --template "gs://$BUCKET/pipelines/templates/pipeline-$TAG.yaml" $DRY_RUN $FORCE "${args[@]}" | tee trigger.json
+          echo "### Retrain ($TAG)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"; tail -1 trigger.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

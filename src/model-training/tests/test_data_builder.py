@@ -90,3 +90,74 @@ def test_leakage_check_catches_a_shared_building():
     leaked["test"][0]["completion"] = "// different text, same building"
     with pytest.raises(ValueError):
         S.check_no_leakage(leaked)
+
+
+def _fake_compile_many(paths, work_dir, **kw):
+    """Every program compiles; the second sample of each procedural family scores too low and is dropped."""
+    from data_builder.compile_filter import CompileResult
+
+    return {p.stem: CompileResult(p.stem, True, True, 60 if p.stem.endswith("-0001") else 95, 40, [], built_cells=100)
+            for p in paths}
+
+
+def test_build_writes_splits_manifest_stats_and_copy(tmp_path, monkeypatch):
+    import json
+
+    from data_builder import build_dataset as BD
+
+    monkeypatch.setattr(BD, "compile_many", _fake_compile_many)
+    stats = BD.build(tmp_path, "t", n=24, seed=1, copy_to=tmp_path / "committed", log=lambda *a: None)
+    root = tmp_path / "processed" / "train" / "t"
+    rows = {s: [json.loads(line) for line in (root / f"{s}.jsonl").read_text().splitlines()] for s in ("train", "val", "test")}
+    manifest = [json.loads(line) for line in (root / "manifest.jsonl").read_text().splitlines()]
+    assert len(manifest) == 24 + len(load_curated())
+    dropped = [m for m in manifest if m["status"] != "kept"]
+    assert dropped and all(m["status"] == "score<80" and m["split"] is None for m in dropped)
+    assert stats["by_source"]["curated"]["keep_rate"] == 1.0
+    assert any(r["meta"]["split_reason"] == "heldout_real_building" for r in rows["test"])
+    assert all("#p" in r["id"] for r in rows["train"] if r["meta"]["source"] == "curated")
+    assert stats["splits"]["train"]["examples"] == len(rows["train"])
+    assert (tmp_path / "committed" / "train.jsonl").exists() and (tmp_path / "committed" / "stats.json").exists()
+
+    BD.copy_committed(root, tmp_path / "sampled", stats, log=lambda *a: None, limit_bytes=1)   # too big: sample only
+    assert (tmp_path / "sampled" / "sample.jsonl").exists() and not (tmp_path / "sampled" / "train.jsonl").exists()
+
+
+def test_length_stats():
+    from data_builder.build_dataset import _length_stats, approx_tokens
+
+    assert _length_stats([]) == {} and approx_tokens("") == 1
+    assert _length_stats([5, 1, 3]) == {"min": 1, "p50": 3, "mean": 3, "p95": 5, "max": 5}
+
+
+def test_cli_procedural_build_and_convert(tmp_path, monkeypatch):
+    from data_builder import build_dataset, cli, convert_builtin
+
+    assert cli.main(["--data-dir", str(tmp_path), "procedural", "--n", "5"]) == 0
+    assert len(list((tmp_path / "processed" / "train" / "procedural-preview" / "programs").glob("*.js"))) == 5
+    seen = {}
+    monkeypatch.setattr(build_dataset, "build", lambda *a, **kw: seen.update(args=a, kw=kw))
+    assert cli.main(["--data-dir", str(tmp_path), "build", "--version", "v9", "--n", "7"]) == 0
+    assert seen["args"][1:4] == ("v9", None, 7) and seen["kw"] == {"max_dropped": 0.05}
+    monkeypatch.setattr(convert_builtin, "main", lambda argv: 0)
+    assert cli.main(["convert-builtin"]) == 0
+
+
+def test_convert_builtin_reproduces_the_committed_curated_programs(tmp_path):
+    from data_builder import convert_builtin as CB
+
+    assert CB.main(["--out", str(tmp_path)]) == 0
+    curated = Path(CB.__file__).parent / "curated"
+    for name in CB.BUILTIN_KEYS.values():
+        prog = (tmp_path / f"{name}.js").read_text()
+        assert prog.startswith("module.exports = (api) => {") and "BUILDINGS." not in prog
+        assert prog == (curated / f"{name}.js").read_text(), name
+    with pytest.raises(KeyError):
+        CB.extract_entry("const BUILDINGS = {};", "nope")
+
+
+def test_build_procedural_main(tmp_path, capsys):
+    from data_builder import build_procedural as BP
+
+    assert BP.main(["--n", "3", "--out", str(tmp_path)]) == 0
+    assert len((tmp_path / "samples.jsonl").read_text().splitlines()) == 3 and "wrote 3 programs" in capsys.readouterr().out

@@ -5,7 +5,7 @@ import { API_URL, QUICK, buildFromCatalogue, openApp } from "./helpers.js";
 
 test("API down: says what to do, and Retry recovers once it is back", async ({ page }) => {
   await page.route(`${API_URL}/**`, route => route.abort("connectionrefused"));
-  await page.goto("/");
+  await page.goto("/build");
   await expect(page.getByRole("heading", { name: "Can't reach the API" })).toBeVisible();
   await expect(page.getByText(`Cannot reach the API at ${API_URL}`)).toBeVisible();
   await expect(page.getByText("API unreachable")).toBeVisible();

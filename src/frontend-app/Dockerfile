@@ -9,9 +9,10 @@ WORKDIR /app
 # Dependencies first, so this layer is cached when only the app's code changes.
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-# Brick Studio's part catalogue, from the compiler (the `engine` build context = src/compiler/studio/engine). It goes to
-# /compiler/studio/engine so vite.config.js's ../compiler/studio/engine resolves from /app as it does in the repo.
-COPY --from=engine parts.js /compiler/studio/engine/parts.js
+# Brick Studio's part catalogue and compiler (the building manual's parts list and Rebrickable export), from the
+# compiler (the `engine` build context = src/compiler/studio/engine). They go to /compiler/studio/engine so
+# vite.config.js's ../compiler/studio/engine resolves from /app as it does in the repo.
+COPY --from=engine parts.js compile.js /compiler/studio/engine/
 COPY index.html vite.config.js ./
 COPY public/ public/
 COPY src/ src/

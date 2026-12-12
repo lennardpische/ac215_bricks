@@ -131,20 +131,20 @@ flowchart LR
   P --> T["train<br/>model-training<br/>trainer train (GPU)"]
   T --> I["infer<br/>model-training<br/>trainer evaluate (GPU)"]
   I --> E["evaluate<br/>model-evaluation<br/>evaluate --split test"]
-  E --> G{"deploy-gate<br/>validity_rate >= threshold?"}
-  G -- passed --> M["mark-candidate<br/>models/CANDIDATE"]
-  G -- failed --> X["stop: not a candidate"]
+  E --> G{"deploy-gate<br/>validity >= 0.8, footprint IoU >= 0.7,<br/>not worse than production?"}
+  G -- passed --> M["promote<br/>models/production/"]
+  G -- failed --> X["stop: production unchanged"]
 ```
 
 | Task | Image (Artifact Registry) | Reads | Writes |
 |---|---|---|---|
-| `collect` | `data-collector` | OSM + Wikipedia | `raw/<snapshot_id>/buildings/buildings.jsonl` |
+| `collect` | `data-collector` | OSM + Wikipedia (skipped when `raw/<snapshot_id>/` is already a complete snapshot: reused, not scraped over) | `raw/<snapshot_id>/buildings/buildings.jsonl` |
 | `preprocess` | `model-training` (`data-builder`) | the buildings snapshot | `processed/train/<dataset_version>/{train,val,test}.jsonl` (every example compiler-validated) |
 | `train` | `model-training` (`trainer`), 1x L4 | the train/val split | `models/<run_name>/` (LoRA adapter, metrics; W&B **offline** in the pipeline -> `models/<run_name>/wandb/`) |
 | `infer` | `model-training` (`trainer evaluate`), 1x L4 | the adapter + the test split | `models/<run_name>/predictions/test.jsonl` |
 | `evaluate` | `model-evaluation` | the predictions + the test split | `models/<run_name>/eval.json` |
-| `deploy-gate` | `ml-workflow` | `eval.json` | KFP outputs `passed`, `validity_rate`; a `Metrics` artifact (shown in the Vertex UI) |
-| `mark-candidate` (only if `passed`) | `ml-workflow` | | `models/<run_name>/candidate.json`, `models/CANDIDATE` |
+| `deploy-gate` | `ml-workflow` | `eval.json`, `models/production/eval.json` | KFP outputs `passed`, `validity_rate`, `reason`; a `Metrics` artifact (shown in the Vertex UI) |
+| `promote` (only if `passed`) | `ml-workflow` | `models/<run_name>/` | `models/production/{adapter/, run_card.json, eval.json, promoted.json}` |
 
 All paths are under `data_dir`. **How data moves.** Like `make run`, the steps hand off files, not KFP
 artifacts: on Vertex AI each container sees the team bucket at `/gcs/<bucket>` (Cloud Storage FUSE, which
@@ -153,13 +153,17 @@ Vertex mounts into every pipeline step), so `data_dir=/gcs/ac215-bricks-data` gi
 explicitly (`.after(...)`), and the tests check it in the compiled spec. KFP's own records (task outputs, the
 gate's metrics, caches) go to `pipeline_root = gs://<bucket>/pipelines`.
 
-**The gate.** Validity rate = the fraction of held-out test prompts whose generated program the compiler
-accepts (`validation.json` `valid`). A model that writes plausible but uncompilable programs is useless, so this,
-not loss, decides. `deploy-gate` reads `eval.json` (either `{"validity_rate": r}` or `{"n": N, "valid": k}`),
-passes if `rate >= validity_threshold` (default 0.8), and a `dsl.If` runs `mark-candidate` only on a pass.
-Marking writes a pointer, not a deployment: promoting the candidate into the Cloud Run API stays a deliberate
-step (workstream J reads `models/CANDIDATE`). The logic is [`ml_workflow/gate.py`](ml_workflow/gate.py);
-the pipeline component imports it, so the tested code is the code that runs.
+**The gate.** Three checks on the held-out test split, all from `eval.json`
+([docs/milestone5/THRESHOLDS.md](../../docs/milestone5/THRESHOLDS.md) says why these numbers):
+validity rate (the fraction of programs the compiler accepts) `>= validity_threshold` (0.8); mean footprint IoU
+against OpenStreetMap `>= footprint_iou_threshold` (0.7; a missing IoU fails); and not worse than the model in
+production (`models/production/eval.json`) on either, when there is one. A model that writes plausible but
+uncompilable programs is useless, so these, not loss, decide. A `dsl.If` runs `promote` only on a pass:
+it copies `models/<run>/adapter`, `run_card.json` and `eval.json` to `models/production/` and writes
+`promoted.json` (run, metrics, the run it replaced) last. That folder is what the `qwen` serving service loads
+(`src/model-deploy`); restart its pods to pick up a new model. Rolling back is promoting an earlier run again
+(every run stays in `models/<run>/`). The logic is [`ml_workflow/gate.py`](ml_workflow/gate.py); the pipeline
+components import it, so the tested code is the code that runs.
 
 **Caching.** Vertex caches a step when its inputs are unchanged. `collect` (network) and the gate (reads a file
 KFP cannot see change) are never cached; re-running with the same `dataset_version` and `run_name` reuses the
@@ -174,9 +178,11 @@ src/ml-workflow/
 ├── ml_workflow/
 │   ├── steps.py       # the five container steps (image, command, args) -- the single source both runners use
 │   ├── pipeline.py    # KFP v2 pipeline: container components + gate components + dsl.If
-│   ├── gate.py        # validity-rate gate and mark-candidate
+│   ├── gate.py        # deploy gate (validity, footprint IoU, vs production) and promote
+│   ├── trigger.py     # automatic retraining: guards (active run, dedupe, cooldown) + submit
 │   ├── local.py       # local runner (docker compose / uv), DAG order, gate in-process
-│   └── cli.py         # ml-workflow compile | run | local
+│   └── cli.py         # ml-workflow compile | run | trigger | local
+├── trigger_function/  # new-data trigger: Cloud Run function (main.py) and its deploy.sh
 ├── pipeline.yaml      # the compiled spec (committed; a test fails if it is stale)
 ├── cloudbuild.yaml    # builds data-collector, ml-workflow, model-evaluation
 ├── evidence/          # local-dry-run.txt, vertex-run.md (the Vertex run), vertex-pipeline-graph.png
@@ -263,20 +269,61 @@ uv run ml-workflow local --steps train,evaluate --param run_name=lora-v2   # a s
 
 Each step becomes `docker compose run --rm --entrypoint <cmd> <service> <args>` with `data_dir=/data` (the
 repo's `./data`), then the gate runs in-process on `data/models/<run_name>/eval.json` and, on a pass, writes
-`data/models/CANDIDATE`. For the compose mode, `model-training` and `model-evaluation` need entries in
+`data/models/production/`. For the compose mode, `model-training` and `model-evaluation` need entries in
 `docker-compose.yml` (the workstreams that own those containers add them); `--mode uv` needs only their
 `pyproject.toml`.
 
-## Scheduling and triggers (designed, not set up)
+## Automatic retraining
 
-- **Schedule.** `ml-workflow run ... --schedule "0 6 * * 1"` creates a Vertex AI pipeline schedule
-  (`PipelineJob.create_schedule`, one run at a time) that retrains every Monday on the latest data.
-- **On new data.** A Cloud Storage "object finalized" trigger on the bucket (Eventarc -> a small Cloud Function
-  running the ml-workflow package) that ignores everything except `raw/<id>/buildings/buildings.jsonl` and calls
-  `ml-workflow run --param snapshot_id=<id> --param run_name=<id>-lora`, so each new snapshot gets its own run.
-- **On code.** A CI job (GitHub Actions) on merges to `main` that touch `src/model-training/` or
-  `src/model-evaluation/`: build + push the images, `ml-workflow compile`, `ml-workflow run`.
-- The gate makes all three safe to automate: a bad run never replaces the candidate.
+Overview and diagram: [docs/milestone5/RETRAINING.md](../../docs/milestone5/RETRAINING.md). Two triggers, one
+guard ([`ml_workflow/trigger.py`](ml_workflow/trigger.py)), and the gate above decides what deploys.
+
+- **Code change.** [`.github/workflows/retrain.yml`](../../.github/workflows/retrain.yml) on a push to `main` that
+  touches what a step runs (trainer, data builder, configs, model-evaluation, data-collector, compiler JS,
+  `pipeline.py`/`steps.py`/`gate.py`), or by hand. It runs these tests, builds the four images with Cloud Build
+  (tag = short sha), compiles against them, uploads the template to
+  `gs://ac215-bricks-data/pipelines/templates/pipeline.yaml` (and `pipeline-<sha>.yaml`), then
+  `ml-workflow trigger --source code --key <sha>`. Trains on the newest complete snapshot.
+- **New data.** A Cloud Storage notification on `data/raw/LATEST` only (OBJECT_FINALIZE, `--object-prefix`) ->
+  Pub/Sub -> the Cloud Run function in [`trigger_function/`](trigger_function/) -> `trigger.fire("data")` with the
+  snapshot id in `LATEST` as the key and as `snapshot_id`. It checks the snapshot has `manifest.json` and
+  `buildings/buildings.jsonl`, then submits the uploaded template. `collect` reuses a complete snapshot, so the run
+  trains on exactly what was published.
+- **Guards** (both triggers, in order): a `brickedup-train` run still queued/running -> skip; this key already
+  submitted -> skip; less than 6 h (`--cooldown-hours`, `COOLDOWN_HOURS`) since the last automatic run -> skip.
+  `--force` skips the last two, never the first. The record is `gs://ac215-bricks-data/pipelines/triggers/state.json`,
+  written with a generation precondition so two simultaneous events submit once; the function runs at most one
+  instance. A failed submit gives the key back. Dedupe is also what stops a loop: `collect` rewrites `LATEST`
+  when it scrapes, with a snapshot id that was already submitted.
+- **Dry run.** `ml-workflow trigger --dry-run`, `DRY_RUN=1` on the function (its default), `dry_run` on the
+  workflow (default for manual runs): decide and log one JSON line, submit and record nothing.
+
+Try it locally (needs Application Default Credentials; reads the bucket and lists runs, submits nothing):
+
+```bash
+uv run ml-workflow trigger --source data --project ac215-bricks --bucket ac215-bricks-data --dry-run
+```
+
+**Permissions.** The workflow signs in as `github-deployer` (WIF): `roles/aiplatform.user`,
+`roles/cloudbuild.builds.editor`, `roles/serviceusage.serviceUsageConsumer` (added to
+`src/deployment/gke/setup-github-wif.sh`), plus what it already had: `roles/iam.serviceAccountUser` (to run the
+pipeline as `brickedup-trainer`) and `roles/storage.admin` on the bucket (template, state, build staging). The
+function runs as `brickedup-retrain`: `roles/aiplatform.user`, `roles/storage.objectAdmin` on the bucket,
+`roles/iam.serviceAccountUser` on `brickedup-trainer` only, and invoker on itself (for Eventarc);
+[`trigger_function/deploy.sh`](trigger_function/deploy.sh) grants all of it, creates the topic and the
+notification, and deploys.
+
+**Turning it on** (once, by someone with Owner):
+
+```bash
+src/deployment/gke/setup-github-wif.sh                     # re-run: adds the roles above
+# GitHub: Actions -> Retrain -> Run workflow (dry_run ticked): builds images, uploads the template
+src/ml-workflow/trigger_function/deploy.sh                 # function deployed disarmed (DRY_RUN=1)
+DRY_RUN=0 src/ml-workflow/trigger_function/deploy.sh       # armed, once its logs look right
+```
+
+A recurring schedule is still available (`ml-workflow run ... --schedule "0 6 * * 1"`), but not set up: with
+both triggers it would only retrain on unchanged code and data.
 
 ## Assumptions (the step CLIs)
 
@@ -303,8 +350,10 @@ the `command` from the spec, not the image's `ENTRYPOINT`.
 uv run pytest -q     # offline, no GCP, no Docker
 ```
 
-They compile the pipeline and check the compiled IR: the seven tasks, each dependency edge, the `validity-gate`
-condition wrapping `mark-candidate`, images, commands, the GPU request, caching, that the committed
-`pipeline.yaml` is current; the gate's boundaries and bad inputs; the local runner's order, failure stop, and
-gate pass/fail (with a fake subprocess runner); and that `run` builds the right `PipelineJob` and schedule
-(with a fake `aiplatform`).
+They compile the pipeline and check the compiled IR: the seven tasks, each dependency edge, the `gate-passed`
+condition wrapping `promote`, images, commands, the GPU request, caching, that the committed
+`pipeline.yaml` is current; the gate's thresholds, the production comparison, bad inputs and a promote that
+replaces production completely; collect's real shell command reusing or scraping a snapshot; the local runner's
+order, failure stop, and gate pass/fail (with a fake subprocess runner); that `run` builds the right
+`PipelineJob` and schedule (with a fake `aiplatform`); and the triggers' guards, state precondition, rollback
+on a failed submit, dry run and the function's event filter (with fake GCS and Vertex clients).

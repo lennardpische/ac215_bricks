@@ -27,6 +27,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+PIPELINE_NAME = "brickedup-train"   # here, not in pipeline.py, so trigger.py can use it without importing kfp
+
 # Pipeline parameters every step can reference, with their defaults. Kept as plain values so the CLI, the
 # pipeline signature and the local runner agree.
 DEFAULT_PARAMS: dict[str, object] = {
@@ -53,6 +55,8 @@ DEFAULT_PARAMS: dict[str, object] = {
     # TrainConfig dataclass defaults, i.e. a recipe with no evidence behind it.
     "train_config": "configs/vertex-l4-qwen1.5b.json",
     "validity_threshold": 0.8,
+    # mean footprint IoU on the test split (eval.json mean_footprint_iou); docs/milestone5/THRESHOLDS.md says why 0.7
+    "footprint_iou_threshold": 0.7,
 }
 
 TOKEN = re.compile(r"^\{([a-z_]+)\}$")
@@ -81,12 +85,21 @@ class Step:
 
 
 STEPS: list[Step] = [
+    # A snapshot is immutable (data-collector's own contract), so collect reuses one that is already complete
+    # instead of scraping over it. That is what lets the new-data trigger (trigger.py) train on the snapshot
+    # someone published: without it the first step would replace that data with a fresh scrape. To scrape
+    # again, pass a new snapshot_id. Same shell-entrypoint shape as infer, args positional.
     Step(
         name="collect",
         service="data-collector",
-        command=["data-collector"],
-        args=["--data-dir", "{data_dir}", "scrape", "--sources", "buildings",
-              "--snapshot-id", "{snapshot_id}", "--limit", "{scrape_limit}"],
+        command=["sh", "-c",
+                 'set -eu; D=$1; S=$2; N=$3; R="$D/raw/$S"; '
+                 'if [ -s "$R/buildings/buildings.jsonl" ] && [ -f "$R/manifest.json" ] '
+                 '&& ! grep -q \'"status": "failed"\' "$R/manifest.json"; then '
+                 'echo "snapshot $S is complete: reusing it, not scraping"; '
+                 'else data-collector --data-dir "$D" scrape --sources buildings --snapshot-id "$S" --limit "$N"; fi',
+                 "collect"],
+        args=["{data_dir}", "{snapshot_id}", "{scrape_limit}"],
         cache=False,
     ),
     Step(

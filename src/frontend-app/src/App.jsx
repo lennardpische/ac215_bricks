@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { generate, getFile, getHealth, getModels, isCancelled, predict } from "./api.js";
 import ApiStatus from "./components/ApiStatus.jsx";
+import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { API_BASE_URL } from "./config.js";
+import { quotaFor } from "./limits.js";
+import useLimits from "./useLimits.js";
 import { massingToStudio } from "./viewer/massing.js";
 import { buildStudio } from "./viewer/studio.js";
+
+// The building manual is loaded when first opened: it brings the engine's compiler (parts list, Rebrickable export).
+const Manual = lazy(() => import("./components/Manual.jsx"));
 
 // A link can open the page on a build: /?engine=studio&building=harvard-hall&step=822 (step optional; target for
 // massing). Read once, when the catalogue has loaded.
@@ -27,6 +34,11 @@ const PHASES = {
   loading: "Downloading the model…",
   drawing: "Drawing the parts…",
 };
+
+// "40 seconds", "3 minutes": how long a busy API asked us to wait (Retry-After).
+function waitText(seconds) {
+  return seconds < 90 ? `${Math.max(1, Math.round(seconds))} seconds` : `${Math.round(seconds / 60)} minutes`;
+}
 
 // While generating, the job's stage says more than "Generating…" (GET /api/v1/jobs/{id}).
 function generatingText(name, job) {
@@ -47,12 +59,14 @@ export default function App() {
   const [scene, setScene] = useState(null);
   const [model, setModel] = useState(null);      // the model in studio shape, for the build player
   const [step, setStep] = useState(null);         // build player position: steps done (scene.total = finished)
+  const [view, setView] = useState("model");      // what the stage shows: "model" (3D + player) or "manual"
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
-  const [gen, setGen] = useState({ name: "", engine: "studio" });   // the Generate panel's fields
+  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
+  const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
 
   // Ask the API what it can build. Studio is the default engine when this deployment has it.
@@ -90,6 +104,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [models]);
 
+  // /build#generate (the home page's button, the header's Generate link): put the cursor in the name field.
+  useEffect(() => {
+    const focusGenerate = () => { if (window.location.hash === "#generate") document.getElementById("gen-name")?.focus(); };
+    if (models) focusGenerate();
+    window.addEventListener("hashchange", focusGenerate);
+    return () => window.removeEventListener("hashchange", focusGenerate);
+  }, [models]);
+
   // A catalogue building: one POST /predict.
   function build(request = choice, openAt = null) {
     const body = { engine: request.engine, building: request.building };
@@ -103,7 +125,9 @@ export default function App() {
     cancelGeneration.current = control;
     const name = gen.name.trim();
     setJob({ status: "queued", name });
-    return show("generating", () => generate({ name, engine: genEngine }, {
+    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way.
+    const engine = genGenerator === "qwen-rag" ? "brickspec" : genEngine;
+    return show("generating", () => generate({ name, engine }, {
       signal: control.signal,
       onUpdate: update => setJob({ ...update, name }),
     }));
@@ -115,6 +139,7 @@ export default function App() {
     setResult(null);
     setScene(null);
     setModel(null);
+    setView("model");
     setStartedAt(Date.now());
     try {
       setPhase(firstPhase);
@@ -137,12 +162,16 @@ export default function App() {
       setScene(built);
     } catch (err) {
       setResult(null);
+      if (err.limit) noteLimitHit(err.limit);   // the Generate panel says so, and offers the other generator
+      else if (err.status === 429) setBuildError(Object.assign(err, { title: "Too busy right now",
+        message: `${err.message}${err.retryAfter ? ` Try again in about ${waitText(err.retryAfter)}.` : ""}` }));
       // A cancel is the user's choice, not an error.
-      if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
+      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
       cancelGeneration.current = null;
+      if (firstPhase === "generating") refreshLimits();   // the count changed (or a limit was hit)
     }
   }
 
@@ -157,11 +186,18 @@ export default function App() {
   // Engines this deployment can actually build from: available and with at least one building.
   const buildable = models ? Object.values(models.engines).filter(e => e.available && e.programs?.length) : [];
   const busy = phase !== null;
+  const showManual = view === "manual" && Boolean(model && scene) && !busy;
   const generating = job !== null;
   // Engines the agent can write for: the catalogue engines this API has, plus the student model when installed.
-  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key =>
-    key === "brickspec" ? health?.engines?.brickspec : models.engines[key]?.available) : [];
+  const genEngines = models ? Object.keys(GENERATE_ENGINES).filter(key => models.engines[key]?.available) : [];
   const genEngine = genEngines.includes(gen.engine) ? gen.engine : genEngines[0];
+  // Who can design a building on this deployment: Claude needs an engine, Qwen + RAG its server (engine brickspec).
+  const generators = [
+    { key: "claude", available: genEngines.length > 0, reason: "No engine for Claude on this deployment." },
+    { key: "qwen-rag", available: Boolean(health?.engines?.brickspec), reason: "Not running on this deployment yet." },
+  ];
+  const genGenerator = generators.find(g => g.key === gen.generator)?.available ? gen.generator
+    : (generators.find(g => g.available)?.key ?? gen.generator);
   let message = null;
   if (busy) {
     const text = phase === "generating" ? generatingText(job?.name ?? gen.name, job) : PHASES[phase];
@@ -172,9 +208,17 @@ export default function App() {
 
   return (
     <div className="app">
+      <BrickTrail />
       <header className="topbar">
-        <h1>BrickedUp</h1>
+        <h1><a href="/">BrickedUp</a></h1>
         <span className="tagline">Name a building, get a buildable brick model</span>
+        <nav className="topnav" aria-label="Sections">
+          <a href="#catalogue">Catalogue</a>
+          <a href="#generate">Generate</a>
+          <span className="topnav-sep" aria-hidden="true" />
+          <a href={`${API_BASE_URL}/docs`}>API docs</a>
+          <a href={`${API_BASE_URL}/api/v1/health`}>Status</a>
+        </nav>
         <ApiStatus health={health} error={loadError} />
       </header>
       <main className="layout">
@@ -206,11 +250,12 @@ export default function App() {
                       onChange={change => setChoice(c => ({ ...c, ...change }))}
                       onBuild={() => build()} />
             )}
-            <GeneratePanel enabled={Boolean(models.modes?.generate) && genEngines.length > 0}
-                           reason={health?.generate_reason} engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+            <GeneratePanel enabled={Boolean(models.modes?.generate) && generators.some(g => g.available)}
+                           reason={health?.generate_reason} generators={generators} generator={genGenerator}
+                           engines={genEngines} name={gen.name} engine={genEngine ?? ""}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
-                           generating={generating} busy={busy} />
+                           generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">
@@ -226,11 +271,32 @@ export default function App() {
               {buildError.log && <pre className="log">{buildError.log}</pre>}
             </div>
           )}
-          <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
-          {model && scene && !busy && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          {model && scene && !busy && (
+            <div className="view-tabs" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === "model"} onClick={() => setView("model")}>3D model</button>
+              <button type="button" aria-pressed={view === "manual"} onClick={() => setView("manual")}>Building manual</button>
+            </div>
+          )}
+          {/* The model view stays mounted (hidden) while the manual is open, so its scene and camera are kept. */}
+          <div className="model-view" hidden={showManual}>
+            <Viewer scene={scene} step={step} message={message} onStage={s => { stage.current = s; }} />
+            {model && scene && !busy && !showManual && <BuildPlayer model={model} step={step} onStep={setStep} />}
+          </div>
+          {showManual && (
+            <Suspense fallback={<div className="viewer"><div className="viewer-msg"><Loading text="Opening the manual…" /></div></div>}>
+              <Manual model={model} title={result?.name ?? model.title ?? model.name ?? "Model"} fileKey={result?.key ?? "model"} />
+            </Suspense>
+          )}
         </section>}
         {result && !busy && <Summary result={result} onRender={scene ? downloadRender : null} />}
       </main>
+      <footer className="footer">
+        <span>BrickedUp · AC215 MLOps &amp; LLMOps, Harvard, Fall 2026 · Gianfranco, Josh, Lenny, Elvin, Nate</span>
+        <nav aria-label="More">
+          <a href="/">Home</a>
+          <a href={`${API_BASE_URL}/docs`}>API docs</a>
+        </nav>
+      </footer>
     </div>
   );
 }

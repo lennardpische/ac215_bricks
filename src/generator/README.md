@@ -16,7 +16,9 @@ How it works and why: [WALKTHROUGH.md](WALKTHROUGH.md).
 ```
 cd src/generator && uv sync
 
-# Claude (needs ANTHROPIC_API_KEY; not run in this repo, because no key exists here)
+# Claude on Vertex AI: export ANTHROPIC_VERTEX_PROJECT_ID=ac215-bricks, then `gcloud auth application-default login`
+# (no API key). With
+# ANTHROPIC_VERTEX_PROJECT_ID unset, --client defaults to anthropic (ANTHROPIC_API_KEY) instead
 uv run generator generate --name "Washington Monument" --spec SPEC.json --engine massing --max-fix 5 --max-critique 3 --out out/
 uv run generator generate --name "Lowell House" --engine studio --model claude-opus-5-5 --out out/   # needs workstream A
 
@@ -61,6 +63,46 @@ Docker (from the repo root): `docker build --build-context compiler=src/compiler
 A compose service would look like the api-service one: `additional_contexts: {compiler: ./src/compiler}`, the `./data`
 volume, and `env_file: .env`. It is not added to `docker-compose.yml` here, because that file belongs to another
 workstream. Docker was not run.
+
+## Designer agent (`--engine studio`, the default agent there)
+
+The M5 upgrade of the program-writing agent, so it works the way a person at a workbench does: look the building up,
+write a first version, compile it, **look at renders of it**, fix what is wrong with small edits, and stop when it
+matches the photos and builds cleanly (generator/designer.py; the M3/M4 submit-only loop is still there as
+`--agent classic`).
+
+| Tool | What it does |
+|---|---|
+| `find_photos(query, count)` | Wikimedia Commons search; the photos come back as images (generator/photos.py) |
+| `web_search` | Claude's server-side web search, for facts (Claude API: `web_search_20260318`; Vertex: `web_search_20250305`) |
+| `write_program(program, notes)` | the whole file; compiled at once (generator/workbench.py) |
+| `edit_program(old_string, new_string, replace_all)` | an exact-text edit, then compile |
+| `read_program(start_line, end_line)` | the file with line numbers |
+| `render(views, highlight)` | PNG renders of the last compiled model as images: `node src/compiler/js/render_png.js` (a software rasteriser, no browser) |
+| `inspect(what, group)` | sub-builds, bill of materials, every warning located by sub-build and cell |
+| `finish(summary)` | refused unless the current version compiles and is valid |
+
+Every compile report names errors with the program's line numbers and lists weak joints and floating parts by
+sub-build with their cells, so the model fixes the right spot. Budgets (`--max-turns 40`, `--max-renders 16`,
+`--max-wall 840` s, 10 photos) end the run with the best valid version kept; the last turns carry a budget note.
+
+Claude (generator/claude_client.py): `claude-opus-5-5`, adaptive thinking, effort high, streaming, prompt caching on
+the system prompt (role + the full LANGUAGE.md), context editing (`clear_tool_uses_20250919`) so old renders and photos
+are cleared server-side in long runs, `pause_turn` continued. Provider from the environment: `CLAUDE_PROVIDER`
+(anthropic | vertex), else anthropic when `ANTHROPIC_API_KEY` is set, else Vertex (`AnthropicVertex`, project from
+`VERTEX_PROJECT_ID` or `GOOGLE_CLOUD_PROJECT`, `VERTEX_REGION` default `global`, auth from the service account). Refusal
+fallback: server-side `fallbacks="default"` on the Claude API, the SDK's `BetaRefusalFallbackMiddleware` on Vertex.
+
+```bash
+# Claude API key or Vertex (see above)
+uv run generator generate --name "Memorial Hall" --engine studio --out /tmp/g
+# offline: a scripted model calling the tools, with the real compiler and renderer
+uv run generator generate --name Tower --engine studio --client fake --fake-script script.json --no-photos --out /tmp/g
+```
+
+Outputs are the classic agent's (`<key>.js`, `<key>.summary.json`, `<key>.trace.jsonl`, `<key>.versions/`), plus
+`<key>.renders/` with every image the agent looked at. The api-service needs no change: same files, same exit codes,
+and `submit_program` is accepted as an alias of `write_program`, so `GENERATOR_FAKE_SCRIPT` scripts still run.
 
 ## Student agent (`--engine brickspec`)
 
@@ -159,7 +201,7 @@ prompt, so they can be mixed into the next student training set.
 | `--spec FILE` | | spec JSON in the buildings-dataset row shape (PLAN.md); `target_pieces` in it overrides `--target` |
 | `--lookup dataset\|online\|none` | `dataset` | without `--spec`: a row of `$DATA_DIR/raw/<LATEST>/buildings/buildings.jsonl` (workstream E); `online` adds Wikipedia + OSM (untested); otherwise the name alone |
 | `--engine massing\|studio\|brickspec` | `massing` | which language and compiler engine; `brickspec` = the student agent above |
-| `--client anthropic\|fake\|openai-compat\|student` | `anthropic` (`student` for brickspec) | the LLM |
+| `--client vertex\|anthropic\|fake\|openai-compat\|student` | `vertex` if `ANTHROPIC_VERTEX_PROJECT_ID` is set, else `anthropic` (`student` for brickspec) | the LLM |
 | `--model` | `claude-opus-5-5` | model id |
 | `--effort`, `--no-fallbacks` | `high`, on | Anthropic only: effort level; turn off server-side refusal fallback (it exists only on the Claude API) |
 | `--max-fix N` | 5 | inner loop: fix attempts per draft and per revision |
@@ -181,7 +223,7 @@ Exit code: 0 if the best program compiles and validates, 1 if not, 2 for bad arg
 | `<key>.versions/vNN/<key>.js` | every version the model submitted |
 | `<key>.compile/outputs/vNN/<key>/` | the compiler's outputs for each version that built (model.json, validation.json, .ldr, parts.csv) |
 
-Environment: `ANTHROPIC_API_KEY`; `DATA_DIR` (default `./data`); `GENERATOR_STUDIO_DIR` (the folder holding
+Environment: `ANTHROPIC_VERTEX_PROJECT_ID` (Claude on Vertex; region `CLOUD_ML_REGION`, default `global`) or `ANTHROPIC_API_KEY`; `DATA_DIR` (default `./data`); `GENERATOR_STUDIO_DIR` (the folder holding
 `LANGUAGE.md` and `programs/`; default is the `studio/` folder next to the installed compiler's `js/`);
 `OPENAI_COMPAT_BASE_URL` / `OPENAI_COMPAT_API_KEY`; `CHROMA_HOST` / `CHROMA_PORT` for technique retrieval.
 

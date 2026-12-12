@@ -1,0 +1,6 @@
+name: brickedup-gke
+description: BrickedUp on GKE (Milestone 5) - cluster, workloads, ingress
+runtime:
+  name: python
+  options:
+    toolchain: uv
