@@ -68,7 +68,7 @@ class OnlineSpecSource:
     """Wikipedia summary + OSM (Nominatim, then Overpass for the outline and height tags). UNTESTED here:
     this machine was kept offline. Read-only HTTP; respect the services' usage policies (User-Agent, 1 req/s)."""
 
-    UA = "BrickedUp-generator/0.1 (AC215 course project)"
+    UA = "BrickedUp-generator/1.0 (https://github.com/lennardpische/ac215_bricks)"  # contact URL: see photos.UA
 
     def __init__(self, http=None):
         import httpx

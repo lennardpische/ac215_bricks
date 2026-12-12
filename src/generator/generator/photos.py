@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 API = "https://commons.wikimedia.org/w/api.php"
-UA = "BrickedUp-generator/1.0 (AC215 course project; LEGO model generator)"
+# Wikimedia blocks cloud IPs (GKE) whose User-Agent has no contact: a URL is enough (https://w.wiki/4wJS).
+UA = "BrickedUp-generator/1.0 (https://github.com/lennardpische/ac215_bricks)"
 
 
 @dataclass
