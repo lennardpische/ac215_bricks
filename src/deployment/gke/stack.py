@@ -2,15 +2,15 @@
 Pulumi mocks (tests/test_stack.py), so everything here runs at import time like any Pulumi program.
 
     network()     VPC + subnet
-    cluster()     GKE Autopilot: Workload Identity always on, nodes (CPU, and L4 GPUs for Qwen) created per pod
-                  and removed when idle, so the GPU pool "scales to zero" without a node pool to manage
+    cluster()     GKE Autopilot: Workload Identity always on, nodes created per pod and removed when idle (an L4
+                  GPU node for Qwen too, with qwenGpu), so there is no node pool to manage
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
     claude_env()  how the API reaches Claude: Vertex AI (default, no key) or an Anthropic API key from Secret Manager
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
-    qwen()        the fine-tuned Qwen server (src/model-deploy) on one L4 GPU, once its image exists
+    qwen()        the fine-tuned Qwen server (src/model-deploy) on CPU (or one L4 GPU), once its image exists
     ingress()     one HTTPS hostname with a Google-managed certificate: /api -> api, everything else -> frontend
 """
 
@@ -32,8 +32,13 @@ enable_generate = cfg.get_bool("enableGenerate") or False
 # that pod goes away mid-job (scale-down), the job is marked failed after JOBS_STALE_S (30 s) instead of hanging.
 api_min_replicas = cfg.get_int("apiMinReplicas") or 1
 api_max_replicas = cfg.get_int("apiMaxReplicas") or 4
-# src/model-deploy's image name; unset = no Qwen pod (and no GPU bill) until that service exists.
+# src/model-deploy's image name and tag (model-deploy:<tag>); unset = no Qwen pod, and engine brickspec reports
+# unavailable. The project's GPU quota (GPUS_ALL_REGIONS) is 0, so it serves on CPU unless qwenGpu is true, which
+# also needs a CUDA build of the image (src/model-deploy/README.md).
 qwen_image = cfg.get("qwenImage")
+qwen_gpu = cfg.get_bool("qwenGpu") or False
+# The adapter the server loads at startup: the best real run (src/model-deploy/README.md says why this one).
+qwen_adapter = cfg.get("qwenAdapter") or f"gs://{model_bucket}/data/models/qwen15-r16-spec-v5-fix/adapter"
 # A Secret Manager secret holding an Anthropic API key. Unset: Claude on Vertex AI with the pod's identity (no key).
 # Set (e.g. anthropic-api-key): the API calls the Claude API with that key instead, for when Vertex has no quota
 # for Claude on this project.
@@ -240,25 +245,37 @@ def frontend(nsopts, api_base_url):
 
 
 def qwen(nsopts):
-    """One pod on an L4 GPU. Autopilot creates the GPU node for it and removes the node when the pod goes, so
-    `pulumi config rm qwenImage && pulumi up` (or scaling the Deployment to 0) stops the GPU bill."""
+    """One pod serving the student. CPU by default: 4 vCPU / 16 GiB holds the 1.5B model in fp32 (~6 GB) with room
+    for sampling, about $0.2/h on Autopilot. With qwenGpu, Autopilot creates an L4 node for the pod instead. Either
+    way `pulumi config rm qwenImage && pulumi up` (or scaling the Deployment to 0) stops the bill."""
     labels = {**LABELS, "app": "qwen"}
     probe = {"http_get": {"path": "/health", "port": 8080}}
+    cpu = "4"
+    env = {"PORT": "8080", "ADAPTER_URI": qwen_adapter,
+           # torch would otherwise size its thread pool by the node's cores, not the pod's share of them
+           "TORCH_THREADS": cpu, "OMP_NUM_THREADS": cpu}
+    resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "20Gi"}}
+    pod = {}
+    if qwen_gpu:
+        pod["node_selector"] = {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+        resources["limits"] = {"nvidia.com/gpu": "1"}
     k8s.apps.v1.Deployment("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "replicas": 1,
         "selector": {"match_labels": labels},
         "template": {"metadata": {"labels": labels}, "spec": {
             "service_account_name": "qwen",    # reads the adapter from the model bucket through Workload Identity
-            "node_selector": {"cloud.google.com/gke-accelerator": "nvidia-l4"},
+            **pod,
             "containers": [{
                 "name": "qwen", "image": f"{registry}/{qwen_image}",
                 "ports": [{"container_port": 8080}],
-                "env": [{"name": "PORT", "value": "8080"}, {"name": "MODEL_BUCKET", "value": model_bucket}],
-                "resources": {"requests": {"cpu": "4", "memory": "16Gi", "ephemeral-storage": "30Gi"},
-                              "limits": {"nvidia.com/gpu": "1"}},
-                # Loading base weights + adapter takes minutes on a fresh node: allow 15 before giving up.
-                "startup_probe": {**probe, "period_seconds": 10, "failure_threshold": 90},
+                "env": [{"name": k, "value": v} for k, v in env.items()],
+                "resources": resources,
+                # /health is 503 until the base weights (~3 GB from Hugging Face) and the adapter are loaded: a few
+                # minutes on a fresh node. The startup probe allows about 15 before the pod is restarted.
+                "startup_probe": {**probe, "initial_delay_seconds": 60, "period_seconds": 10, "failure_threshold": 84},
                 "readiness_probe": {**probe, "period_seconds": 10},
+                # Generous: /health answers from its own thread while a sample runs, but the CPU is busy then.
+                "liveness_probe": {**probe, "period_seconds": 30, "timeout_seconds": 10, "failure_threshold": 5},
             }],
         }},
     }, opts=nsopts)

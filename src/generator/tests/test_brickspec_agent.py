@@ -219,3 +219,55 @@ def test_hf_student_needs_an_adapter_or_base(monkeypatch):
     monkeypatch.delenv("STUDENT_ADAPTER", raising=False)
     with pytest.raises(ValueError, match="STUDENT_ADAPTER"):
         HFStudent()
+
+
+# ---------------------------------------------------------------- RemoteStudent (fake HTTP)
+
+def test_remote_student_posts_the_prompt_and_returns_the_samples():
+    import httpx
+
+    seen = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        seen.append((request.url.path, body))
+        return httpx.Response(200, json={"samples": [f"s{i}" for i in range(body["n"])], "seconds": 1.5})
+
+    s = studentmod.RemoteStudent("http://qwen.test/", temperature=0.7, max_new_tokens=256,
+                                 http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert s.sample("P", 3) == ["s0", "s1", "s2"] and s.calls == 1
+    assert seen == [("/v1/spec", {"prompt": "P", "n": 3, "temperature": 0.7, "top_p": 0.95, "max_new_tokens": 256})]
+    # no max_new_tokens: the server's own default
+    s = studentmod.RemoteStudent("http://qwen.test", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    s.sample("Q", 1)
+    assert "max_new_tokens" not in seen[-1][1]
+
+
+def test_remote_student_error_names_the_server_and_status():
+    import httpx
+
+    s = studentmod.RemoteStudent("http://qwen.test", http=httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(503, json={"detail": "model is still loading"}))))
+    with pytest.raises(RuntimeError, match=r"http://qwen.test answered 503.*still loading"):
+        s.sample("P", 2)
+
+
+def test_cli_picks_the_remote_student_when_qwen_url_is_set(tmp_path, monkeypatch):
+    made = {}
+
+    class Remote:
+        name, model = "student", "remote"
+
+        def __init__(self, url, **kw):
+            made.update(url=url, **kw)
+
+        def sample(self, prompt, n):
+            return []
+
+    monkeypatch.setenv("QWEN_URL", "http://qwen.brickedup.svc.cluster.local")
+    monkeypatch.setattr(cli, "RemoteStudent", Remote)
+    monkeypatch.setattr(cli.brickspec_agent, "generate", lambda name, student, *a, **k: made.update(student=student) or {"valid": True})
+    rc = cli.main(["generate", "--name", "Empire State Building", "--spec", str(ESB / "spec.json"), "--engine", "brickspec",
+                   "--client", "student", "--out", str(tmp_path / "out")])
+    assert rc == 0 and isinstance(made["student"], Remote)
+    assert made["url"] == "http://qwen.brickedup.svc.cluster.local" and made["max_new_tokens"] is None

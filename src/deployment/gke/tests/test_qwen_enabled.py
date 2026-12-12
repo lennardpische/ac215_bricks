@@ -24,7 +24,7 @@ class Mocks(pulumi.runtime.Mocks):
     def call(self, args):
         return {}
 pulumi.runtime.set_mocks(Mocks(), project="brickedup-gke", stack="test", preview=False)
-pulumi.runtime.set_all_config({"gcp:project": "proj", "brickedup-gke:qwenImage": "model-deploy:abc1234"})
+pulumi.runtime.set_all_config({"gcp:project": "proj", "brickedup-gke:qwenImage": "model-deploy:abc1234", **json.loads(sys.argv[1])})
 sys.path.insert(0, os.getcwd())
 import stack
 # pulumi.runtime.test waits for every registration before it returns; print what was registered at exit.
@@ -36,18 +36,44 @@ done()
 """
 
 
-def test_qwen_runs_on_one_l4_gpu_with_the_bucket_identity():
+def registered(extra_config=None):
+    """Every resource the stack registers with qwenImage (and extra_config) set: {"type", "name", "inputs"}."""
     gke_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = subprocess.run([sys.executable, "-W", "ignore", "-c", PROGRAM], cwd=gke_dir, capture_output=True, text=True,
-                         check=True).stdout
-    seen = json.loads(out.strip().splitlines()[-1])
+    out = subprocess.run([sys.executable, "-W", "ignore", "-c", PROGRAM, json.dumps(extra_config or {})], cwd=gke_dir,
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out.strip().splitlines()[-1])
+
+
+def qwen_pod(seen):
     (dep,) = [r["inputs"] for r in seen if r["type"] == "kubernetes:apps/v1:Deployment" and r["name"] == "qwen"]
-    pod = dep["spec"]["template"]["spec"]
+    return dep["spec"]["template"]["spec"]
+
+
+def test_qwen_serves_on_cpu_by_default_with_the_bucket_identity_and_the_best_adapter():
+    seen = registered()
+    pod = qwen_pod(seen)
     assert pod["serviceAccountName"] == "qwen"
-    assert pod["nodeSelector"] == {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+    assert "nodeSelector" not in pod           # GPU quota is 0: a GPU node selector would leave the pod Pending
     (c,) = pod["containers"]
     assert c["image"] == "us-central1-docker.pkg.dev/proj/brickedup/model-deploy:abc1234"
-    assert c["resources"]["limits"] == {"nvidia.com/gpu": "1"}
+    assert c["resources"]["requests"]["cpu"] == "4" and c["resources"]["requests"]["memory"] == "16Gi"
+    assert "limits" not in c["resources"]
+    env = {e["name"]: e["value"] for e in c["env"]}
+    assert env["ADAPTER_URI"] == "gs://ac215-bricks-data/data/models/qwen15-r16-spec-v5-fix/adapter"
+    assert env["TORCH_THREADS"] == "4" and env["PORT"] == "8080"
+    # the model loads for minutes: the startup probe waits on /health long enough before restarting the pod
+    probe = c["startupProbe"]
+    assert probe["httpGet"]["path"] == "/health"
+    assert probe["initialDelaySeconds"] + probe["periodSeconds"] * probe["failureThreshold"] >= 600
+    assert c["readinessProbe"]["httpGet"]["path"] == "/health"
     (api,) = [r["inputs"] for r in seen if r["type"] == "kubernetes:apps/v1:Deployment" and r["name"] == "api"]
-    env = {e["name"]: e["value"] for e in api["spec"]["template"]["spec"]["containers"][0]["env"]}
-    assert env["QWEN_URL"] == "http://qwen.brickedup.svc.cluster.local"
+    api_env = {e["name"]: e["value"] for e in api["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert api_env["QWEN_URL"] == "http://qwen.brickedup.svc.cluster.local"
+
+
+def test_qwen_gpu_and_adapter_are_config():
+    pod = qwen_pod(registered({"brickedup-gke:qwenGpu": "true", "brickedup-gke:qwenAdapter": "gs://b/data/models/R/adapter"}))
+    assert pod["nodeSelector"] == {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+    (c,) = pod["containers"]
+    assert c["resources"]["limits"] == {"nvidia.com/gpu": "1"}
+    assert {e["name"]: e["value"] for e in c["env"]}["ADAPTER_URI"] == "gs://b/data/models/R/adapter"

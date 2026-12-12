@@ -59,6 +59,7 @@ jobs:
           docker buildx build --platform linux/amd64 --push
           --build-context compiler=src/compiler --build-context generator=src/generator
           --build-context data-processor=src/data-processor
+          --build-context model-training=src/model-training --build-context model-evaluation=src/model-evaluation
           --tag "$REGISTRY/api-service:$TAG" src/api-service
       - name: Build and push frontend-app
         run: >

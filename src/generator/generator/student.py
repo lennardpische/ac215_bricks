@@ -2,6 +2,7 @@
 
     student = HFStudent(base="Qwen/Qwen2.5-Coder-0.5B-Instruct", adapter="$DATA_DIR/models/<run>/adapter")
     texts = student.sample(prompt, n=8)          # N sampled BrickSpec JSON completions
+    student = RemoteStudent("http://qwen.brickedup.svc.cluster.local")   # the same, from src/model-deploy over HTTP
     student = FakeStudent([[bad, good], [fixed]])   # scripted rounds, for tests and offline runs
 
 The student is a plain completion model (no tools, no conversation): every call is one prompt in the exact
@@ -12,6 +13,9 @@ pick) and `trainer.best_of_n.sample_completions` (batched sampling, the trainer'
 installed `brickedup-model-training` or, failing that, from the sibling `src/model-training` folder
 (`$BRICKEDUP_MODEL_TRAINING` overrides the path). Sampling needs torch / transformers / peft, which are NOT
 dependencies of the generator: install them with `uv pip install -e ../model-training` (see README).
+
+RemoteStudent is the same call against the Qwen server (src/model-deploy, `POST /v1/spec`), for images without torch
+(the API on GKE): the CLI picks it when `--student-url` / `$QWEN_URL` is set.
 """
 
 from __future__ import annotations
@@ -73,6 +77,34 @@ class HFStudent:
         self.calls += 1
         return bon.sample_completions(model, tok, [prompt], n=n, temperature=self.temperature, top_p=self.top_p,
                                       max_new_tokens=self.max_new_tokens, batch_size=1)[0]
+
+
+class RemoteStudent:
+    """The Qwen server (src/model-deploy): POST {prompt, n, max_new_tokens, temperature, top_p} to URL/v1/spec,
+    get {"samples": [...]}. max_new_tokens None = the server's default. The timeout is per call and generous: the
+    server samples one request at a time, so a call may wait behind other users' generations."""
+
+    name = "student"
+
+    def __init__(self, url: str, temperature: float = 0.8, top_p: float = 0.95, max_new_tokens: int | None = None,
+                 timeout: float = 600, http=None):
+        import httpx
+
+        self.url = url.rstrip("/")
+        self.temperature, self.top_p, self.max_new_tokens = temperature, top_p, max_new_tokens
+        self.http = http or httpx.Client(timeout=timeout)
+        self.model = f"remote:{self.url}"
+        self.calls = 0
+
+    def sample(self, prompt: str, n: int) -> list[str]:
+        self.calls += 1
+        body = {"prompt": prompt, "n": n, "temperature": self.temperature, "top_p": self.top_p}
+        if self.max_new_tokens:
+            body["max_new_tokens"] = self.max_new_tokens
+        r = self.http.post(f"{self.url}/v1/spec", json=body)
+        if r.status_code != 200:
+            raise RuntimeError(f"student server {self.url} answered {r.status_code}: {r.text[:300]}")
+        return list(r.json()["samples"])
 
 
 class FakeStudent:
