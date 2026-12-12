@@ -1,15 +1,15 @@
 """The BrickedUp training pipeline, Kubeflow Pipelines v2 DSL, for Vertex AI Pipelines.
 
-    collect -> preprocess -> train -> infer -> evaluate -> deploy-gate -> [validity-gate: passed] mark-candidate
+    collect -> preprocess -> train -> infer -> evaluate -> deploy-gate -> [gate-passed] promote
 
-Steps 1-4 are *container components*: each runs one of our service images from Artifact Registry with the
+Steps 1-5 are *container components*: each runs one of our service images from Artifact Registry with the
 command in steps.py. They exchange data through the team bucket, which Vertex mounts at /gcs/<bucket>
 (Cloud Storage FUSE), so every container sees the same /data layout it sees under docker compose; the
 `data_dir` parameter is that mount. Ordering is explicit (`.after`), because the hand-off is files, not KFP
 artifacts, exactly like `make run`. KFP's own metadata (task outputs, the gate's metrics) goes to
 pipeline_root, gs://<bucket>/pipelines.
 
-Steps 5-6 are lightweight Python components on the ml-workflow image; they call gate.py, so the gate the
+Steps 6-7 are lightweight Python components on the ml-workflow image; they call gate.py, so the gate the
 tests check is the gate that runs.
 """
 
@@ -18,9 +18,8 @@ from typing import NamedTuple
 
 from kfp import compiler, dsl
 
-from .steps import DEFAULT_PARAMS, STEP_BY_NAME, image_uri
+from .steps import DEFAULT_PARAMS, PIPELINE_NAME, STEP_BY_NAME, image_uri
 
-PIPELINE_NAME = "brickedup-train"
 DEFAULT_REGISTRY = "us-central1-docker.pkg.dev/ac215-bricks/brickedup"  # <region>-docker.pkg.dev/<project>/<repo>
 # The repo is REGIONAL us-central1, not the US multi-region host (us-docker.pkg.dev). Both are valid
 # Artifact Registry hosts; ours was created regional, and the images live there. Override with
@@ -31,26 +30,32 @@ DEFAULT_ACCELERATOR = "NVIDIA_L4"   # the project holds L4 quota (1, us-central1
 # and matches what the three completed CustomJobs ran on.
 
 
-def deploy_gate(data_dir: str, run_name: str, validity_threshold: float, metrics: dsl.Output[dsl.Metrics]) -> NamedTuple("GateOutputs", [("passed", bool), ("validity_rate", float), ("reason", str)]):
-    """Read models/<run>/eval.json and decide. Logs the rate as a KFP metric (visible in the Vertex UI)."""
+def deploy_gate(data_dir: str, run_name: str, validity_threshold: float, footprint_iou_threshold: float,
+                metrics: dsl.Output[dsl.Metrics]) -> NamedTuple("GateOutputs", [("passed", bool), ("validity_rate", float), ("reason", str)]):
+    """Read models/<run>/eval.json (and production's) and decide. Logs the numbers as KFP metrics (Vertex UI)."""
+    import json
     from collections import namedtuple
 
-    from ml_workflow.gate import read_and_decide
+    from ml_workflow import gate
 
-    passed, rate, reason = read_and_decide(data_dir, run_name, validity_threshold)
+    passed, rate, reason = gate.read_and_decide(data_dir, run_name, validity_threshold, footprint_iou_threshold)
     print(reason)
+    iou = gate.footprint_iou(json.loads(gate.eval_path(data_dir, run_name).read_text()))
     metrics.log_metric("validity_rate", rate)
     metrics.log_metric("validity_threshold", validity_threshold)
+    if iou is not None:
+        metrics.log_metric("footprint_iou", iou)
+    metrics.log_metric("footprint_iou_threshold", footprint_iou_threshold)
     metrics.log_metric("passed", 1.0 if passed else 0.0)
     return namedtuple("GateOutputs", ["passed", "validity_rate", "reason"])(passed, rate, reason)
 
 
-def mark_candidate(data_dir: str, run_name: str, validity_rate: float, validity_threshold: float) -> str:
-    """Write models/<run>/candidate.json and the models/CANDIDATE pointer (only reached when the gate passed)."""
-    from ml_workflow.gate import mark_candidate as mark
+def promote(data_dir: str, run_name: str) -> str:
+    """Copy the run's adapter to models/production/ (only reached when the gate passed)."""
+    from ml_workflow.gate import promote as promote_run
 
-    path = mark(data_dir, run_name, validity_rate, validity_threshold)
-    print(f"marked {run_name} as candidate: {path}")
+    path = promote_run(data_dir, run_name)
+    print(f"promoted {run_name} to production: {path}")
     return str(path)
 
 
@@ -85,7 +90,7 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         return spec("evaluate", dict(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name))
 
     gate_op = dsl.component(base_image=img("ml-workflow"), install_kfp_package=False)(deploy_gate)
-    mark_op = dsl.component(base_image=img("ml-workflow"), install_kfp_package=False)(mark_candidate)
+    promote_op = dsl.component(base_image=img("ml-workflow"), install_kfp_package=False)(promote)
 
     d = DEFAULT_PARAMS
 
@@ -100,6 +105,7 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         max_steps: int = d["max_steps"],
         train_config: str = d["train_config"],
         validity_threshold: float = d["validity_threshold"],
+        footprint_iou_threshold: float = d["footprint_iou_threshold"],
     ):
         c = collect(data_dir=data_dir, snapshot_id=snapshot_id, scrape_limit=scrape_limit)
         c.set_display_name("collect (data-collector)")
@@ -128,14 +134,14 @@ def build_pipeline(registry: str = DEFAULT_REGISTRY, tag: str = DEFAULT_TAG, acc
         e = evaluate(data_dir=data_dir, dataset_version=dataset_version, run_name=run_name).after(i)
         e.set_display_name("evaluate (compiler-validated)")
 
-        g = gate_op(data_dir=data_dir, run_name=run_name, validity_threshold=validity_threshold).after(e)
+        g = gate_op(data_dir=data_dir, run_name=run_name, validity_threshold=validity_threshold,
+                    footprint_iou_threshold=footprint_iou_threshold).after(e)
         g.set_display_name("deploy gate")
         g.set_caching_options(False)
 
-        with dsl.If(g.outputs["passed"] == True, name="validity-gate"):  # noqa: E712 (KFP needs ==)
-            m = mark_op(data_dir=data_dir, run_name=run_name,
-                        validity_rate=g.outputs["validity_rate"], validity_threshold=validity_threshold)
-            m.set_display_name("mark candidate")
+        with dsl.If(g.outputs["passed"] == True, name="gate-passed"):  # noqa: E712 (KFP needs ==)
+            m = promote_op(data_dir=data_dir, run_name=run_name)
+            m.set_display_name("promote to production")
             m.set_caching_options(False)
 
     return brickedup_pipeline

@@ -2,10 +2,11 @@
 
     ml-workflow compile [--out pipeline.yaml] [--registry REG] [--tag TAG] [--no-gpu]
     ml-workflow run --project P --region R --pipeline-root gs://BUCKET/pipelines [--param k=v ...] [--schedule CRON]
+    ml-workflow trigger --source code|data [--key SHA] --project P --bucket B [--dry-run] [--force] [--param k=v ...]
     ml-workflow local [--mode compose|uv] [--dry-run] [--steps collect,preprocess] [--param k=v ...]
 
 Pipeline parameters (--param): data_dir, snapshot_id, scrape_limit, dataset_version, n_procedural, run_name,
-max_steps, train_config, validity_threshold. See steps.py for defaults and README.md for what each step reads and writes.
+max_steps, train_config, validity_threshold, footprint_iou_threshold. See steps.py for defaults and README.md for what each step reads and writes.
 """
 
 from __future__ import annotations
@@ -58,6 +59,20 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--wait", action="store_true", help="block until the run finishes (default: submit and return)")
     r.add_argument("--schedule", metavar="CRON", help='create a recurring schedule instead, e.g. "0 6 * * 1"')
 
+    t = sub.add_parser("trigger", help="automatic retraining: submit a run unless one is active, the key was seen "
+                                       "or the cooldown is on (see trigger.py)")
+    t.add_argument("--source", choices=["code", "data"], required=True)
+    t.add_argument("--key", help="what makes this event unique: the commit sha (code); default the snapshot in data/raw/LATEST")
+    t.add_argument("--project", default=os.environ.get("GCP_PROJECT_ID"), required=os.environ.get("GCP_PROJECT_ID") is None)
+    t.add_argument("--region", default=os.environ.get("GCP_REGION", "us-central1"))
+    t.add_argument("--bucket", default=os.environ.get("GCS_BUCKET_DATA"), required=os.environ.get("GCS_BUCKET_DATA") is None)
+    t.add_argument("--service-account", default=os.environ.get("PIPELINE_SA"))
+    t.add_argument("--template", help="compiled spec, gs:// or a file (default gs://<bucket>/pipelines/templates/pipeline.yaml)")
+    t.add_argument("--cooldown-hours", type=float, default=6.0)
+    t.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
+    t.add_argument("--force", action="store_true", help="ignore dedupe and cooldown (never the one-run-at-a-time check)")
+    t.add_argument("--dry-run", action="store_true", help="decide and print, submit and record nothing")
+
     lo = sub.add_parser("local", help="run the same steps locally in DAG order, no GCP")
     lo.add_argument("--mode", choices=["compose", "uv"], default="compose")
     lo.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
@@ -108,6 +123,18 @@ def cmd_run(a, aiplatform=None) -> int:
     return 0
 
 
+def cmd_trigger(a, storage_client=None, aiplatform=None) -> int:
+    from .trigger import Config, fire
+
+    if a.source == "code" and not a.key:
+        raise SystemExit("--source code needs --key (the commit sha)")
+    cfg = Config(project=a.project, region=a.region, bucket=a.bucket, service_account=a.service_account,
+                 template=a.template, cooldown_hours=a.cooldown_hours, params=parse_params(a.param),
+                 dry_run=a.dry_run, force=a.force)
+    fire(a.source, cfg, key=a.key, storage_client=storage_client, aiplatform=aiplatform)
+    return 0   # a skip is a decision, not a failure
+
+
 def cmd_local(a) -> int:
     from .local import run_local
 
@@ -117,7 +144,7 @@ def cmd_local(a) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
-    return {"compile": cmd_compile, "run": cmd_run, "local": cmd_local}[a.command](a)
+    return {"compile": cmd_compile, "run": cmd_run, "trigger": cmd_trigger, "local": cmd_local}[a.command](a)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ def test_compiles_with_all_parameters(spec):
     params = spec["root"]["inputDefinitions"]["parameters"]
     assert set(params) == set(DEFAULT_PARAMS)
     assert params["validity_threshold"]["defaultValue"] == 0.8
+    assert params["footprint_iou_threshold"]["defaultValue"] == 0.7
 
 
 def test_dag_tasks_and_dependencies(spec):
@@ -45,15 +46,17 @@ def test_dag_tasks_and_dependencies(spec):
     }
 
 
-def test_gate_condition_wraps_mark_candidate(spec):
+def test_gate_condition_wraps_promote(spec):
     cond = root_tasks(spec)["condition-1"]
-    assert cond["taskInfo"]["name"] == "validity-gate"
+    assert cond["taskInfo"]["name"] == "gate-passed"
     assert "deploy-gate-passed" in cond["triggerPolicy"]["condition"]
     assert cond["triggerPolicy"]["condition"].strip().endswith("== true")
     inner = spec["components"]["comp-condition-1"]["dag"]["tasks"]
-    assert list(inner) == ["mark-candidate"]
-    rate = inner["mark-candidate"]["inputs"]["parameters"]["validity_rate"]
-    assert rate["componentInputParameter"] == "pipelinechannel--deploy-gate-validity_rate"
+    assert list(inner) == ["promote"]
+    run = inner["promote"]["inputs"]["parameters"]["run_name"]
+    assert run["componentInputParameter"] == "pipelinechannel--run_name"
+    gate_in = root_tasks(spec)["deploy-gate"]["inputs"]["parameters"]
+    assert gate_in["footprint_iou_threshold"]["componentInputParameter"] == "footprint_iou_threshold"
 
 
 def test_container_steps_use_service_images_and_commands(spec):
@@ -62,12 +65,12 @@ def test_container_steps_use_service_images_and_commands(spec):
         c = ex[f"exec-{step.name}"]["container"]
         assert c["image"].endswith(f"/{step.service}:m3")
         assert c["command"] == step.command
-        # infer overrides the entrypoint with a shell and takes its paths positionally, so it carries no
-        # --data-dir flag; every other step passes one.
-        if step.name != "infer":
+        # collect and infer override the entrypoint with a shell and take their paths positionally, so they
+        # carry no --data-dir flag; every other step passes one.
+        if step.name not in ("collect", "infer"):
             assert "--data-dir" in c["args"]
-    collect = ex["exec-collect"]["container"]["args"]
-    assert collect[collect.index("--sources") + 1] == "buildings"
+    collect = ex["exec-collect"]["container"]["command"][2]
+    assert "scrape --sources buildings" in collect
     # against the constant, not a literal: a change of default should not need a test edit to stay honest
     assert ex["exec-train"]["container"]["resources"]["accelerator"]["resourceType"] == DEFAULT_ACCELERATOR
     assert ex["exec-deploy-gate"]["container"]["image"].endswith("/ml-workflow:m3")
