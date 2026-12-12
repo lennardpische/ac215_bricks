@@ -36,6 +36,14 @@ for role in roles/container.admin roles/compute.networkAdmin \
             roles/artifactregistry.writer; do
   g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition None >/dev/null
 done
+# The Retrain workflow (.github/workflows/retrain.yml): build the step images with Cloud Build (builds editor,
+# plus serviceUsageConsumer to call the API as this account), submit and list Vertex AI pipeline runs
+# (aiplatform.user). Running them as brickedup-trainer is covered by serviceAccountUser above; the template and
+# the trigger state live in ac215-bricks-data, below.
+g services enable aiplatform.googleapis.com cloudbuild.googleapis.com --project "$PROJECT"
+for role in roles/aiplatform.user roles/cloudbuild.builds.editor roles/serviceusage.serviceUsageConsumer; do
+  g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition None >/dev/null
+done
 # Pulumi state, and the model bucket's IAM (the stack grants the qwen account read access to it).
 g storage buckets add-iam-policy-binding "gs://$STATE_BUCKET" --member "serviceAccount:$SA" --role roles/storage.objectAdmin >/dev/null
 g storage buckets add-iam-policy-binding "gs://ac215-bricks-data" --member "serviceAccount:$SA" --role roles/storage.admin >/dev/null
