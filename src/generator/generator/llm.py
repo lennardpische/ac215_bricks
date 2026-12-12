@@ -67,7 +67,7 @@ class Reply:
 
 
 class Session(Protocol):
-    def send_user(self, text: str) -> Reply: ...
+    def send_user(self, text: str, images: list[dict] | None = None) -> Reply: ...
     def send_tool_results(self, results: list[ToolResult], text: str | None = None) -> Reply: ...
 
 
@@ -132,8 +132,8 @@ class AnthropicSession:
                  "cache_read_input_tokens": getattr(resp.usage, "cache_read_input_tokens", None)}
         return Reply(text=text, tool_calls=calls, stop_reason=resp.stop_reason or "", model=resp.model, usage=usage)
 
-    def send_user(self, text: str) -> Reply:
-        self.messages.append({"role": "user", "content": [{"type": "text", "text": text}]})
+    def send_user(self, text: str, images: list[dict] | None = None) -> Reply:
+        self.messages.append({"role": "user", "content": [*(images or []), {"type": "text", "text": text}]})
         return self._call()
 
     def send_tool_results(self, results: list[ToolResult], text: str | None = None) -> Reply:
@@ -195,8 +195,8 @@ class FakeSession:
     def __init__(self, client: FakeClient):
         self.c = client
 
-    def send_user(self, text: str) -> Reply:
-        self.c.seen.append({"role": "user", "text": text})
+    def send_user(self, text: str, images: list[dict] | None = None) -> Reply:
+        self.c.seen.append({"role": "user", "text": text, "images": list(images or [])})
         return self.c._next()
 
     def send_tool_results(self, results: list[ToolResult], text: str | None = None) -> Reply:

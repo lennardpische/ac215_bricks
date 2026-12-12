@@ -225,3 +225,63 @@ def test_provider_from_env(monkeypatch):
     assert claude_client.provider_from_env() == "anthropic"
     monkeypatch.setenv("CLAUDE_PROVIDER", "vertex")
     assert claude_client.provider_from_env() == "vertex"
+
+
+# ---------------------------------------------------------------- a photo the user attached
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+
+
+def test_user_photo_goes_first_in_the_task_message(tmp_path, monkeypatch):
+    class Bench(designer.Workbench):
+        def compile(self, v):
+            return "ok"
+
+    monkeypatch.setattr(designer, "Workbench", Bench)
+    photo = tmp_path / "photo.jpg"
+    photo.write_bytes(JPEG)
+    client = FakeClient([{"text": "stop"}])
+    designer.generate("Tower", client, tmp_path / "out", designer.Config(**CFG), user_photos=[photo])
+    task = client.seen[0]
+    assert [i["source"]["media_type"] for i in task["images"]] == ["image/jpeg"]
+    assert base64.b64decode(task["images"][0]["source"]["data"]) == JPEG
+    assert "visitor's photo" in task["text"] and "Start with the visitor's photo" in task["text"]
+
+
+def test_no_photo_keeps_the_task_text_only(tmp_path, monkeypatch):
+    class Bench(designer.Workbench):
+        def compile(self, v):
+            return "ok"
+
+    monkeypatch.setattr(designer, "Workbench", Bench)
+    client = FakeClient([{"text": "stop"}])
+    designer.generate("Tower", client, tmp_path, designer.Config(**CFG))
+    assert client.seen[0]["images"] == [] and "visitor" not in client.seen[0]["text"]
+
+
+def test_load_photo_checks_the_type_and_the_size(tmp_path):
+    good, bad, big = tmp_path / "a.jpg", tmp_path / "b.txt", tmp_path / "c.png"
+    good.write_bytes(JPEG)
+    bad.write_bytes(b"hello, not an image")
+    big.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * photos.MAX_PHOTO_BYTES)
+    assert photos.load_photo(good)[0] == "image/jpeg"
+    assert photos.media_type(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "image/webp"
+    with pytest.raises(ValueError, match="not a JPEG"):
+        photos.load_photo(bad)
+    with pytest.raises(ValueError, match="5 MB"):
+        photos.load_photo(big)
+
+
+def test_client_sends_the_photo_before_the_text():
+    sdk = FakeSDK([msg([SimpleNamespace(type="text", text="ok")], "end_turn")])
+    img = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAAA"}}
+    claude_client.DesignerClient(provider="anthropic", sdk=sdk).start("S", designer.TOOLS).send_user("go", [img])
+    assert sdk.requests[0]["messages"][0]["content"] == [img, {"type": "text", "text": "go"}]
+
+
+def test_cli_photo_needs_the_designer(tmp_path, capsys):
+    from generator import cli
+    photo = tmp_path / "p.jpg"
+    photo.write_bytes(JPEG)
+    assert cli.main(["generate", "--name", "X", "--engine", "massing", "--photo", str(photo), "--out", str(tmp_path)]) == 2
+    assert "--photo needs --engine studio" in capsys.readouterr().err

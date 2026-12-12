@@ -160,7 +160,7 @@ class JobStore:
     def _create(self, req: PredictRequest, ticket: dict | None) -> dict:
         now = state.clock()
         rec = {"id": f"j-{uuid.uuid4().hex[:12]}", "status": "queued", "stage": None, "message": None,
-               "request": req.model_dump(exclude_none=True), "engine": req.engine, "created": now, "updated": now,
+               "request": req.model_dump(exclude_none=True, exclude={"photo"}), "engine": req.engine, "created": now, "updated": now,
                "finished": None, "heartbeat": now, "cancel": False, "result": None, "error": None, "quota": ticket}
         try:
             self._reap()
