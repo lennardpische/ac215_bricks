@@ -361,8 +361,9 @@ def generate(name: str, student: StudentClient, out: Path, cfg: Config | None = 
     spec = specmod.resolve(name, spec_file, list(spec_sources))
     key = spec["key"]
     if not spec.get("footprint_m") or not spec.get("height_m"):
-        raise ValueError(f"engine brickspec needs the building's footprint_m and height_m (from --spec or the buildings "
-                         f"dataset); {spec.get('spec_source')} has {'no footprint' if not spec.get('footprint_m') else 'no height'}")
+        raise ValueError(f"Qwen needs the building's outline and height, and none was found for '{name}' "
+                         f"({spec.get('spec_source')}: {'no footprint' if not spec.get('footprint_m') else 'no height'}). "
+                         f"Try the full name with the city, or use Claude.")
     fp = spec["footprint_m"]
     fp = simplify_footprint(fp, 256) if len(fp) > 256 else fp
     geo = {"name": spec["name"], "city": spec.get("city"), "height_m": float(spec["height_m"]), "footprint_m": fp}

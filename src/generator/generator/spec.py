@@ -100,7 +100,18 @@ class OnlineSpecSource:
                 if h.get("osm_type") == "way":
                     fp = self._outline(int(h["osm_id"]))
                     if fp:
-                        spec["footprint_m"] = fp
+                        spec["footprint_m"], spec["footprint_source"] = fp, "osm-outline"
+                if "footprint_m" not in spec:
+                    # Overpass down, or not a way: Nominatim's bounding box is the building's extent, right place and
+                    # size if not shape. Without some footprint engine brickspec (Qwen) cannot run at all.
+                    fp = bbox_footprint(h.get("boundingbox"))
+                    if fp:
+                        spec["footprint_m"], spec["footprint_source"] = fp, "osm-bbox"
+                if "footprint_m" in spec and not spec.get("height_m"):
+                    if spec.get("levels"):
+                        spec["height_m"], spec["height_source"] = round(spec["levels"] * LEVEL_M, 1), "osm-levels"
+                    else:
+                        spec["height_m"], spec["height_source"] = DEFAULT_HEIGHT_M, "default"
                 spec["osm"] = {"type": h.get("osm_type"), "id": h.get("osm_id")}
                 spec["sources"].append("osm")
         except Exception as e:   # the lookup is best effort; the agent can work from the name
@@ -126,6 +137,22 @@ class OnlineSpecSource:
 def _num(s) -> float | None:
     m = re.match(r"\s*([0-9.]+)", str(s))
     return float(m.group(1)) if m else None
+
+
+LEVEL_M = 3.2              # storey height for building:levels -> height_m
+DEFAULT_HEIGHT_M = 15.0    # a found building with no height or levels tag: about four storeys
+BBOX_SIDE_M = (4.0, 400.0)  # a bounding box outside this is a point (a node) or a whole campus, not a building
+
+
+def bbox_footprint(bb) -> list[list[float]] | None:
+    """Nominatim boundingbox [south, north, west, east] (strings) -> a rectangle in local metres, or None."""
+    try:
+        s, n, w, e = (float(v) for v in bb)
+    except (TypeError, ValueError):
+        return None
+    fp = local_metres([(s, w), (s, e), (n, e), (n, w)])
+    sides = (max(p[0] for p in fp), max(p[1] for p in fp))
+    return fp if all(BBOX_SIDE_M[0] <= v <= BBOX_SIDE_M[1] for v in sides) else None
 
 
 def local_metres(latlon: list[tuple[float, float]]) -> list[list[float]]:
