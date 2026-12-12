@@ -171,6 +171,8 @@ def workloads(provider, gsas):
         "COMPILER_TIMEOUT": "120", "PROGRAM_TIMEOUT": "60", "PROGRAM_MAX_BYTES": "200000",
         "REDIS_URL": "redis://redis:6379/0",
         "QWEN_URL": "http://qwen.brickedup.svc.cluster.local" if qwen_image else "",   # the brickspec engine's server
+        # OpenStreetMap + Wikipedia: the place and outline of a building the dataset doesn't have (Mather House)
+        "GENERATOR_LOOKUP": "online",
     }
     if anthropic_key_secret:
         # The key is copied from Secret Manager into a Kubernetes secret; Pulumi keeps it encrypted in the stack state.
