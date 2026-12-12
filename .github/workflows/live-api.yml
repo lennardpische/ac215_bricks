@@ -1,0 +1,38 @@
+# Integration tests against a DEPLOYED API, over HTTP (tests/integration/test_live_api.py).
+#
+# Manual only (Actions > Live API > Run workflow): it hits a real deployment, so it should not run on every push,
+# and a deployment being down is not a reason to fail someone's pull request. Read-only and cheap: health, the
+# catalogue, limits, /docs and one 100-piece catalogue build. It never calls generate (an LLM call, which costs
+# money and counts against the daily limits).
+name: Live API
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Base URL of the deployed API"
+        required: true
+        default: "https://8-232-61-217.sslip.io"
+
+env:
+  UV_VERSION: "0.12.10"
+
+jobs:
+  live-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: pytest against ${{ inputs.api_url }}
+        env:
+          API_URL: ${{ inputs.api_url }}
+        run: uvx pytest tests/integration -v -rs -p no:cacheprovider --junitxml=live-api.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-api-results
+          path: live-api.xml
+          if-no-files-found: ignore
