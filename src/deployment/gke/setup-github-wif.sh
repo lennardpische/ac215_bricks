@@ -50,8 +50,11 @@ g storage buckets add-iam-policy-binding "gs://ac215-bricks-data" --member "serv
 # The Anthropic API key, when the stack uses one (config anthropicKeySecret): `pulumi up` reads it to fill the
 # cluster's secret. Only this one secret.
 if gcloud secrets describe anthropic-api-key --project "$PROJECT" >/dev/null 2>&1; then
-  g secrets add-iam-policy-binding anthropic-api-key --project "$PROJECT" --member "serviceAccount:$SA" \
-    --role roles/secretmanager.secretAccessor >/dev/null
+  # accessor reads the value; viewer adds versions.get, which the stack's getSecretVersion needs to resolve "latest".
+  for role in roles/secretmanager.secretAccessor roles/secretmanager.viewer; do
+    g secrets add-iam-policy-binding anthropic-api-key --project "$PROJECT" --member "serviceAccount:$SA" \
+      --role "$role" >/dev/null
+  done
 fi
 
 gcloud iam workload-identity-pools describe github --location global --project "$PROJECT" >/dev/null 2>&1 ||
