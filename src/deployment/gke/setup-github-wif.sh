@@ -22,6 +22,12 @@ NUMBER="$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')"
 
 gcloud iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 ||
   g iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "GitHub Actions deploy (Pulumi + images)"
+# A new service account takes a few seconds to reach IAM: binding a role at once fails with "does not exist".
+for _ in $(seq 1 30); do
+  gcloud iam service-accounts get-iam-policy "$SA" --project "$PROJECT" >/dev/null 2>&1 && break
+  sleep 2
+done
+sleep 10
 
 # What `pulumi up` on the stack and the image pushes need. Broad, because the stack itself creates a cluster,
 # a network, service accounts and IAM bindings; only workflows on main of this repo can act as this account.
