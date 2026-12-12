@@ -12,7 +12,7 @@ Target: at least 70% of lines in the API and backend services, measured in CI. C
 | data-collector | 82% | 82% | 70% |
 | data-processor | 72% | 73% | 70% |
 | model-training | not measured | 93% | 70% |
-| model-deploy | new | no code on milestone5 yet (Qwen serving is on its own branch) | |
+| model-deploy | new | 77% (measured locally, 12 tests; not in the CI matrix yet) | |
 
 M5 figures measured on 12 Dec 2026 at the milestone5 merge, with the commands below. Line coverage of each
 service's own package (`--cov=<package>`); tests are not counted.
