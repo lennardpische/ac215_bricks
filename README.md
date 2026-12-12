@@ -3,63 +3,89 @@
 A user names a building and gets back a LEGO model of it that can actually be built: a 3D view made of real parts,
 a step-by-step build player, a validator score out of 100 (collisions, floating parts, weak joints), and the LDraw
 file and parts list to download. An LLM writes a short program describing the building; a deterministic
-**compiler** turns that program into real bricks, checks the result and exports it. Milestone 2 split the pipeline
-into containers, Milestone 3 put the API, training and monitoring on Google Cloud
-([docs/milestone3/README.md](docs/milestone3/README.md)), and this milestone adds the user-facing app, continuous
-integration and an automated test suite.
+**compiler** turns that program into real bricks, checks the result and exports it. The user picks who writes the
+program: **Claude**, or **Qwen + RAG**, our own fine-tuned open model prompted with techniques retrieved from real
+LEGO manuals.
 
-The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md) and the test strategy in
-[docs/milestone4/TESTING.md](docs/milestone4/TESTING.md). What each milestone added, and what was retired along the way, is in
-[docs/MILESTONES.md](docs/MILESTONES.md).
+The app is public at **https://8-232-61-217.sslip.io**. It runs on Google Kubernetes Engine, and every merge to
+`main` that passes the tests is deployed there automatically. The model behind Qwen retrains by itself when the
+training code or the data changes, and only a model that passes the deploy gate replaces the one in production.
+
+The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md), the test strategy in
+[docs/milestone4/TESTING.md](docs/milestone4/TESTING.md), and the deployment notes in
+[docs/milestone5/README.md](docs/milestone5/README.md).
 
 | Step | What you do |
 |---|---|
-| [1. Run the app](#1-run-the-app) | Start the whole app with one command and build a landmark in the browser |
-| [2. Run the tests](#2-run-the-tests) | Lint, unit, integration and system tests, the same way CI runs them |
-| [3. Continuous integration](#3-continuous-integration) | What GitHub Actions checks on every push, and where to see the results |
-| [4. Run the data and model pipeline](#4-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
-| [5. Google Cloud (Milestone 3)](#5-google-cloud-milestone-3) | Training on Vertex AI, the Cloud Run API, the ML pipeline and monitoring |
-| [6. Make a request to the live API](#6-make-a-request-to-the-live-api) | Call the deployed API on Google Cloud with curl or from Swagger |
-| [7. Deploy to Kubernetes (Milestone 5)](#7-deploy-to-kubernetes-milestone-5) | The app on GKE behind one HTTPS URL, deployed by GitHub Actions on every merge to `main` |
+| [1. Use the live app](#1-use-the-live-app) | Open the public URL and build or generate a building |
+| [2. Run the app locally](#2-run-the-app-locally) | Start the whole app with one command on your laptop |
+| [3. Run the tests](#3-run-the-tests) | Lint, unit, integration and system tests, the same way CI runs them |
+| [4. CI and CD](#4-ci-and-cd) | What GitHub Actions checks on every push, and how a merge reaches the cluster |
+| [5. Make a request to the live API](#5-make-a-request-to-the-live-api) | Call the deployed API with curl or from Swagger |
+| [6. Deploy to Kubernetes](#6-deploy-to-kubernetes) | The cluster as code, the one-time setup, scaling and turning Qwen on |
+| [7. Run the data and model pipeline](#7-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
+| [8. Training, retraining and monitoring](#8-training-retraining-and-monitoring) | Vertex AI training, the ML pipeline, automatic retraining and the deploy gate |
 | [Known issues and limitations](#known-issues-and-limitations) | What does not work yet, and why |
 
 ![system](docs/system-diagram.svg)
 
 | Folder | What it is | Where it runs |
 |---|---|---|
-| `src/frontend-app` | React app: pick or generate a building, 3D viewer, build player, validator panel, downloads | `make up`, http://localhost:3000 |
-| `src/api-service` | FastAPI service: catalogue, predict, generate jobs; runs the compiler inside its own image | `make up`, http://localhost:8000 |
+| `src/frontend-app` | React app: pick or generate a building, choose the generator, 3D viewer, build player, validator panel, downloads | GKE (`frontend`); locally `make up`, http://localhost:3000 |
+| `src/api-service` | FastAPI service: catalogue, predict, generate jobs, daily limits; runs the compiler inside its own image | GKE (`api`, 1-4 pods); locally http://localhost:8000 |
 | `src/compiler` | Program -> bricks -> validation -> `.ldr` and parts list (Node engine in a Python container) | inside api-service; batch via `make pipeline` |
 | `src/generator` | The agent that writes a building program and fixes it against the compiler | inside api-service; batch via `make generate` |
+| `src/model-deploy` | The Qwen server: base model plus our LoRA adapter from the bucket, answers `POST /v1/spec` | GKE (`qwen`, one L4 GPU, off by default); locally the `qwen` profile |
 | `src/data-collector` | Scrapes LEGO manuals, Rebrickable tables and LDraw models into a versioned snapshot | batch, `make scrape` / `make pull-data` |
 | `src/data-processor` | Captions manual pages, chunks and embeds them into ChromaDB, hybrid retrieval | batch, `make caption` / `make embed` / `make query` |
 | `src/model-training` | Training-data builder and LoRA fine-tuning of the student model, tracked in W&B | Vertex AI custom job |
 | `src/model-evaluation` | Benchmark harness: validity, score, shape and height error | batch, `make evaluate` |
-| `src/ml-workflow` | Vertex AI pipeline: collect -> preprocess -> train -> infer -> evaluate -> gate | Vertex AI Pipelines |
-| `src/deployment` | Cloud Run deploy script and Cloud Monitoring setup | your laptop, against Google Cloud |
-| `src/mcp-service`, `src/model-deploy` | Course template placeholders, not used yet | |
+| `src/ml-workflow` | Vertex AI pipeline: collect -> preprocess -> train -> infer -> evaluate -> gate, and its triggers | Vertex AI Pipelines |
+| `src/deployment` | The GKE stack (Pulumi), the Cloud Run deploy script and Cloud Monitoring setup | your laptop and GitHub Actions, against Google Cloud |
+| `src/mcp-service` | Course template placeholder, not used | |
 
 ## Prerequisites
 
-- Docker Desktop (or Docker Engine) with Compose v2. Nothing else is needed to run the app or the tests.
+- To use the app: a browser. Nothing to install.
+- To run the app or the tests locally: Docker Desktop (or Docker Engine) with Compose v2. Nothing else.
 - Node 20 only if you run the Playwright browser tests outside CI (Playwright 1.49 hangs under Node 24).
-- For steps 4 and 5 only: a GCS service account key and an `ANTHROPIC_API_KEY`, see
+- For step 7 and local generation: an `ANTHROPIC_API_KEY`, and for step 7 a GCS service account key, see
   [src/deployment/README.md](src/deployment/README.md).
-- For step 7 only: the `gcloud` CLI with `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`),
+- For step 6 only: the `gcloud` CLI with `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`),
   [Pulumi](https://www.pulumi.com/docs/install/) (`brew install pulumi/tap/pulumi`), `kubectl`, and Owner (or
-  Project IAM Admin) on the `ac215-bricks` project for the one-time setup. No API key: deployed Claude runs on
-  Vertex AI with Google credentials.
+  Project IAM Admin) on the `ac215-bricks` project for the one-time setup.
 
-## 1. Run the app
+## 1. Use the live app
+
+1. Open **https://8-232-61-217.sslip.io** (or scan [the QR code](docs/milestone5/qr.png)).
+2. Under **From the catalogue**, pick an **Engine** (Brick Studio for the detailed landmarks, or Massing, which
+   also asks for a piece budget), pick a **Landmark** and press **Build**. The model opens in the 3D viewer; the
+   **Validator** panel shows its score, collisions, floating parts and weak joints, with download buttons for the
+   LDraw file, the parts list and a render. The player under the viewer steps through the build.
+
+   ![demo: building Harvard Hall in the app](docs/milestone4/screenshots/m4-demo.gif)
+
+3. To build something that is not in the catalogue, type its name under **Generate**, choose the generator and press
+   **Generate**:
+
+   | Generator | What it is | Time | Builds per day |
+   |---|---|---|---|
+   | **Claude** | Claude Opus writes the program; for Brick Studio it also looks at photos of the building | Massing 1-2 min, Brick Studio 5-8 min | 3 per user (100 for everyone) |
+   | **Qwen + RAG** | Our fine-tuned Qwen 1.5B, prompted with techniques retrieved from LEGO manuals | a few minutes | 10 per user |
+
+   The panel shows how many builds you have left today. Over the limit it says so, and offers the other generator.
+   Use the full name and the city for buildings that share a name ("Mather House Cambridge", not "Mather House").
+
+## 2. Run the app locally
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/lennardpische/ac215_bricks && cd ac215_bricks && git switch milestone4
+   git clone https://github.com/lennardpische/ac215_bricks && cd ac215_bricks
    ```
 
-2. Build and start the app. This builds and starts `chromadb`, `api-service` and `frontend-app`, then waits until
-   all three are healthy (about a minute on a warm Docker cache). No `.env`, no data pull and no API keys:
+2. Build and start the app. This builds and starts `chromadb`, `redis`, `api-service` and `frontend-app`, then waits
+   until they are healthy (about a minute on a warm Docker cache). No `.env`, no data pull and no API keys:
 
    ```bash
    make up
@@ -73,16 +99,12 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
    | API (Swagger at `/docs`) | http://localhost:8000 |
    | ChromaDB | http://localhost:8001 |
 
-4. Under **From the catalogue**, pick an **Engine** (Brick Studio for the detailed landmarks, or Massing, which
-   also asks for a piece budget), pick a **Landmark** and press **Build**. The model opens in the 3D viewer; the
-   **Validator** panel on the right shows its score, collisions, floating parts and weak joints, with download
-   buttons for the LDraw file, the parts list and a render. The player under the viewer steps through the build.
+4. Build a landmark from the catalogue as in [step 1](#1-use-the-live-app).
 
-   ![demo: building Harvard Hall in the app](docs/milestone4/screenshots/m4-demo.gif)
-
-5. To generate a building that is not in the catalogue, type its name and press **Generate**. Generation calls a
-   paid LLM, so it stays off unless `.env` has `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` (copy `.env.example`);
-   with it off the panel shows the API's reason instead.
+5. To generate, copy `.env.example` to `.env`, set `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY`, and run `make up`
+   again. Without them the Generate panel shows the API's reason instead. For Qwen locally, start its server with
+   `docker compose --profile qwen up -d model-deploy` and add `QWEN_URL=http://model-deploy:8080` to `.env`
+   (the model is a ~3 GB download at startup, and it runs on CPU, so expect minutes per build).
 
 6. Stop the app:
 
@@ -93,13 +115,14 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 Every screen, including the error and empty states, is in
 [DESIGN.md, section 1](docs/milestone4/DESIGN.md#1-user-interface).
 
-## 2. Run the tests
+## 3. Run the tests
 
 | Layer | What it covers | Tool |
 |---|---|---|
 | Unit | Each service on its own, inside its own Docker image | pytest + pytest-cov; Vitest for the frontend |
 | Integration | Services together: api-service with the real compiler and generator, data-processor and generator against a real ChromaDB | pytest, on the host next to the ChromaDB container |
 | System | The whole running app: HTTP smoke checks, then a real browser clicking through it | curl; Playwright |
+| Live | The deployed API over HTTPS: health, catalogue, limits, docs, one catalogue build | pytest, `tests/integration/test_live_api.py` |
 
 1. Lint:
 
@@ -115,7 +138,7 @@ Every screen, including the error and empty states, is in
    the coverage floor; the report lands in `coverage-out/<service>/`:
 
    ```bash
-   scripts/test-in-docker.sh api-service api_service 50
+   scripts/test-in-docker.sh api-service api_service 70
    ```
 
 3. Every service's tests in its own image:
@@ -138,34 +161,170 @@ Every screen, including the error and empty states, is in
    cd src/frontend-app && npx playwright install chromium && npm run test:e2e
    ```
 
-Why each layer exists, every integration suite and the coverage numbers are in
+6. The live tests against the deployed API (read-only, they never generate):
+
+   ```bash
+   API_URL=https://8-232-61-217.sslip.io uvx pytest tests/integration -v
+   ```
+
+Every service is held to **70% line coverage**. The numbers per service, and the modules that are not tested and
+why, are in [docs/milestone5/COVERAGE.md](docs/milestone5/COVERAGE.md); why each layer exists is in
 [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md).
 
-## 3. Continuous integration
+## 4. CI and CD
 
-Two workflows run on every push and every pull request, except ones that only change docs (Markdown files or
-anything under `docs/`).
-
-| Job | What it checks | In which container |
+| Workflow | When | What it does |
 |---|---|---|
-| `lint` | ruff on every Python service ([ruff.toml](ruff.toml)), ESLint on the frontend | the runner |
-| `test (<service>)` | pytest with coverage, one job per Python service; **fails if `api-service` coverage is under 50%** | that service's own Docker image |
-| `test-frontend` | Vitest unit and component tests | the frontend image build |
-| `build` | every service image builds (`make build`) | Docker on the runner |
-| `system` | `make up` on a clean runner, then requests to the API and the frontend (health, catalogue, a Giza build with the frontend's CORS origin, the model file it returns), then the Playwright browser tests | the running app |
-| `integration` | the integration suites; fails if any test skips or fewer than the expected count ran | the runner, next to a ChromaDB container |
+| `CI` ([ci.yml](.github/workflows/ci.yml)) | every push and pull request (not docs-only ones) | ruff and ESLint; each Python service's tests with coverage in its own image (**fails under 70%**); model-training's tests on CPU torch; frontend tests; every image builds; `make up` on a clean runner with HTTP and Playwright checks |
+| `Integration` ([integration.yml](.github/workflows/integration.yml)) | every push and pull request | the integration suites next to a real ChromaDB; fails if any test skips |
+| `Deploy` ([deploy.yml](.github/workflows/deploy.yml)) | after `CI` passes on `main`, or by hand | builds the API and frontend images tagged with the commit, runs `pulumi up` on the cluster, waits for the rollouts and smoke-tests the public URL |
+| `Retrain` ([retrain.yml](.github/workflows/retrain.yml)) | a merge to `main` that changes training code, or by hand | rebuilds the pipeline's step images, uploads the pipeline template and submits a training run (see [step 8](#8-training-retraining-and-monitoring)) |
+| `Live API` ([live-api.yml](.github/workflows/live-api.yml)) | by hand | the live tests against a deployed URL |
 
 1. Push a commit, or open a pull request.
-2. Open the repository's **Actions** tab. `CI` ([ci.yml](.github/workflows/ci.yml)) and `Integration`
-   ([integration.yml](.github/workflows/integration.yml)) each start one run.
+2. Open the repository's **Actions** tab. `CI` and `Integration` each start one run; on `main`, `Deploy` follows
+   when `CI` passes.
 3. Open a `test (<service>)` job: its summary page has the coverage table, and `coverage.xml` is attached as an
    artifact. If `system` fails, its log ends with every container's logs.
 
-The integration tests run on the runner rather than inside a service image because they need two things no single
-image has: a reachable ChromaDB, and (for the generator) the `data_processor` package. Inside the images they skip
-themselves, which is why that workflow refuses to pass on a skip.
+GitHub signs in to Google Cloud with Workload Identity Federation: a short-lived token for one service account,
+only for workflows on this repository's `main`. There is no JSON key in GitHub.
 
-## 4. Run the data and model pipeline
+## 5. Make a request to the live API
+
+The API is at https://8-232-61-217.sslip.io/api, on the same address as the app. It is public, so no key or login
+is needed: open https://8-232-61-217.sslip.io/docs to try every endpoint from Swagger. Every endpoint, with its
+request and response shapes, is in [src/api-service/docs/API.md](src/api-service/docs/API.md). From a terminal:
+
+1. Set the address once:
+
+   ```bash
+   API=https://8-232-61-217.sslip.io
+   ```
+
+2. Check that it is up. `engines` says which engines are available (`brickspec` is Qwen) and `generate` whether
+   building from a name is switched on:
+
+   ```bash
+   curl -s $API/api/v1/health
+   ```
+
+3. List the buildings in the catalogue, per engine (`massing`, `studio`), and see today's generation limits:
+
+   ```bash
+   curl -s $API/api/v1/models
+   curl -s $API/api/v1/limits
+   ```
+
+4. Build one. `building` is a key from step 3 (`esb`, `giza`, `burj`, `harvard-hall`, ...) and `target` the piece
+   budget for massing (60 to 20000, default 1500). The answer has the piece count, the validator's score and
+   verdict, and the paths of the files:
+
+   ```bash
+   curl -s -X POST $API/api/v1/predict \
+     -H 'Content-Type: application/json' -d '{"engine": "massing", "building": "esb", "target": 1500}'
+   ```
+
+5. Download the LDraw file and the parts list from the paths in `files`:
+
+   ```bash
+   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb.ldr
+   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb-parts.csv
+   ```
+
+6. Generate a building that is not in the catalogue. This is a paid Claude call (Brick Studio about $3-5) and takes
+   minutes, so it runs as a job: start it, then ask for its status until `status` is `succeeded` (`result` then has
+   the same shape as step 4), `failed` or `cancelled`. `engine` `brickspec` uses Qwen instead, when it is on:
+
+   ```bash
+   curl -s -X POST $API/api/v1/jobs \
+     -H 'Content-Type: application/json' -d '{"mode": "generate", "engine": "massing", "name": "Lowell House Cambridge"}'
+   curl -s $API/api/v1/jobs/<id>              # <id> from the answer above
+   curl -s -X DELETE $API/api/v1/jobs/<id>    # cancel it
+   ```
+
+   The same from the browser, in [/docs](https://8-232-61-217.sslip.io/docs):
+
+   1. Open **POST /api/v1/jobs**, click **Try it out**, send
+      `{"mode": "generate", "engine": "massing", "name": "Lowell House Cambridge"}` and press **Execute**. It
+      answers at once with an `id`.
+   2. Open **GET /api/v1/jobs/{job_id}**, paste the `id` and press **Execute** every 20-30 seconds. `status` stays
+      `running` while `stage` goes from `generating` to `compiling`, until it says `succeeded`.
+   3. `result.files` then has the same file links as step 5.
+
+   Do not generate through **POST /api/v1/predict** from the browser: it holds the request open for minutes, and
+   most browsers give up first ("Failed to fetch") even though the server finishes the build.
+
+| Answer | Means |
+|---|---|
+| 404 | unknown building key, or a job id that does not exist (or expired) |
+| 422 | the request body is invalid; `detail` says which field |
+| 429 | today's limit for that generator is used up (`Retry-After` says until when), or too many jobs at once |
+| 501 | generate is switched off on this deployment, or the engine is not available |
+
+## 6. Deploy to Kubernetes
+
+The whole app runs on GKE Autopilot in `us-central1`, behind one HTTPS hostname: `/` is the web app, `/api` the API
+(same origin, so no CORS). Everything is code in [src/deployment/gke/](src/deployment/gke/) (Pulumi, Python):
+network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler (1-4 pods), the frontend, the
+load balancer with a Google-managed certificate, and the Qwen server on an L4 GPU when it is switched on.
+
+**One-time setup** (a project owner, from the repo root):
+
+```bash
+gcloud auth login && gcloud auth application-default login
+gcloud services enable container.googleapis.com compute.googleapis.com aiplatform.googleapis.com --project ac215-bricks
+gcloud storage buckets create gs://ac215-bricks-pulumi --project ac215-bricks --location us-central1   # Pulumi state
+printf '%s' "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-api-key --data-file=- --project ac215-bricks
+cd src/deployment/gke
+pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
+pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
+pulumi up                                     # ~15 min the first time; commit Pulumi.dev.yaml (it now has the salt)
+cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
+```
+
+Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variables `GCP_WIF_PROVIDER` and
+`GCP_DEPLOY_SA` that the last script prints, and the secret `PULUMI_CONFIG_PASSPHRASE`. From then on a merge to
+`main` deploys by itself ([step 4](#4-ci-and-cd)). Roll back by re-running `Deploy` on an earlier commit, or
+`kubectl -n brickedup rollout undo deployment/api`.
+
+**Turn Qwen on** (it is off by default: the L4 costs about $0.70-1 an hour while it runs):
+
+1. The project needs GPU quota: **GPUs (all regions)** of at least 1 (IAM & Admin -> Quotas & System Limits ->
+   Compute Engine API).
+2. Build the server image on Cloud Build (10-15 minutes):
+
+   ```bash
+   TAG=qwen1 src/model-deploy/build.sh build
+   ```
+
+3. Add these two lines to `src/deployment/gke/Pulumi.dev.yaml`, commit and merge to `main`. The deploy creates the
+   GPU node and the `qwen` pod; allow about 20-30 minutes before `health` shows `brickspec: true`:
+
+   ```yaml
+     brickedup-gke:qwenImage: model-deploy:qwen1
+     brickedup-gke:qwenGpu: "true"
+   ```
+
+   Remove the two lines and merge again to turn it off. Without `qwenGpu` it runs on CPU (about $0.20 an hour, but
+   minutes per sample).
+
+**Day to day:**
+
+```bash
+cd src/deployment/gke
+pulumi stack output url                       # the public URL (https://<ip>.sslip.io unless a host is configured)
+$(pulumi stack output getCredentials)         # point kubectl at the cluster
+kubectl -n brickedup get pods,hpa
+./smoke.sh "$(pulumi stack output url)"       # the same check the deploy workflow runs
+./qr.sh                                       # docs/milestone5/qr.png + qr.svg for the booth
+```
+
+Scaling by hand and under load, with the commands and what to look for:
+[docs/milestone5/scaling.md](docs/milestone5/scaling.md). Monitoring on GKE (dashboard, alerts, uptime check):
+[src/deployment/monitoring/README.md](src/deployment/monitoring/README.md).
+
+## 7. Run the data and model pipeline
 
 This needs the keys from [Prerequisites](#prerequisites). Copy `.env.example` to `.env`, add `ANTHROPIC_API_KEY`
 and put the GCS key at `~/secrets/brickedup-sa.json`.
@@ -206,166 +365,64 @@ on a laptop, the team's GCS bucket on a VM), and every version is recorded:
 |---|---|---|
 | data-collector | makes snapshots; `make run` pulls snapshot **`20261019-225024`** | `DATA_VERSION` in the `Makefile`; `data/raw/LATEST`; `manifest.json` (sha256 per file) |
 | data-processor | the snapshot in `raw/LATEST` | `processed/<snapshot-id>/`; the `snapshot_id` field of every chunk in ChromaDB |
-| compiler | the programs in its own code (no `/data` input) | `--version` (0 = the Milestone 1 baseline) and the git commit; the run id names the output folder |
-| api-service | the compiler's outputs | run id `app-<building>-t<target>-v<version>` |
+| compiler | the programs in its own code (no `/data` input) | `--version` (0 = the first baseline) and the git commit; the run id names the output folder |
+| api-service | the compiler's outputs | run id `v1-<engine>-<building>-t<target>-v<version>` |
 
-## 5. Google Cloud (Milestone 3)
-
-The full write-up and requirement checklist are in [docs/milestone3/README.md](docs/milestone3/README.md).
+## 8. Training, retraining and monitoring
 
 | Task | How | Evidence |
 |---|---|---|
 | Reproduce training (W&B + Vertex AI) | [src/model-training/vertex/README.md](src/model-training/vertex/README.md): build the trainer image, set `WANDB_API_KEY`, then `uv run --extra vertex python vertex/submit_job.py --machine l4 --config configs/vertex-l4-qwen1.5b.json --dataset spec-v5 --run-name <name>` | [EVIDENCE.md](src/model-training/vertex/EVIDENCE.md), [W&B runs](src/model-training/vertex/evidence/wandb-runs.png), [Vertex jobs](src/model-training/vertex/evidence/vertex-custom-jobs.png) |
-| Deploy the API (Cloud Run) | [src/deployment/cloudrun/README.md](src/deployment/cloudrun/README.md): `deploy.sh` builds, deploys, smoke-tests and can roll back | [evidence](src/deployment/cloudrun/evidence/), [Swagger](docs/milestone3/screenshots/cloudrun-swagger-public.png), [curl from a terminal](docs/milestone3/screenshots/cloudrun-predict-curl.png) |
 | Run the ML pipeline | [src/ml-workflow/README.md](src/ml-workflow/README.md): `make pipeline-compile`, then `ml-workflow run --project ...`; locally `make pipeline-local PIPELINE_ARGS=--dry-run` | [Vertex Pipelines run](src/ml-workflow/evidence/vertex-run.md), [console screenshot](src/ml-workflow/evidence/vertex-pipeline-console.png) |
-| Monitoring | [src/deployment/monitoring/](src/deployment/monitoring/): log-based metrics, dashboard, 4 alert policies, uptime check | [dashboard](docs/milestone3/screenshots/monitoring-dashboard.png), [alerts](docs/milestone3/screenshots/monitoring-alert-policies.png) |
+| Automatic retraining | A training-code change merged to `main` runs `Retrain`; a new data snapshot in the bucket triggers a run through a Cloud Storage notification. One guard skips a run if one is active, the same change was already trained, or within a 6-hour cooldown | [docs/milestone5/RETRAINING.md](docs/milestone5/RETRAINING.md) |
+| Deploy gate | A trained model replaces production only if, on the held-out split, validity >= 0.8, footprint IoU >= 0.7, and it is no worse than the model in production; it is then copied to `models/production/` | [docs/milestone5/THRESHOLDS.md](docs/milestone5/THRESHOLDS.md) |
+| Monitoring | [src/deployment/monitoring/](src/deployment/monitoring/): log-based metrics, dashboard, alert policies, uptime check | [dashboard](docs/milestone3/screenshots/monitoring-dashboard.png), [alerts](docs/milestone3/screenshots/monitoring-alert-policies.png) |
 
-## 6. Make a request to the live API
-
-The API runs on Cloud Run at https://brickedup-api-ht7p3a5zja-uc.a.run.app. It is public, so no key or login is
-needed. Open it in a browser for the status page, or https://brickedup-api-ht7p3a5zja-uc.a.run.app/docs to try every
-endpoint from Swagger. Every endpoint, with its request and response shapes, is in
-[src/api-service/docs/API.md](src/api-service/docs/API.md). From a terminal:
-
-1. Set the address once:
-
-   ```bash
-   API=https://brickedup-api-ht7p3a5zja-uc.a.run.app
-   ```
-
-2. Check that it is up. `generate` says whether building from a name is switched on:
-
-   ```bash
-   curl -s $API/api/v1/health
-   ```
-
-3. List the buildings in the catalogue, per engine (`massing`, `studio`):
-
-   ```bash
-   curl -s $API/api/v1/models
-   ```
-
-4. Build one. `building` is a key from step 3 (`esb`, `giza`, `burj`, `washington`, ...) and `target` the piece
-   budget (60 to 20000, default 1500). The answer has the piece count, the validator's score and verdict, and the
-   paths of the files. The first request after the service has been idle takes about 15 s to start:
-
-   ```bash
-   curl -s -X POST $API/api/v1/predict \
-     -H 'Content-Type: application/json' -d '{"engine": "massing", "building": "esb", "target": 1500}'
-   ```
-
-5. Download the LDraw file and the parts list from the paths in `files`. Do it soon after step 4: outputs live in
-   the running instance and are gone once it scales to zero.
-
-   ```bash
-   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb.ldr
-   curl -s -O $API/api/outputs/v1-massing-esb-t1500-v0/esb/esb-parts.csv
-   ```
-
-6. Generate a building that is not in the catalogue. This calls a paid LLM and takes about 1-2 minutes with the
-   `massing` engine and 3-4 minutes with `studio`, so it runs as a job: start it, then ask for its status until
-   `status` is `succeeded` (`result` then has the same shape as step 4), `failed` or `cancelled`:
-
-   ```bash
-   curl -s -X POST $API/api/v1/jobs \
-     -H 'Content-Type: application/json' -d '{"mode": "generate", "engine": "massing", "name": "Lowell House"}'
-   curl -s $API/api/v1/jobs/<id>              # <id> from the answer above
-   curl -s -X DELETE $API/api/v1/jobs/<id>    # cancel it
-   ```
-
-   The same from the browser, in [/docs](https://brickedup-api-ht7p3a5zja-uc.a.run.app/docs):
-
-   1. Open **POST /api/v1/jobs**, click **Try it out**, send
-      `{"mode": "generate", "engine": "massing", "name": "Lowell House"}` and press **Execute**. It answers at once
-      with an `id`.
-   2. Open **GET /api/v1/jobs/{job_id}**, paste the `id` and press **Execute** every 20-30 seconds. `status` stays
-      `running` while `stage` goes from `generating` to `compiling`, until it says `succeeded`.
-   3. `result.files` then has the same file links as step 5.
-
-   Do not generate through **POST /api/v1/predict** from the browser: it holds the request open for minutes, and
-   most browsers give up first ("Failed to fetch") even though the server finishes the build. Press **Execute** once:
-   two generations at the same time share one instance and slow each other down.
-
-| Answer | Means |
-|---|---|
-| 404 | unknown building key, or a job id that does not exist (or expired) |
-| 422 | the request body is invalid; `detail` says which field |
-| 429 | too many generate jobs running at once; try again shortly |
-| 501 | generate is switched off on this deployment, or the engine is not available |
-
-## 7. Deploy to Kubernetes (Milestone 5)
-
-The whole app runs on GKE Autopilot in `us-central1`, behind one HTTPS hostname: `/` is the web app, `/api` the API
-(same origin, so no CORS). Everything is code in [src/deployment/gke/](src/deployment/gke/) (Pulumi, Python):
-network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler, the frontend, the load balancer
-with a Google-managed certificate, and the Qwen server on an L4 GPU once its image exists.
-
-**One-time setup** (a project owner, from the repo root):
-
-```bash
-gcloud auth login && gcloud auth application-default login
-gcloud services enable container.googleapis.com compute.googleapis.com aiplatform.googleapis.com --project ac215-bricks
-gcloud storage buckets create gs://ac215-bricks-pulumi --project ac215-bricks --location us-central1   # Pulumi state
-cd src/deployment/gke
-pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
-pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
-pulumi up                                     # ~15 min the first time; commit Pulumi.dev.yaml (it now has the salt)
-cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
-```
-
-Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variables `GCP_WIF_PROVIDER` and
-`GCP_DEPLOY_SA` that the last script prints, and the secret `PULUMI_CONFIG_PASSPHRASE`. Claude Opus 5.5 must also be
-enabled once in the Vertex AI Model Garden for the project.
-
-**Continuous deployment:** every merge to `main` runs CI; when it passes, [deploy.yml](.github/workflows/deploy.yml)
-builds the API and frontend images tagged with the commit, runs `pulumi up` with that tag, waits for the rollouts
-and smoke-tests the public URL ([smoke.sh](src/deployment/gke/smoke.sh)). It can also be started by hand from the
-Actions tab. Roll back by re-running it on an earlier commit, or `kubectl -n brickedup rollout undo deployment/api`.
-
-**Day to day:**
-
-```bash
-cd src/deployment/gke
-pulumi stack output url                       # the public URL (https://<ip>.sslip.io unless a host is configured)
-$(pulumi stack output getCredentials)         # point kubectl at the cluster
-kubectl -n brickedup get pods,hpa
-./smoke.sh "$(pulumi stack output url)"       # the same check the deploy workflow runs
-./qr.sh                                       # docs/milestone5/qr.png + qr.svg for the booth
-```
-
-Scaling demo: [docs/milestone5/scaling.md](docs/milestone5/scaling.md). Monitoring on GKE (dashboard, alerts, uptime
-check): [src/deployment/monitoring/README.md](src/deployment/monitoring/README.md#on-gke-milestone-5).
+To start a run by hand: **Actions -> Retrain -> Run workflow**. `dry_run` builds and uploads the template without
+training; `params` passes pipeline parameters (`"max_steps=30 n_procedural=40"` for a short run).
 
 ## Known issues and limitations
 
+- **Generated buildings are not cached.** Every Generate is a new call: with Claude about $3-5 and 5-8 minutes for
+  Brick Studio, cents and 1-2 minutes for Massing. Catalogue buildings are cached and free. To show a generated
+  building again without paying, add its program to `src/compiler/studio/programs/`.
+- **Outputs on the cluster are temporary.** Built files live in the API pod's own disk, so a restart or a deploy
+  removes them. Download what you want to keep soon after building it.
 - **A generate job runs in the API pod that accepted it.** Job state and the daily limits are in Redis, so any of the
-  1-4 API pods answers for any job, but if the pod running a job is removed (scale-down, rollout) the job is marked
+  1-4 API pods answers for any job, but if the pod running a job is removed (scale-down, deploy) the job is marked
   failed after 30 s and the user has to start it again. Redis itself is one pod with no persistence: a restart forgets
   jobs in flight and resets the day's counters.
+- **Qwen is off unless switched on.** It needs the GPU quota and costs about $0.70-1 an hour on an L4, so the
+  cluster runs no Qwen pod by default ([step 6](#6-deploy-to-kubernetes)); until then the app shows Qwen as
+  unavailable. Qwen draws simpler buildings than Claude.
+- **The building lookup depends on public services.** Before writing, the generator looks the name up on
+  OpenStreetMap and Wikipedia (place, outline, summary) and Claude searches Wikimedia Commons for photos. Overpass,
+  which gives the outline, is often at capacity, and then the model has no floor plan. Names shared by several
+  buildings can resolve to the wrong one: add the city.
+- **Claude runs with an Anthropic API key.** Vertex AI granted no Claude quota, so the cluster reads the key from
+  Secret Manager (`anthropicKeySecret`); without that setting the stack uses Claude on Vertex AI with no key.
 - **The first HTTPS deploy is slow.** The Google-managed certificate provisions 15-60 minutes after the load
   balancer's IP first resolves; until then HTTPS fails (the smoke test retries for 10 minutes).
-- **No Qwen pod until its server exists.** `src/model-deploy` (the Qwen serving container) is in progress, so the
-  stack creates no GPU workload until `qwenImage` is set. GPU nodes also need Compute Engine L4 quota in
-  `us-central1`, which is separate from the Vertex AI training quota.
-- **Local `make up` generation still uses `ANTHROPIC_API_KEY`.** Deployments use Claude on Vertex AI; the local
-  compose file has no Google credentials mounted, so `ENABLE_GENERATE=1` locally needs a key in `.env`.
-- **Generation is paid per call.** Claude on Vertex AI bills per token (Google Cloud Marketplace; most promotional
-  credits do not apply), so `enableGenerate` is off by default on GKE.
 - **`sslip.io` hostname.** Without a domain, the public name is `<ip-with-dashes>.sslip.io`, which depends on that
   free public DNS service; `pulumi config set host <your domain>` and an A record replace it.
+- **The Cloud Run API is the earlier single-container deployment.** It still answers at
+  https://brickedup-api-ht7p3a5zja-uc.a.run.app ([src/deployment/cloudrun/](src/deployment/cloudrun/README.md)),
+  but the GKE app above replaces it.
 
 ## Review the code
 
 | File | What it does |
 |---|---|
 | [Makefile](Makefile) | Every command in this README: `up`, `down`, `test`, `test-integration`, `run` and each pipeline step |
-| [docker-compose.yml](docker-compose.yml) | The local stack; all services share `./data` at `/data`; batch jobs sit behind the `jobs` profile |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | Lint, per-service tests with coverage, frontend tests, image build, system test |
-| [.github/workflows/integration.yml](.github/workflows/integration.yml) | Integration suites next to a real ChromaDB |
+| [docker-compose.yml](docker-compose.yml) | The local stack; all services share `./data` at `/data`; batch jobs sit behind the `jobs` profile, Qwen behind `qwen` |
+| [.github/workflows/](.github/workflows/) | CI, Integration, Deploy, Retrain and Live API |
+| [src/deployment/gke/stack.py](src/deployment/gke/stack.py) | The whole cluster as code |
 | [scripts/test-in-docker.sh](scripts/test-in-docker.sh) | Runs one service's pytest with coverage inside that service's image |
-| [src/api-service/api_service/main.py](src/api-service/api_service/main.py) | API routes; [jobs.py](src/api-service/api_service/jobs.py) runs generation in the background |
+| [src/api-service/api_service/main.py](src/api-service/api_service/main.py) | API routes; [jobs.py](src/api-service/api_service/jobs.py) runs generation in the background, [limits.py](src/api-service/api_service/limits.py) counts the daily builds |
 | [src/frontend-app/src](src/frontend-app/src) | The React app; its tests sit next to the components, Playwright tests in `e2e/` |
 | [src/compiler](src/compiler/README.md) | The engines, the validator and the exporter |
+| [src/model-deploy](src/model-deploy/README.md) | The Qwen server |
+| [src/ml-workflow/ml_workflow/gate.py](src/ml-workflow/ml_workflow/gate.py) | The deploy gate |
 
 Each service has its own README (what it reads, what it writes, how to run it), and the main ones have a
 WALKTHROUGH.md with the reasoning: [data-collector](src/data-collector/WALKTHROUGH.md),
@@ -389,12 +446,15 @@ Three things to notice:
 |---|---|
 | `make up` says a port is already allocated | Something else uses 3000, 8000 or 8001: stop it, or set `FRONTEND_PORT`, `API_PORT`, `CHROMA_PORT` in `.env` |
 | The app says the API is unreachable | `docker compose ps`; if `api-service` is not healthy, `docker compose logs api-service` |
-| Generate answers that it is turned off | Expected without keys: set `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` in `.env`, then `make up` again |
+| Generate answers that it is turned off | Expected locally without keys: set `ENABLE_GENERATE=1` and `ANTHROPIC_API_KEY` in `.env`, then `make up` again |
+| Qwen is greyed out in the app | No Qwen pod is running: see "Turn Qwen on" in [step 6](#6-deploy-to-kubernetes) |
+| A generated building looks nothing like the real one | The lookup found no outline or the wrong place: retry with the city in the name, or use Massing first to check |
 | The GKE URL fails over HTTPS right after the first deploy | The managed certificate is still provisioning (15-60 min): `kubectl -n brickedup describe managedcertificate brickedup` |
-| The deploy workflow is skipped | The repository variables `GCP_WIF_PROVIDER` / `GCP_DEPLOY_SA` are not set yet (see step 7) |
+| The deploy workflow is skipped | The repository variables `GCP_WIF_PROVIDER` / `GCP_DEPLOY_SA` are not set yet (see step 6) |
+| The deploy fails with a 403 on `secretmanager.versions.get` | Re-run `src/deployment/gke/setup-github-wif.sh`: it grants the deploy account read access to the Claude key |
 | Playwright hangs with no output | Use Node 20: `npx -y node@20 node_modules/.bin/playwright test` in `src/frontend-app` |
 | Integration tests all skip locally | ChromaDB is not reachable: `docker compose up -d chromadb` and pass `CHROMA_HOST=localhost CHROMA_PORT=8001` |
-| A `test (<service>)` job fails on coverage | Only `api-service` has a floor (50%); its summary page lists the uncovered lines |
+| A `test (<service>)` job fails on coverage | Every service has a 70% floor; its summary page lists the uncovered lines |
 
 ## Cleanup
 
@@ -415,6 +475,9 @@ Remove the images and the build cache:
 ```bash
 docker system prune
 ```
+
+Turn off the paid parts of the cloud deployment: remove `qwenImage` from `src/deployment/gke/Pulumi.dev.yaml` and
+merge (the GPU), or `pulumi destroy` in `src/deployment/gke` (the whole cluster).
 
 All configuration comes from environment variables in `.env` (copied from `.env.example`). Never commit `.env` or
 service account keys; keep GCP keys outside the repository (`~/secrets`, mounted read-only at `/secrets`).
