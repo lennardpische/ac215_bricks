@@ -339,3 +339,21 @@ def test_sandbox_env_has_no_secrets(monkeypatch):
     env = runner._sandbox_env()
     assert "ANTHROPIC_API_KEY" not in env and "GOOGLE_APPLICATION_CREDENTIALS" not in env
     assert env["NODE_OPTIONS"].startswith("--max-old-space-size=") and os.path.isabs(env["DATA_DIR"])
+
+
+@needs_node
+def test_generate_passes_generator_lookup_unless_a_spec_is_given(client, monkeypatch, tmp_path):
+    fake = tmp_path / "agent-writes-nothing"
+    fake.write_text(f"#!{sys.executable}\nimport sys, json; print(json.dumps(sys.argv))\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    monkeypatch.setenv("GENERATOR_LOOKUP", "online")
+    r = client.post("/api/v1/predict", json={"engine": "studio", "mode": "generate", "name": "Mather House"})
+    assert r.status_code == 502 and '"--lookup", "online"' in r.json()["detail"]["log"]
+    r = client.post("/api/v1/predict", json={"engine": "studio", "mode": "generate", "name": "Mather House",
+                                             "spec": {"name": "Mather House"}})
+    assert r.status_code == 502 and "--lookup" not in r.json()["detail"]["log"]
+    monkeypatch.delenv("GENERATOR_LOOKUP")
+    r = client.post("/api/v1/predict", json={"engine": "studio", "mode": "generate", "name": "Mather House"})
+    assert r.status_code == 502 and "--lookup" not in r.json()["detail"]["log"]

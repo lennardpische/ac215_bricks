@@ -89,6 +89,11 @@ def generator_model() -> str | None:
     return os.environ.get("GENERATOR_MODEL") or None
 
 
+def generator_lookup() -> str | None:
+    """GENERATOR_LOOKUP: where the generator finds a building's spec (dataset | online | none); unset = its default."""
+    return os.environ.get("GENERATOR_LOOKUP") or None
+
+
 def generator_timeout() -> float:
     return float(os.environ.get("GENERATOR_TIMEOUT", "900"))
 

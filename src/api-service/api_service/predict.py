@@ -140,6 +140,8 @@ def run_generator(req: PredictRequest) -> Generated:
         spec = out / "spec.json"
         spec.write_text(json.dumps(req.spec))
         cmd += ["--spec", str(spec)]
+    elif settings.generator_lookup():
+        cmd += ["--lookup", settings.generator_lookup()]
     if settings.generator_model():
         cmd += ["--model", settings.generator_model()]
     fake = settings.generator_fake_script()
