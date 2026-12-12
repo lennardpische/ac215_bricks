@@ -108,8 +108,13 @@ class OnlineSpecSource:
         return spec if spec["sources"] else None
 
     def _outline(self, way_id: int) -> list[list[float]] | None:
+        import httpx
+
         q = f"[out:json];way({way_id});out geom;"
-        r = self.http.post("https://overpass-api.de/api/interpreter", data={"data": q})
+        try:   # Overpass is often at capacity: a timeout costs the outline, not the place Nominatim already found
+            r = self.http.post("https://overpass-api.de/api/interpreter", data={"data": q})
+        except httpx.HTTPError:
+            return None
         if r.status_code != 200:
             return None
         els = r.json().get("elements") or []
