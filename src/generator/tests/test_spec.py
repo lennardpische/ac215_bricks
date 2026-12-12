@@ -66,3 +66,50 @@ def test_online_lookup_keeps_the_place_when_overpass_times_out():
 
     s = S.OnlineSpecSource(http=Http()).lookup("Mather House Cambridge")
     assert s["sources"] == ["osm"] and s["lat"] == 42.368 and "footprint_m" not in s and "lookup_error" not in s
+
+
+def _nominatim_only(hit):
+    import httpx
+
+    class Resp:
+        def __init__(self, code, body):
+            self.status_code, self._body = code, body
+
+        def json(self):
+            return self._body
+
+    class Http:
+        def get(self, url, params=None):
+            return Resp(404, {}) if "wikipedia" in url else Resp(200, [hit])
+
+        def post(self, url, data=None):
+            raise httpx.ReadTimeout("Overpass at capacity")
+
+    return S.OnlineSpecSource(http=Http())
+
+
+MATHER = {"lat": "42.3684", "lon": "-71.1156", "osm_type": "way", "osm_id": 29681544, "extratags": {},
+          "boundingbox": ["42.3679", "42.3690", "-71.1163", "-71.1149"]}
+
+
+def test_overpass_down_falls_back_to_the_bounding_box_and_a_default_height():
+    s = _nominatim_only(MATHER).lookup("Mather House Cambridge")
+    w, d = S.footprint_bbox(s)
+    assert s["footprint_source"] == "osm-bbox" and 100 < w < 130 and 110 < d < 135   # ~115 m x ~122 m
+    assert s["height_m"] == S.DEFAULT_HEIGHT_M and s["height_source"] == "default"
+
+
+def test_height_comes_from_the_levels_tag_when_there_is_no_height_tag():
+    s = _nominatim_only({**MATHER, "extratags": {"building:levels": "6"}}).lookup("Mather House Cambridge")
+    assert s["height_m"] == 19.2 and s["height_source"] == "osm-levels"
+    s = _nominatim_only({**MATHER, "extratags": {"height": "63 m"}}).lookup("Mather House Cambridge")
+    assert s["height_m"] == 63 and "height_source" not in s
+
+
+def test_no_footprint_from_a_point_or_a_whole_campus():
+    point = {**MATHER, "osm_type": "node", "boundingbox": ["42.3684", "42.3684", "-71.1156", "-71.1156"]}
+    campus = {**MATHER, "boundingbox": ["42.36", "42.38", "-71.13", "-71.10"]}
+    for hit in (point, campus):
+        s = _nominatim_only(hit).lookup("x")
+        assert "footprint_m" not in s and "height_m" not in s
+    assert S.bbox_footprint(None) is None and S.bbox_footprint(["a", "b"]) is None

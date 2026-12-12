@@ -58,7 +58,7 @@ def test_footprint_is_simplified_to_16_points():
 def test_missing_footprint_is_an_error(tmp_path):
     spec = tmp_path / "s.json"
     spec.write_text(json.dumps({"name": "Nowhere", "height_m": 50}))
-    with pytest.raises(ValueError, match="footprint_m"):
+    with pytest.raises(ValueError, match="outline and height"):
         ba.generate("Nowhere", FakeStudent([[GOOD]]), tmp_path / "out", spec_file=spec)
 
 
