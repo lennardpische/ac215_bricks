@@ -47,16 +47,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # min-cov: CI fails under it. Only api-service (the backend) is gated; the rest are reported.
-        # model-training is linted but not tested here: its suites need torch (multi-GB) and run in its image.
+        # min-cov: CI fails under it (the course minimum, 70%, for every service).
+        # model-training is not in this matrix: its image is CUDA torch; see test-model-training below.
         include:
-          - { service: api-service,      package: api_service,      min-cov: 50 }
-          - { service: compiler,         package: compiler,         min-cov: 0 }
-          - { service: data-collector,   package: data_collector,   min-cov: 0 }
-          - { service: data-processor,   package: data_processor,   min-cov: 0 }
-          - { service: generator,        package: generator,        min-cov: 0 }
-          - { service: ml-workflow,      package: ml_workflow,      min-cov: 0 }
-          - { service: model-evaluation, package: model_evaluation, min-cov: 0 }
+          - { service: api-service,      package: api_service,      min-cov: 70 }
+          - { service: compiler,         package: compiler,         min-cov: 70 }
+          - { service: data-collector,   package: data_collector,   min-cov: 70 }
+          - { service: data-processor,   package: data_processor,   min-cov: 70 }
+          - { service: generator,        package: generator,        min-cov: 70 }
+          - { service: ml-workflow,      package: ml_workflow,      min-cov: 70 }
+          - { service: model-evaluation, package: model_evaluation, min-cov: 70 }
     steps:
       - uses: actions/checkout@v4
       # Builds the service's image and runs pytest + coverage inside it (same image `make up` and Cloud Run use).
@@ -72,6 +72,53 @@ jobs:
         with:
           name: coverage-${{ matrix.service }}
           path: coverage-out/coverage.xml
+          if-no-files-found: ignore
+
+  test-model-training:
+    # Not run inside its image like the others: that image is CUDA torch on an NVIDIA base (several GB), built by
+    # Cloud Build for Vertex GPUs. The code is the same with CPU torch, so it runs here on the runner. The model is
+    # faked in most tests; test_train_tiny does a real 2-step LoRA train on a tiny random Llama (a few MB from
+    # Hugging Face, cached). Node is on the runner for the tests that compile programs with the real compiler.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/model-training
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: cache the tiny test model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-tiny-random-LlamaForCausalLM
+      # --torch-backend cpu: torch from the PyTorch CPU index (~200 MB) instead of the CUDA build uv.lock pins.
+      - name: install, CPU torch
+        run: |
+          uv venv --python 3.12
+          uv pip install --torch-backend cpu -e . pytest pytest-cov
+      - name: pytest with coverage
+        env:
+          WANDB_MODE: offline
+        run: >
+          .venv/bin/python -m pytest -q -p no:cacheprovider --cov=trainer --cov=data_builder
+          --cov-config=../../.coveragerc --cov-report=term --cov-report=xml:coverage-out/coverage.xml
+          --cov-fail-under=70
+      - name: coverage summary
+        if: always()
+        run: |
+          echo "### model-training coverage (gate: 70%)" >> "$GITHUB_STEP_SUMMARY"
+          .venv/bin/coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-model-training
+          path: src/model-training/coverage-out/coverage.xml
           if-no-files-found: ignore
 
   test-gke-stack:
