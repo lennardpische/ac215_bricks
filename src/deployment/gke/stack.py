@@ -280,7 +280,10 @@ def qwen(nsopts):
                 "liveness_probe": {**probe, "period_seconds": 30, "timeout_seconds": 10, "failure_threshold": 5},
             }],
         }},
-    }, opts=nsopts)
+    # Pulumi waits 10 minutes for a Deployment by default; a first GPU node plus the model download takes longer
+    # (the startup probe alone allows 15), so wait 30 rather than fail a deploy whose pod is still loading.
+    }, opts=pulumi.ResourceOptions.merge(nsopts, pulumi.ResourceOptions(
+        custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"))))
     return k8s.core.v1.Service("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
     }, opts=nsopts)
