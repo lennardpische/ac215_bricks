@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import agent, brickspec_agent, designer, spec as specmod
 from .llm import DEFAULT_MODEL, FakeClient, default_claude_client, make_client
-from .student import FakeStudent, HFStudent
+from .student import FakeStudent, HFStudent, RemoteStudent
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,6 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
     b = g.add_argument_group("engine brickspec (student agent)")
     b.add_argument("--student-base", default=os.environ.get("STUDENT_BASE"), help="student base model id (default $STUDENT_BASE, or the adapter's run card)")
     b.add_argument("--student-adapter", default=os.environ.get("STUDENT_ADAPTER"), help="LoRA adapter dir (default $STUDENT_ADAPTER)")
+    b.add_argument("--student-url", default=os.environ.get("QWEN_URL") or None,
+                   help="the Qwen server (src/model-deploy) to sample from instead of loading the model here (default $QWEN_URL)")
     b.add_argument("--student-fake", type=Path, default=os.environ.get("STUDENT_FAKE") or None,
                    help="use a FakeStudent from this rounds file instead of the HF model (default $STUDENT_FAKE)")
     b.add_argument("--device", default=os.environ.get("STUDENT_DEVICE", "auto"))
@@ -81,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--max-samples", type=int, help="total student samples budget (default n x (repair_rounds + 1))")
     b.add_argument("--temperature", type=float, default=0.8)
     b.add_argument("--top-p", type=float, default=0.95)
-    b.add_argument("--max-new-tokens", type=int, default=512)
+    b.add_argument("--max-new-tokens", type=int, help="per sample (default 512; with --student-url the server's default)")
     b.add_argument("--min-score", type=float, default=0.6, help="quality bar: best-of-N score (default 0.6)")
     b.add_argument("--max-silhouette", type=float, default=0.4, help="quality bar: silhouette error, when a reference exists (default 0.4)")
     b.add_argument("--max-aspect", type=float, default=0.3, help="quality bar: height/plan aspect error (default 0.3)")
@@ -128,8 +130,13 @@ def main_brickspec(a) -> int:
         print("generator: --client fake needs --fake-script", file=sys.stderr)
         return 2
     try:
-        student = FakeStudent.from_file(script) if script else HFStudent(
-            a.student_base, a.student_adapter, a.device, temperature=a.temperature, top_p=a.top_p, max_new_tokens=a.max_new_tokens)
+        if script:
+            student = FakeStudent.from_file(script)
+        elif a.student_url:
+            student = RemoteStudent(a.student_url, temperature=a.temperature, top_p=a.top_p, max_new_tokens=a.max_new_tokens)
+        else:
+            student = HFStudent(a.student_base, a.student_adapter, a.device, temperature=a.temperature, top_p=a.top_p,
+                                max_new_tokens=a.max_new_tokens or 512)
     except ValueError as e:
         print(f"generator: {e}", file=sys.stderr)
         return 2

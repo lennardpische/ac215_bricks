@@ -15,6 +15,8 @@ GENERATOR_MODEL     passed as --model when set
 GENERATOR_TIMEOUT   seconds one generator run may take (default 900)
 GENERATOR_FAKE_SCRIPT  path to a scripted-model file: the generator runs with --client fake (or --student-fake for
                     brickspec) instead of calling the LLM. For tests and CI only; still needs ENABLE_GENERATE=1
+QWEN_URL            the Qwen student server (src/model-deploy). Set: engine brickspec samples from it (the generator
+                    reads the same variable) and health reports brickspec available. Unset: brickspec needs torch here
 JOBS_MAX_RUNNING    generate jobs (POST /api/v1/jobs) that run at once (default 2); the rest wait as `queued`
 JOBS_MAX_QUEUED     queued jobs allowed on top of the running ones before POST answers 429 (default 10)
 JOBS_TTL_S          seconds a finished job is kept for GET before it is forgotten (default 3600)
@@ -106,6 +108,10 @@ def allowed_origins() -> list[str]:
 
 def gcp_project() -> str | None:
     return os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCP_PROJECT_ID") or None
+
+
+def qwen_url() -> str | None:
+    return os.environ.get("QWEN_URL") or None
 
 
 def generator_fake_script() -> str | None:

@@ -101,7 +101,7 @@ class JobStore:
         if not ok:
             raise JobError(501, reason)
         if not runner.supports_engine(req.engine):
-            raise JobError(501, f"engine {req.engine!r} is not available in this build: the installed compiler has no `--engine {req.engine}`")
+            raise JobError(501, f"engine {req.engine!r} is not available in this build: {runner.unavailable_reason(req.engine)}")
 
     def submit(self, req: PredictRequest, user: str | None = None) -> dict:
         """Accept a job. With `user`, it is counted against that user's daily limit first (limits.LimitError if over);

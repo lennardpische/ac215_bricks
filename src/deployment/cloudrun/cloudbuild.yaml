@@ -1,4 +1,5 @@
-# Cloud Build: build the api-service image (contexts: src/api-service, src/compiler, src/generator, src/data-processor), push it to
+# Cloud Build: build the api-service image (contexts: src/api-service, src/compiler, src/generator, src/data-processor,
+# src/model-training, src/model-evaluation), push it to
 # Artifact Registry, and optionally deploy it. Ran on 5 Nov 2026 (regional build 759fc6a5, image api-service:485ce2e).
 #
 #   gcloud builds submit --config src/deployment/cloudrun/cloudbuild.yaml \
@@ -28,6 +29,8 @@ steps:
       - --build-context=compiler=src/compiler
       - --build-context=generator=src/generator
       - --build-context=data-processor=src/data-processor
+      - --build-context=model-training=src/model-training
+      - --build-context=model-evaluation=src/model-evaluation
       - --tag=${_IMAGE}
       - --push
       - src/api-service

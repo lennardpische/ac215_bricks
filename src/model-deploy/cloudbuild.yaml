@@ -1,0 +1,31 @@
+# Cloud Build: build the model-deploy image (contexts: src/model-deploy, and src/model-training for the trainer code
+# the server reuses) and push it to Artifact Registry. CPU torch only, so no GPU build machine is needed.
+#
+#   gcloud builds submit --config src/model-deploy/cloudbuild.yaml \
+#     --substitutions _IMAGE=us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-deploy:$(git rev-parse --short HEAD) .
+#
+# Run from the repo root (src/model-deploy/build.sh does exactly this).
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-deploy:manual
+
+steps:
+  # buildx with the docker-container driver: the Dockerfile uses a named build context (--build-context model-training=...).
+  - id: builder
+    name: gcr.io/cloud-builders/docker
+    args: ["buildx", "create", "--name", "cb", "--driver", "docker-container", "--use"]
+
+  - id: build-and-push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - buildx
+      - build
+      - --platform=linux/amd64
+      - --build-context=model-training=src/model-training
+      - --tag=${_IMAGE}
+      - --push
+      - src/model-deploy
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 1800s

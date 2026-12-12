@@ -20,6 +20,7 @@ no-permission Cloud Run job).
 import contextlib
 import fcntl
 import functools
+import importlib.util
 import io
 import os
 import signal
@@ -67,8 +68,35 @@ def command(building: str, target: int, version: str, run_id: str) -> list[str]:
             "pipeline", "--buildings", building, "--target", str(target), "--version", version, "--run-id", run_id]
 
 
-@functools.cache
 def supports_engine(engine: str) -> bool:
+    """The compiler can build it (compiler_supports) and, for brickspec, the student agent has a model to sample."""
+    return compiler_supports(engine) and (engine != "brickspec" or brickspec_student() is not None)
+
+
+def brickspec_student() -> str | None:
+    """Where the brickspec student agent samples from, or None. Without one, the compiler accepting --spec-input is
+    not enough: the generator would fail on the first sample, so health must not report brickspec as available.
+    `qwen-server`: QWEN_URL (src/model-deploy; the generator reads the same variable). `fake`: GENERATOR_FAKE_SCRIPT
+    (tests, CI). `local`: torch + peft in this environment, so the generator can load the adapter itself (a laptop)."""
+    if settings.qwen_url():
+        return "qwen-server"
+    if settings.generator_fake_script():
+        return "fake"
+    if importlib.util.find_spec("torch") and importlib.util.find_spec("peft"):
+        return "local"
+    return None
+
+
+def unavailable_reason(engine: str) -> str:
+    if compiler_supports(engine):
+        return ("no Qwen student to sample from: set QWEN_URL to the model-deploy server (src/model-deploy), or install "
+                "torch and src/model-training next to the generator")
+    flag = "--spec-input (BrickSpec)" if engine == "brickspec" else f"--engine {engine} (workstream A's studio engine is not in this build)"
+    return f"the installed compiler has no {flag}"
+
+
+@functools.cache
+def compiler_supports(engine: str) -> bool:
     """massing always; studio only if the installed compiler CLI accepts `--engine studio` (the M3 contract);
     brickspec (generate only: the student agent's BrickSpec, built as massing) if it accepts `--spec-input`."""
     if engine == "massing":
@@ -208,9 +236,8 @@ def pipeline(run_id: str, engine: str, target: int, version: str, *, building: s
     The output key is whatever folder the compiler wrote under outputs/<run_id>/ (for a program file the
     compiler picks it: massing uses the file name, studio may use the module's `key`), so we look it up after.
     """
-    if not supports_engine(engine):
-        flag = "--spec-input (BrickSpec)" if engine == "brickspec" else f"--engine {engine} (workstream A's studio engine is not in this build)"
-        raise EngineUnavailable(f"the installed compiler has no {flag}")
+    if not compiler_supports(engine):
+        raise EngineUnavailable(unavailable_reason(engine))
     untrusted = program is not None or spec_input is not None
     cmd = v1_command(run_id, engine, target, version, building=building, program=program, spec_input=spec_input)
     timeout = settings.program_timeout() if untrusted else settings.compiler_timeout()

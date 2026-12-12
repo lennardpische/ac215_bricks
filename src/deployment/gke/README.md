@@ -5,11 +5,11 @@ The stack is in `stack.py` (`__main__.py` only imports it). It has not been appl
 | Piece | What | Status |
 |---|---|---|
 | Network | VPC `brickedup` + subnet in `us-central1` (pods and services ranges, Private Google Access) | written |
-| Cluster | GKE **Autopilot**: Workload Identity always on; nodes come and go with pods, so an L4 GPU node exists only while a Qwen pod runs | written |
+| Cluster | GKE **Autopilot**: Workload Identity always on; nodes come and go with pods (an L4 GPU node, with `qwenGpu`, exists only while a Qwen pod runs) | written |
 | Identities | Google service accounts bound to Kubernetes ones: `api` gets `roles/aiplatform.user` (Claude on Vertex, no key); `qwen` gets read access to `gs://ac215-bricks-data` | written |
 | Workloads | namespace `brickedup`; `redis`; `api` Deployment + Service + HorizontalPodAutoscaler; `frontend` | written |
 | Public entry | reserved global IP, host `<ip>.sslip.io` (or config `host`), Google-managed certificate, http->https redirect, one Ingress: `/api` -> api, `/` -> frontend, health checks on `/health` and `/healthz` | written |
-| Qwen | `src/model-deploy` on one L4 GPU, only when config `qwenImage` is set | written, off |
+| Qwen | `src/model-deploy` on CPU (4 vCPU / 16 GiB, ~$0.2/h; the project's GPU quota is 0), only when config `qwenImage` is set; the API then gets `QWEN_URL` and offers engine `brickspec` ("Qwen + RAG") | written, off |
 
 The API scales from 1 to 4 replicas (`apiMaxReplicas: 4`): generate jobs and the daily limits live in the `redis`
 pod (`REDIS_URL`), so any replica answers for any job (docs/milestone5/JOBS-AND-LIMITS.md).
@@ -50,7 +50,14 @@ kubectl -n brickedup port-forward svc/api 8000:80   # then curl localhost:8000/h
 
 Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 (`us-central1-docker.pkg.dev/<project>/brickedup`), `modelBucket` (ac215-bricks-data), `enableGenerate` (false),
-`apiMinReplicas` (1), `apiMaxReplicas` (4), `host` (`<ip>.sslip.io`), `qwenImage` (unset: no Qwen pod).
+`apiMinReplicas` (1), `apiMaxReplicas` (4), `host` (`<ip>.sslip.io`).
+
+| Qwen config | Default | What |
+|---|---|---|
+| `qwenImage` | unset: no Qwen pod, and the API reports engine `brickspec` unavailable | the server image, `model-deploy:<tag>` (build: `src/model-deploy/build.sh build`) |
+| `qwenAdapter` | `gs://<modelBucket>/data/models/qwen15-r16-spec-v5-fix/adapter` | the LoRA adapter the server downloads at startup ([why this run](../../model-deploy/README.md#which-adapter)) |
+| `qwenGpu` | `false` (CPU) | `true`: one L4 GPU (node selector + `nvidia.com/gpu` limit). Needs GPU quota and a CUDA build of the image |
+
 `anthropicKeySecret` (unset: Claude on Vertex AI with the pod's identity, no key; set to a Secret Manager secret
 such as `anthropic-api-key`: the Claude API with that key, for when Vertex grants no Claude quota, as happened on
 this project in Dec 2026).

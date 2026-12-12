@@ -104,6 +104,8 @@ services:
         compiler: ./src/compiler
         generator: ./src/generator
         data-processor: ./src/data-processor
+        model-training: ./src/model-training
+        model-evaluation: ./src/model-evaluation
     container_name: mlops-api-service
     restart: unless-stopped
     env_file:
@@ -222,6 +224,25 @@ services:
         required: false
     volumes:
       - ./data:/data
+
+  # model-deploy: the Qwen student server (CPU torch) that engine brickspec samples from (src/model-deploy/README.md).
+  # Its own profile: the image is ~1 GB and the model a further ~3 GB download at startup. Point the API at it with
+  # QWEN_URL=http://model-deploy:8080 in .env; ADAPTER_URI is a gs://.../adapter (needs gcloud ADC) or a /data path.
+  model-deploy:
+    profiles: [qwen]
+    build:
+      context: ./src/model-deploy
+      additional_contexts:
+        model-training: ./src/model-training
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${QWEN_PORT:-8090}:8080"
+    volumes:
+      - ./data:/data
+    networks:
+      - mlops-network
 
   # model-evaluation: benchmark harness (compiles programs, scores validity and geometry, writes reports).
   model-evaluation:

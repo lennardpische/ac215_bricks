@@ -247,6 +247,7 @@ def test_generate_brickspec_runs_the_student_agent_then_compiles_the_spec(client
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("ENABLE_GENERATE", "1")
     monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    monkeypatch.setenv("QWEN_URL", "http://qwen.test")     # brickspec is offered only with a student to sample from
     r = client.post("/api/v1/predict", json={"mode": "generate", "engine": "brickspec", "name": "Empire State Building", "target": 300,
                                              "spec": {"height_m": 443, "footprint_m": [[0, 0], [129, 0], [129, 57], [0, 57]]},
                                              "agent": {"n": 8, "repair_rounds": 1, "fallback": "teacher"}})
@@ -268,17 +269,37 @@ def test_generate_brickspec_defaults_and_missing_spec_is_502(client, monkeypatch
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("ENABLE_GENERATE", "1")
     monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    monkeypatch.setenv("QWEN_URL", "http://qwen.test")
     r = client.post("/api/v1/predict", json={"engine": "brickspec", "name": "Somewhere"})
     assert r.status_code == 502 and "spec.json" in r.json()["detail"]["error"]
     argv = r.json()["detail"]["log"]
-    assert '"--n", "4"' in argv and '"--repair-rounds", "2"' in argv and '"--fallback", "none"' in argv
+    # with the Qwen server (CPU) the default is one repair round, not two
+    assert '"--n", "4"' in argv and '"--repair-rounds", "1"' in argv and '"--fallback", "none"' in argv
 
 
 def test_v1_command_brickspec_uses_spec_input(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     cmd = runner.v1_command("r", "brickspec", 600, "0", spec_input=tmp_path / "esb.spec.json")
     assert "--engine" not in cmd and cmd[cmd.index("--spec-input") + 1] == str((tmp_path / "esb.spec.json").resolve())
-    assert runner.supports_engine("brickspec") is True
+    assert runner.compiler_supports("brickspec") is True
+
+
+def test_brickspec_is_available_only_with_a_student_to_sample_from(client, monkeypatch):
+    """The compiler takes --spec-input everywhere; without QWEN_URL (or torch here) the agent could not sample, so
+    health must say brickspec is unavailable and a request must get a 501 that says why."""
+    monkeypatch.delenv("QWEN_URL", raising=False)
+    monkeypatch.delenv("GENERATOR_FAKE_SCRIPT", raising=False)
+    find_spec = runner.importlib.util.find_spec
+    monkeypatch.setattr(runner.importlib.util, "find_spec", lambda name, *a: None if name in ("torch", "peft") else find_spec(name, *a))
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", sys.executable)
+    assert runner.supports_engine("brickspec") is False and runner.brickspec_student() is None
+    assert client.get("/api/v1/health").json()["engines"]["brickspec"] is False
+    r = client.post("/api/v1/predict", json={"engine": "brickspec", "name": "Somewhere"})
+    assert r.status_code == 501 and "QWEN_URL" in r.json()["detail"]
+    monkeypatch.setenv("QWEN_URL", "http://qwen.brickedup.svc.cluster.local")
+    assert runner.supports_engine("brickspec") is True and runner.brickspec_student() == "qwen-server"
+    assert client.get("/api/v1/health").json()["engines"]["brickspec"] is True
 
 
 # ---------------------------------------------------------------- units
