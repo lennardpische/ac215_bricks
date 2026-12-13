@@ -63,8 +63,6 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
    **Validator** panel shows its score, collisions, floating parts and weak joints, with download buttons for the
    LDraw file, the parts list and a render. The player under the viewer steps through the build.
 
-   ![demo: building Harvard Hall in the app](docs/milestone4/screenshots/m4-demo.gif)
-
 3. To build something that is not in the catalogue, type its name under **Generate**, choose the generator and press
    **Generate**:
 
@@ -75,6 +73,8 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 
    The panel shows how many builds you have left today. Over the limit it says so, and offers the other generator.
    Use the full name and the city for buildings that share a name ("Mather House Cambridge", not "Mather House").
+
+   ![demo: the Washington Monument designed by Qwen + RAG, replayed step by step in the build player](docs/milestone5/demo.gif)
 
 4. Every building you generate is listed under **Your builds**, below the Generate panel (it appears after your
    first generation). The list is kept in your browser (the last 20), and the API keeps each build's files for
