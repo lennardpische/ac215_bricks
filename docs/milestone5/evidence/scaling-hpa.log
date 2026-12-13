@@ -1,0 +1,220 @@
+
+== 17:12:23Z before
++ kubectl get hpa api
+NAME   REFERENCE        TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+api    Deployment/api   cpu: 0%/60%   1         4         1          2d18h
++ kubectl get pods -l app=api
+NAME                   READY   STATUS    RESTARTS   AGE
+api-55b8dbc6dc-ddcns   1/1     Running   0          2m59s
+
+== 17:12:23Z load: 24 workers for 420 s against https://8-232-61-217.sslip.io
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 0%/60%   1     4     1     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-ddcns   1/1   Running   0     2m59s
+12:12:33  ok=1  errors=0  p50=8.26275729201734s  p95=8.26275729201734s
+12:12:43  ok=2  errors=0  p50=11.45s  p95=20.06s
+12:12:53  ok=5  errors=0  p50=21.3s  p95=29.67s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 114%/60%   1     4     1     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-ddcns   1/1   Running             0     3m31s
+api-55b8dbc6dc-n4ht4   0/1   ContainerCreating   0     9s
+12:13:03  ok=6  errors=0  p50=24.11s  p95=39.41s
+12:13:13  ok=8  errors=0  p50=27.73s  p95=51.81s
+12:13:23  ok=10  errors=0  p50=31.83s  p95=56.12s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 114%/60%   1     4     2     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-ddcns   1/1   Running   0     4m2s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     40s
+12:13:33  ok=12  errors=0  p50=38.44s  p95=71.49s
+12:13:43  ok=13  errors=0  p50=41.75s  p95=77.34s
+12:13:53  ok=18  errors=0  p50=45.0s  p95=82.55s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 85%/60%   1     4     3     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-ddcns   1/1   Running   0     4m33s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     71s
+api-55b8dbc6dc-w5pq7   0/1   Running   0     11s
+12:14:03  ok=19  errors=0  p50=42.52s  p95=82.47s
+12:14:13  ok=22  errors=0  p50=42.14s  p95=100.9s
+12:14:23  ok=24  errors=0  p50=38.44s  p95=98.73s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 105%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     26s
+api-55b8dbc6dc-ddcns   1/1   Running   0     5m3s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     101s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     41s
+12:14:33  ok=28  errors=9  p50=35.0s  p95=94.39s
+12:14:43  ok=31  errors=10  p50=28.54s  p95=91.14s
+12:14:53  ok=34  errors=12  p50=24.81s  p95=87.89s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 51%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     57s
+api-55b8dbc6dc-ddcns   1/1   Running   0     5m34s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     2m12s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     72s
+12:15:03  ok=38  errors=13  p50=26.45s  p95=83.55s
+12:15:13  ok=43  errors=15  p50=25.98s  p95=82.12s
+12:15:23  ok=48  errors=16  p50=24.9s  p95=84.89s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 93%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     88s
+api-55b8dbc6dc-ddcns   1/1   Running   0     6m5s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     2m43s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     103s
+12:15:33  ok=51  errors=16  p50=22.7s  p95=84.23s
+12:15:43  ok=55  errors=16  p50=23.82s  p95=90.23s
+12:15:53  ok=58  errors=17  p50=22.11s  p95=87.71s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 76%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     118s
+api-55b8dbc6dc-ddcns   1/1   Running   0     6m35s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     3m13s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     2m13s
+12:16:03  ok=61  errors=17  p50=22.7s  p95=86.43s
+12:16:13  ok=65  errors=17  p50=21.51s  p95=98.65s
+12:16:23  ok=67  errors=19  p50=21.51s  p95=96.97s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 76%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     2m29s
+api-55b8dbc6dc-ddcns   1/1   Running   0     7m6s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     3m44s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     2m44s
+12:16:33  ok=71  errors=21  p50=21.3s  p95=93.6s
+12:16:43  ok=74  errors=22  p50=21.28s  p95=91.08s
+12:16:53  ok=77  errors=24  p50=21.26s  p95=88.55s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 82%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     3m
+api-55b8dbc6dc-ddcns   1/1   Running   0     7m37s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     4m15s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     3m15s
+12:17:03  ok=82  errors=24  p50=19.67s  p95=86.21s
+12:17:13  ok=85  errors=28  p50=19.36s  p95=85.55s
+12:17:23  ok=88  errors=30  p50=18.47s  p95=84.89s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 82%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     3m30s
+api-55b8dbc6dc-ddcns   1/1   Running   0     8m7s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     4m45s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     3m45s
+12:17:33  ok=92  errors=31  p50=15.77s  p95=84.01s
+12:17:43  ok=96  errors=31  p50=15.77s  p95=83.13s
+12:17:53  ok=98  errors=34  p50=15.04s  p95=82.69s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 83%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     4m1s
+api-55b8dbc6dc-ddcns   1/1   Running   0     8m38s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     5m16s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     4m16s
+12:18:03  ok=102  errors=35  p50=15.04s  p95=82.21s
+12:18:13  ok=106  errors=38  p50=14.41s  p95=81.86s
+12:18:23  ok=110  errors=39  p50=14.41s  p95=81.52s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 87%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     4m32s
+api-55b8dbc6dc-ddcns   1/1   Running   0     9m9s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     5m47s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     4m47s
+12:18:33  ok=113  errors=41  p50=13.9s  p95=81.26s
+12:18:43  ok=118  errors=41  p50=13.43s  p95=82.58s
+12:18:53  ok=120  errors=42  p50=12.63s  p95=82.38s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 87%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+12:19:03  ok=123  errors=43  p50=12.29s  p95=82.12s
+api-55b8dbc6dc-94mbn   1/1   Running   0     5m2s
+api-55b8dbc6dc-ddcns   1/1   Running   0     9m39s
+api-55b8dbc6dc-n4ht4   1/1   Running   0     6m17s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     5m17s
+12:19:13  ok=125  errors=44  p50=12.29s  p95=84.02s
+12:19:23  ok=128  errors=44  p50=12.27s  p95=83.68s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 58%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     5m33s
+api-55b8dbc6dc-ddcns   1/1   Running   0     10m
+api-55b8dbc6dc-n4ht4   1/1   Running   0     6m48s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     5m48s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 44%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     6m3s
+api-55b8dbc6dc-ddcns   1/1   Running   0     10m
+api-55b8dbc6dc-n4ht4   1/1   Running   0     7m18s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     6m18s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 44%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     6m34s
+api-55b8dbc6dc-ddcns   1/1   Running   0     11m
+api-55b8dbc6dc-n4ht4   1/1   Running   0     7m49s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     6m49s
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 28%/60%   1     4     4     2d18h
++ kubectl get pods -l app=api --no-headers
+api-55b8dbc6dc-94mbn   1/1   Running   0     7m5s
+api-55b8dbc6dc-ddcns   1/1   Running   0     11m
+api-55b8dbc6dc-n4ht4   1/1   Running   0     8m20s
+api-55b8dbc6dc-w5pq7   1/1   Running   0     7m20s
+{"ok": 132, "errors": 64, "p50_s": 13.43, "p95_s": 97.61}
+
+== 17:21:36Z load stopped; watching scale-in for 8 minutes
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 30%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 30%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 29%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 29%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 29%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 29%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 26%/60%   1     4     4     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 20%/60%   1     4     3     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 20%/60%   1     4     3     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 19%/60%   1     4     3     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 19%/60%   1     4     3     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 19%/60%   1     4     2     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 0%/60%   1     4     2     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 0%/60%   1     4     2     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 0%/60%   1     4     2     2d18h
++ kubectl get hpa api --no-headers
+api   Deployment/api   cpu: 0%/60%   1     4     2     2d18h
++ kubectl get pods -l app=api
+NAME                   READY   STATUS    RESTARTS   AGE
+api-55b8dbc6dc-94mbn   1/1     Running   0          15m
+api-55b8dbc6dc-w5pq7   1/1     Running   0          15m
+Events:
+  Type     Reason                   Age                  From                       Message
+  ----     ------                   ----                 ----                       -------
+  Normal   SuccessfulRescale        58m                  horizontal-pod-autoscaler  New size: 1; reason: cpu resource utilization (percentage of request) below target
+  Warning  FailedGetResourceMetric  18m (x42 over 22h)   horizontal-pod-autoscaler  No recommendation
+  Normal   SuccessfulRescale        16m (x2 over 63m)    horizontal-pod-autoscaler  New size: 2; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale        15m                  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale        15m                  horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale        5m3s                 horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) below target
+  Normal   HpaProfilePerformance    3m18s (x7 over 63m)  horizontal-pod-autoscaler  The HPA rescaled target based on performance profile
+  Normal   SuccessfulRescale        3m18s                horizontal-pod-autoscaler  New size: 2; reason: cpu resource utilization (percentage of request) below target
