@@ -19,15 +19,14 @@ describe("GeneratePanel", () => {
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
   });
 
-  it("offers Claude and Qwen + RAG, each with what it costs and how long it takes", () => {
+  it("offers Claude and Qwen + RAG, each with a one-line description", () => {
     renderPanel();
     const claude = screen.getByRole("radio", { name: /Claude/ });
     const qwen = screen.getByRole("radio", { name: /Qwen \+ RAG/ });
     expect(claude).toBeChecked();
     expect(qwen).not.toBeChecked();
-    expect(claude.closest("label")).toHaveTextContent("limited per day");
-    expect(claude.closest("label")).toHaveTextContent("About a minute");
-    expect(qwen.closest("label")).toHaveTextContent("fine-tuned open model");
+    expect(claude.closest("label")).toHaveTextContent("Detailed Model Designs");
+    expect(qwen.closest("label")).toHaveTextContent("fine-tuned (LoRA) model");
   });
 
   it("passes the choice of generator up", async () => {
