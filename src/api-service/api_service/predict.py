@@ -223,6 +223,7 @@ def predict(req: PredictRequest) -> dict:
 def respond(req: PredictRequest, result: runner.Result, generator_summary: dict | None = None, source: str | None = None) -> dict:
     """The /predict response body for a finished build (also a job's `result`); records the prediction metrics."""
     s = outputs.summary(result.run_id, result.building)
+    outputs.share(result.run_id, result.building)   # any replica can serve the files, and they outlive this pod
     val = s["validation"]
     obs.PREDICTIONS.labels(req.engine, req.mode, "cached" if result.cached else "ok" if val.get("valid") else "invalid").inc()
     if not result.cached:

@@ -5,9 +5,11 @@ import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
+import MyBuilds from "./components/MyBuilds.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { addBuild, loadBuilds } from "./buildHistory.js";
 import { API_BASE_URL } from "./config.js";
 import { quotaFor } from "./limits.js";
 import useLimits from "./useLimits.js";
@@ -65,6 +67,7 @@ export default function App() {
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
   const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio", photo: null });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
+  const [builds, setBuilds] = useState(loadBuilds);   // "Your builds": this browser's last generated buildings
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
@@ -135,6 +138,11 @@ export default function App() {
     }));
   }
 
+  // A building from "Your builds": its summary is kept in the browser, its files on the API. Nothing is generated.
+  function openSaved(summary) {
+    return show("loading", () => Promise.resolve(summary));
+  }
+
   // Get a summary from the API, then download, convert and draw its model. Shared by both ways of building.
   async function show(firstPhase, getSummary, openAt = null) {
     setBuildError(null);
@@ -162,13 +170,15 @@ export default function App() {
       // Open on the finished model (the player rebuilds it from step 0), or on the step a link asked for.
       setStep(openAt == null ? built.total : Math.max(0, Math.min(built.total, openAt)));
       setScene(built);
+      if (firstPhase === "generating") setBuilds(addBuild(summary));
     } catch (err) {
       setResult(null);
       if (err.limit) noteLimitHit(err.limit);   // the Generate panel says so, and offers the other generator
       else if (err.status === 429) setBuildError(Object.assign(err, { title: "Too busy right now",
         message: `${err.message}${err.retryAfter ? ` Try again in about ${waitText(err.retryAfter)}.` : ""}` }));
       // A cancel is the user's choice, not an error.
-      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
+      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed"
+        : firstPhase === "loading" ? "Can't open this build (the API keeps builds for 7 days)" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
@@ -259,6 +269,7 @@ export default function App() {
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
                            generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />
+            <MyBuilds builds={builds} onOpen={openSaved} busy={busy} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">
