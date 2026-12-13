@@ -1,0 +1,197 @@
+[
+ {
+  "key": "harvard-hall",
+  "title": "Harvard Hall",
+  "city": "Cambridge, MA",
+  "pieces": 9453,
+  "score": 89.0,
+  "photo": {
+   "file": "BOS_07_2011_Harvard_Hall_2877.jpg",
+   "author": "Mariordo (Mario Roberto Durán Ortiz)",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BOS_07_2011_Harvard_Hall_2877.jpg"
+  }
+ },
+ {
+  "key": "memorial-hall",
+  "title": "Memorial Hall",
+  "city": "Cambridge, MA",
+  "pieces": 7437,
+  "score": 90.0,
+  "photo": {
+   "file": "Sanders_theater_2009y.JPG",
+   "author": "chensiyuan",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Sanders_theater_2009y.JPG"
+  }
+ },
+ {
+  "key": "esb",
+  "title": "Empire State Building",
+  "city": "New York",
+  "pieces": 6984,
+  "score": 91.0,
+  "photo": {
+   "file": "Empire_State_Building_(aerial_view).jpg",
+   "author": "Sam Valadi",
+   "licence": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:Empire_State_Building_(aerial_view).jpg"
+  }
+ },
+ {
+  "key": "taipei",
+  "title": "Taipei 101",
+  "city": "Taipei",
+  "pieces": 4731,
+  "score": 80.0,
+  "photo": {
+   "file": "Tower of Taipei 101(cropped).jpg",
+   "author": "AnthonySantiago101",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Tower_of_Taipei_101(cropped).jpg"
+  }
+ },
+ {
+  "key": "petronas",
+  "title": "Petronas Towers",
+  "city": "Kuala Lumpur",
+  "pieces": 8943,
+  "score": 82.0,
+  "photo": {
+   "file": "Kuala Lumpur Malaysia Petronas-Twin-Towers-01.jpg",
+   "author": "CEphoto, Uwe Aranas",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Kuala_Lumpur_Malaysia_Petronas-Twin-Towers-01.jpg"
+  }
+ },
+ {
+  "key": "burj",
+  "title": "Burj Khalifa",
+  "city": "Dubai",
+  "pieces": 4154,
+  "score": 85.0,
+  "photo": {
+   "file": "Burj Khalifa (16260269606).jpg",
+   "author": "Laika ac",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_(16260269606).jpg"
+  }
+ },
+ {
+  "key": "hallgrimskirkja",
+  "title": "Hallgrímskirkja",
+  "city": "Reykjavík",
+  "pieces": 8563,
+  "score": 96.0,
+  "photo": {
+   "file": "Hallgrimskirkja_mai_2026.jpg",
+   "author": "Steinninn",
+   "licence": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Hallgrimskirkja_mai_2026.jpg"
+  }
+ },
+ {
+  "key": "arc",
+  "title": "Arc de Triomphe",
+  "city": "Paris",
+  "pieces": 4203,
+  "score": 89.0,
+  "photo": {
+   "file": "Arc_de_Triomphe_-_Août_2026.jpg",
+   "author": "ZeusUpsistos",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_-_Ao%C3%BBt_2026.jpg"
+  }
+ },
+ {
+  "key": "cctv",
+  "title": "CCTV Headquarters",
+  "city": "Beijing",
+  "pieces": 10172,
+  "score": 84.0,
+  "photo": {
+   "file": "China_Central_Television_HQ,_from_China_World_Trade_Centre_(Cropped).jpg",
+   "author": "Dayton12345",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:China_Central_Television_HQ,_from_China_World_Trade_Centre_(Cropped).jpg"
+  }
+ },
+ {
+  "key": "shanghai",
+  "title": "Shanghai Tower",
+  "city": "Shanghai",
+  "pieces": 7955,
+  "score": 86.0,
+  "photo": {
+   "file": "20191114_Shanghai_Tower_(2).jpg",
+   "author": "Balon Greyjoy",
+   "licence": "CC0",
+   "url": "https://commons.wikimedia.org/wiki/File:20191114_Shanghai_Tower_(2).jpg"
+  }
+ },
+ {
+  "key": "willis",
+  "title": "Willis Tower",
+  "city": "Chicago",
+  "pieces": 5803,
+  "score": 83.0,
+  "photo": {
+   "file": "Sears_Tower,_Wacker_Drive_and_Jackson_Boulevard,_Chicago,_IL_-_54189600901.jpg",
+   "author": "w_lemay",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Sears_Tower,_Wacker_Drive_and_Jackson_Boulevard,_Chicago,_IL_-_54189600901.jpg"
+  }
+ },
+ {
+  "key": "giza",
+  "title": "Pyramids of Giza",
+  "city": "Giza",
+  "pieces": 4042,
+  "score": 88.0,
+  "photo": {
+   "file": "Pyramids_of_the_Giza_Necropolis.jpg",
+   "author": "KennyOMG",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Pyramids_of_the_Giza_Necropolis.jpg"
+  }
+ },
+ {
+  "key": "citic",
+  "title": "CITIC Tower (China Zun)",
+  "city": "Beijing",
+  "pieces": 4740,
+  "score": 85.0,
+  "photo": {
+   "file": "China Zun in 2020.jpg",
+   "author": "N509FZ",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:China_Zun_in_2020.jpg"
+  }
+ },
+ {
+  "key": "washington",
+  "title": "Washington Monument",
+  "city": "Washington, DC",
+  "pieces": 4030,
+  "score": 65.0,
+  "photo": {
+   "file": "Washington_Monument_2022.jpg",
+   "author": "Greyfiveys",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Washington_Monument_2022.jpg"
+  }
+ },
+ {
+  "key": "patneff",
+  "title": "Pat Neff Hall",
+  "city": "Waco, TX",
+  "pieces": 4920,
+  "score": 85.0,
+  "photo": {
+   "file": "Baylor Pat Neff.JPG",
+   "author": "Brentsalter",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Baylor_Pat_Neff.JPG"
+  }
+ }
+]

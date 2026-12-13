@@ -215,6 +215,7 @@ export default function App() {
         <h1><a href="/">BrickedUp</a></h1>
         <span className="tagline">Name a building, get a buildable brick model</span>
         <nav className="topnav" aria-label="Sections">
+          <a href="/gallery">Gallery</a>
           <a href="#catalogue">Catalogue</a>
           <a href="#generate">Generate</a>
           <span className="topnav-sep" aria-hidden="true" />
