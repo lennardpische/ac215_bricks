@@ -35,6 +35,20 @@ describe("GeneratePanel", () => {
     expect(onChange).toHaveBeenLastCalledWith({ generator: "qwen-rag" });
   });
 
+  it("warns, when Qwen is chosen, that it suits one compact building and not complexes", () => {
+    renderPanel({ generator: "qwen-rag" });
+    expect(screen.getByRole("note")).toHaveTextContent(/one compact, standalone building/);
+    expect(screen.getByRole("note")).toHaveTextContent(/use Claude for those/);
+  });
+
+  it("does not show the Qwen warning for Claude, or when Qwen is not running", () => {
+    const { unmount } = renderPanel({ generator: "claude" });
+    expect(screen.queryByText(/Keep it simple for Qwen/)).not.toBeInTheDocument();
+    unmount();
+    renderPanel({ generators: NO_QWEN, generator: "qwen-rag" });
+    expect(screen.queryByText(/Keep it simple for Qwen/)).not.toBeInTheDocument();
+  });
+
   it("shows Qwen as unavailable, with why, when its server is not running", () => {
     renderPanel({ generators: NO_QWEN });
     const qwen = screen.getByRole("radio", { name: /Qwen \+ RAG/ });

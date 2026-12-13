@@ -62,7 +62,7 @@ export default function GeneratePanel({ enabled, reason, generators, generator, 
       )}
 
       <label htmlFor="gen-name">Building name</label>
-      <input id="gen-name" type="text" maxLength={200} placeholder="e.g. Lowell House" autoComplete="off"
+      <input id="gen-name" type="text" maxLength={200} placeholder={generator === "qwen-rag" ? "e.g. Washington Monument" : "e.g. Lowell House"} autoComplete="off"
              value={name} disabled={locked} onChange={e => onChange({ name: e.target.value })} />
 
       <fieldset className="generators" disabled={locked}>
@@ -81,6 +81,14 @@ export default function GeneratePanel({ enabled, reason, generators, generator, 
           );
         })}
       </fieldset>
+
+      {generator === "qwen-rag" && chosen?.available && (
+        <div className="limit-notice qwen-tip" role="note">
+          <p><strong>Keep it simple for Qwen.</strong> It does best with one compact, standalone building: a tower, a
+            monument, a church. Courtyard houses and campus complexes (Lowell House, say) come out as a flat block;
+            use Claude for those.</p>
+        </div>
+      )}
 
       {generator === "claude" && engines.length > 1 && !usedUp && !photo && (
         <>
