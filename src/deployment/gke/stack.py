@@ -295,8 +295,12 @@ def qwen(nsopts):
         }},
     # Pulumi waits 10 minutes for a Deployment by default; a first GPU node plus the model download takes longer
     # (the startup probe alone allows 15), so wait 30 rather than fail a deploy whose pod is still loading.
+    # A GPU <-> CPU switch replaces the Deployment instead of patching it: Autopilot adds its own GPU fields
+    # (tolerations, a GPU request, an accelerator-count selector) that a patch leaves behind, and GKE Warden then
+    # rejects the half-GPU pod spec.
     }, opts=pulumi.ResourceOptions.merge(nsopts, pulumi.ResourceOptions(
-        custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"))))
+        custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"),
+        replace_on_changes=["spec.template.spec.nodeSelector"], delete_before_replace=True)))
     return k8s.core.v1.Service("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
     }, opts=nsopts)
