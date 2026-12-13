@@ -270,11 +270,17 @@ def output_file(run_id: str, building: str, name: str) -> FileResponse:
         path = outputs.file_path(run_id, building, name)
     except outputs.BadPath as e:
         raise HTTPException(400, str(e)) from e
-    if not path.is_file():
-        raise HTTPException(404, "no such file")
     # .ldr and .csv download as files; the JSON is fetched by the page's viewer.
     download = name.endswith((".ldr", ".csv"))
-    return FileResponse(path, filename=name if download else None, media_type="text/plain" if download else "application/json")
+    media_type = "text/plain" if download else "application/json"
+    if not path.is_file():
+        # Built on another replica, or before this pod started: the shared copy in Redis, if there is one.
+        text = outputs.shared_text(run_id, building, name)
+        if text is None:
+            raise HTTPException(404, "no such file")
+        headers = {"Content-Disposition": f'attachment; filename="{name}"'} if download else None
+        return Response(text, media_type=media_type, headers=headers)
+    return FileResponse(path, filename=name if download else None, media_type=media_type)
 
 
 def run() -> None:

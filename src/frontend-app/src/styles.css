@@ -46,6 +46,12 @@ h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 
 .generate { --dot: var(--yellow); }
 .summary { --dot: var(--green); }
 .stage { --dot: var(--blue); }
+.my-builds { --dot: var(--blue); }
+.my-builds ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.my-builds li button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 9px 12px; border-radius: 9px; }
+.my-builds .my-build-name { font-weight: 500; }
+.my-builds > p { margin: 10px 0 0; }
 .notice { --dot: var(--red); }
 .tagline, .muted { color: var(--muted); }
 .small { font-size: 12px; }
