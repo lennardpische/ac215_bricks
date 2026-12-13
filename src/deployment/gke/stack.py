@@ -255,20 +255,23 @@ def qwen(nsopts):
     env = {"PORT": "8080", "ADAPTER_URI": qwen_adapter,
            # torch would otherwise size its thread pool by the node's cores, not the pod's share of them
            "TORCH_THREADS": cpu, "OMP_NUM_THREADS": cpu}
-    resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "20Gi"}}
+    # 10Gi: Autopilot's ephemeral-storage maximum for a pod (GKE Warden rejects more). The base weights (~3 GB)
+    # and the adapter are downloaded to /tmp; the image itself does not count against it.
+    resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "10Gi"}}
     pod = {}
+    deps = []
     if qwen_gpu:
         # Whichever GPU is free, in this order: us-central1 often has no L4 or T4 capacity
         # (ZONE_RESOURCE_POOL_EXHAUSTED), so one fixed type can leave the pod Pending for hours. Spot (preemptible)
         # GPUs have their own quota and capacity. The torch build is CUDA 13.2 (latest driver); fp16 runs on both
         # cards (the T4 has no native bf16).
-        k8s.apiextensions.CustomResource(
+        deps.append(k8s.apiextensions.CustomResource(
             "qwen-gpu", api_version="cloud.google.com/v1", kind="ComputeClass", metadata={"name": "qwen-gpu"},
             spec={"priorities": [
                 {"gpu": {"type": t, "count": 1, "driverVersion": "latest"}, **({"spot": True} if spot else {})}
                 for spot in (False, True) for t in ("nvidia-l4", "nvidia-tesla-t4")],
                 "nodePoolAutoCreation": {"enabled": True}, "whenUnsatisfiable": "DoNotScaleUp"},
-            opts=nsopts)
+            opts=nsopts))
         pod["node_selector"] = {"cloud.google.com/compute-class": "qwen-gpu"}
         resources["limits"] = {"nvidia.com/gpu": "1"}
         env["DTYPE"] = "fp16"
@@ -300,7 +303,9 @@ def qwen(nsopts):
     # rejects the half-GPU pod spec.
     }, opts=pulumi.ResourceOptions.merge(nsopts, pulumi.ResourceOptions(
         custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"),
-        replace_on_changes=["spec.template.spec.nodeSelector"], delete_before_replace=True)))
+        replace_on_changes=["spec.template.spec.nodeSelector"], delete_before_replace=True,
+        # Warden rejects a pod naming a compute class that does not exist yet
+        depends_on=deps)))
     return k8s.core.v1.Service("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
     }, opts=nsopts)
