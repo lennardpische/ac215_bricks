@@ -16,11 +16,11 @@ export const GENERATE_ENGINES = {
 export const GENERATOR_INFO = {
   claude: {
     label: "Claude",
-    blurb: "The most detailed designs. A paid AI model, so builds are limited per day. About a minute.",
+    blurb: "Detailed Model Designs.",
   },
   "qwen-rag": {
     label: "Qwen + RAG",
-    blurb: "Our own fine-tuned open model on our GPU, using tips from real LEGO manuals. Simpler shapes, more builds a day.",
+    blurb: "Our own fine-tuned (LoRA) model, trained on our GPU.",
   },
 };
 
