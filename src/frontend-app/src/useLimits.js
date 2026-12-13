@@ -7,7 +7,9 @@ import { withLimitHit } from "./limits.js";
 export default function useLimits(active) {
   const [limits, setLimits] = useState(null);
   const refresh = useCallback(() => {
-    getLimits().then(l => setLimits(l ?? null), () => setLimits(null));
+    // Promise.resolve().then: a getLimits that throws or returns no promise also ends as null (a refresh can land
+    // after a test has cleared its mocks: the page refreshes once more when a generation finishes).
+    Promise.resolve().then(getLimits).then(l => setLimits(l ?? null), () => setLimits(null));
   }, []);
   useEffect(() => { if (active) refresh(); }, [active, refresh]);
   const noteLimitHit = useCallback(hit => setLimits(l => withLimitHit(l, hit)), []);
