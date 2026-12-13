@@ -12,6 +12,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: "Only show what a deploy would change (pulumi preview --refresh); build and change nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +60,7 @@ jobs:
       # The same builds as src/deployment/cloudrun/cloudbuild*.yaml, on the runner instead of Cloud Build. The frontend
       # image runs its Vitest suite while it builds, so a failing test never reaches the cluster.
       - name: Build and push api-service
+        if: ${{ github.event.inputs.preview_only != 'true' }}
         run: >
           docker buildx build --platform linux/amd64 --push
           --build-context compiler=src/compiler --build-context generator=src/generator
@@ -62,6 +68,7 @@ jobs:
           --build-context model-training=src/model-training --build-context model-evaluation=src/model-evaluation
           --tag "$REGISTRY/api-service:$TAG" src/api-service
       - name: Build and push frontend-app
+        if: ${{ github.event.inputs.preview_only != 'true' }}
         run: >
           docker buildx build --platform linux/amd64 --push
           --build-context engine=src/compiler/studio/engine
@@ -70,7 +77,10 @@ jobs:
       # config secrets; it is the one the dev stack was created with.
       - uses: astral-sh/setup-uv@v6
       - uses: pulumi/actions@v6
-      - name: pulumi up (imageTag = this commit)
+      # Preview first, against the cluster as it is (--refresh), not as Pulumi's state last recorded it: a resource
+      # deleted or changed by hand, or a failed update whose inputs were still recorded, shows up here. The diff
+      # goes to the run summary. With preview_only the job ends after this step.
+      - name: pulumi preview --refresh (what this deploy will change)
         working-directory: src/deployment/gke
         env:
           PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
@@ -82,10 +92,22 @@ jobs:
           pulumi config set gcp:project "$PROJECT"
           pulumi config set gcp:region "$REGION"
           pulumi config set imageTag "$TAG"
+          pulumi preview --refresh --diff --non-interactive 2>&1 | tee preview.txt
+          { echo '### pulumi preview --refresh'; echo '```'; tail -n 200 preview.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: pulumi up (imageTag = this commit)
+        if: ${{ github.event.inputs.preview_only != 'true' }}
+        working-directory: src/deployment/gke
+        env:
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+        run: |
+          pulumi login gs://ac215-bricks-pulumi
+          pulumi stack select dev
+          pulumi config set imageTag "$TAG"
           pulumi up --yes --skip-preview --diff
           echo "URL=$(pulumi stack output url)" >> "$GITHUB_ENV"
           echo "CLUSTER=$(pulumi stack output cluster)" >> "$GITHUB_ENV"
       - name: Wait for the rollouts
+        if: ${{ github.event.inputs.preview_only != 'true' }}
         run: |
           gcloud container clusters get-credentials "$CLUSTER" --region "$REGION" --project "$PROJECT"
           for d in api frontend; do
@@ -93,6 +115,8 @@ jobs:
           done
           kubectl -n brickedup get pods -o wide
       - name: Smoke-test the public URL
+        if: ${{ github.event.inputs.preview_only != 'true' }}
         run: src/deployment/gke/smoke.sh "$URL"
       - name: Summary
+        if: ${{ github.event.inputs.preview_only != 'true' }}
         run: echo "Deployed \`$TAG\` to $URL" >> "$GITHUB_STEP_SUMMARY"
