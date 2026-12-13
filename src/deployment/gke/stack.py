@@ -179,8 +179,9 @@ def workloads(provider, gsas):
         k8s.core.v1.Secret("anthropic", metadata={"name": "anthropic", "namespace": NAMESPACE},
                            string_data={"api-key": pulumi.Output.secret(key)}, opts=nsopts)
     probe = {"http_get": {"path": "/health", "port": 8000}}
+    # No "replicas": the HorizontalPodAutoscaler below owns the count. Setting it here made every deploy that ran
+    # while the HPA had scaled out fail with a server-side apply conflict on .spec.replicas (13 Dec).
     api = k8s.apps.v1.Deployment("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
-        "replicas": api_min_replicas,
         "selector": {"match_labels": api_labels},
         "template": {"metadata": {"labels": api_labels}, "spec": {
             "service_account_name": "api",
