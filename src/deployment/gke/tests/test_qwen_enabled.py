@@ -73,7 +73,9 @@ def test_qwen_serves_on_cpu_by_default_with_the_bucket_identity_and_the_best_ada
 
 def test_qwen_gpu_and_adapter_are_config():
     pod = qwen_pod(registered({"brickedup-gke:qwenGpu": "true", "brickedup-gke:qwenAdapter": "gs://b/data/models/R/adapter"}))
-    assert pod["nodeSelector"] == {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+    assert pod["nodeSelector"] == {"cloud.google.com/gke-accelerator": "nvidia-tesla-t4",
+                                   "cloud.google.com/gke-gpu-driver-version": "latest"}
     (c,) = pod["containers"]
     assert c["resources"]["limits"] == {"nvidia.com/gpu": "1"}
+    assert {e["name"]: e["value"] for e in c["env"]}["DTYPE"] == "fp16"
     assert {e["name"]: e["value"] for e in c["env"]}["ADAPTER_URI"] == "gs://b/data/models/R/adapter"

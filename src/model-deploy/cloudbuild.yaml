@@ -1,5 +1,5 @@
 # Cloud Build: build the model-deploy image (contexts: src/model-deploy, and src/model-training for the trainer code
-# the server reuses) and push it to Artifact Registry. CPU torch only, so no GPU build machine is needed.
+# the server reuses) and push it to Artifact Registry. No GPU is needed to build it (the CUDA torch wheels are only downloaded).
 #
 #   gcloud builds submit --config src/model-deploy/cloudbuild.yaml \
 #     --substitutions _IMAGE=us-central1-docker.pkg.dev/ac215-bricks/brickedup/model-deploy:$(git rev-parse --short HEAD) .

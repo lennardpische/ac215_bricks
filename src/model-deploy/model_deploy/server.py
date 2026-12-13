@@ -13,7 +13,7 @@ Configuration (environment variables):
                      adapter folder. Unset: the bare base model (needs BASE_MODEL)
     BASE_MODEL       Hugging Face id of the base model (default: the run card's config.base_model)
     DEVICE           auto (default: cuda, then mps, then cpu), cpu, cuda
-    DTYPE            auto (default: bf16 on cuda, fp32 elsewhere), fp32, bf16
+    DTYPE            auto (default: bf16 on cuda, fp32 elsewhere), fp32, bf16, fp16 (T4: no native bf16)
     MODEL_DIR        where a gs:// adapter is downloaded (default /tmp/models)
     MAX_NEW_TOKENS   default and upper bound of max_new_tokens per request (default 384)
     TORCH_THREADS    torch's CPU threads (default: torch's own pick). Set it to the pod's CPU request: torch

@@ -12,15 +12,23 @@ dependencies = [
 
 [project.optional-dependencies]
 # The model itself, versions as in src/model-training's lock (the adapter was trained with them). An extra, so the
-# tests (which fake the model) run without torch. torch from PyTorch's CPU index: the PyPI wheels for Linux pull
-# ~3 GB of nvidia-* CUDA libraries that a CPU pod never uses.
+# tests (which fake the model) run without torch. torch from PyTorch's CUDA 13.2 index (the only CUDA build of
+# 2.15.0) on Linux, so the image serves on a GPU node (T4 on GKE) and still runs on CPU; the CPU index on macOS.
 model = ["torch==2.15.0", "transformers==5.22.1", "peft==0.21.2", "safetensors>=0.4"]
 
 [project.scripts]
 model-deploy = "model_deploy.server:run"
 
 [tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
+torch = [
+  { index = "pytorch-cu132", marker = "sys_platform == 'linux'" },
+  { index = "pytorch-cpu", marker = "sys_platform != 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

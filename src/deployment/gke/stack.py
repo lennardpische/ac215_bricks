@@ -2,7 +2,7 @@
 Pulumi mocks (tests/test_stack.py), so everything here runs at import time like any Pulumi program.
 
     network()     VPC + subnet
-    cluster()     GKE Autopilot: Workload Identity always on, nodes created per pod and removed when idle (an L4
+    cluster()     GKE Autopilot: Workload Identity always on, nodes created per pod and removed when idle (a T4
                   GPU node for Qwen too, with qwenGpu), so there is no node pool to manage
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
@@ -10,7 +10,7 @@ Pulumi mocks (tests/test_stack.py), so everything here runs at import time like 
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
-    qwen()        the fine-tuned Qwen server (src/model-deploy) on CPU (or one L4 GPU), once its image exists
+    qwen()        the fine-tuned Qwen server (src/model-deploy) on CPU (or one T4 GPU), once its image exists
     ingress()     one HTTPS hostname with a Google-managed certificate: /api -> api, everything else -> frontend
 """
 
@@ -33,8 +33,7 @@ enable_generate = cfg.get_bool("enableGenerate") or False
 api_min_replicas = cfg.get_int("apiMinReplicas") or 1
 api_max_replicas = cfg.get_int("apiMaxReplicas") or 4
 # src/model-deploy's image name and tag (model-deploy:<tag>); unset = no Qwen pod, and engine brickspec reports
-# unavailable. The project's GPU quota (GPUS_ALL_REGIONS) is 0, so it serves on CPU unless qwenGpu is true, which
-# also needs a CUDA build of the image (src/model-deploy/README.md).
+# unavailable. It serves on CPU unless qwenGpu is true (one T4; needs GPUS_ALL_REGIONS quota of at least 1).
 qwen_image = cfg.get("qwenImage")
 qwen_gpu = cfg.get_bool("qwenGpu") or False
 # The adapter the server loads at startup: the best real run (src/model-deploy/README.md says why this one).
@@ -248,7 +247,7 @@ def frontend(nsopts, api_base_url):
 
 def qwen(nsopts):
     """One pod serving the student. CPU by default: 4 vCPU / 16 GiB holds the 1.5B model in fp32 (~6 GB) with room
-    for sampling, about $0.2/h on Autopilot. With qwenGpu, Autopilot creates an L4 node for the pod instead. Either
+    for sampling, about $0.2/h on Autopilot. With qwenGpu, Autopilot creates a T4 GPU node for the pod instead. Either
     way `pulumi config rm qwenImage && pulumi up` (or scaling the Deployment to 0) stops the bill."""
     labels = {**LABELS, "app": "qwen"}
     probe = {"http_get": {"path": "/health", "port": 8080}}
@@ -259,8 +258,12 @@ def qwen(nsopts):
     resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "20Gi"}}
     pod = {}
     if qwen_gpu:
-        pod["node_selector"] = {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+        # A T4, not an L4: us-central1 has had no L4 capacity (ZONE_RESOURCE_POOL_EXHAUSTED). The torch build is
+        # CUDA 13.2, which needs a recent driver; the T4 has no native bf16, so the model loads in fp16.
+        pod["node_selector"] = {"cloud.google.com/gke-accelerator": "nvidia-tesla-t4",
+                                "cloud.google.com/gke-gpu-driver-version": "latest"}
         resources["limits"] = {"nvidia.com/gpu": "1"}
+        env["DTYPE"] = "fp16"
     k8s.apps.v1.Deployment("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "replicas": 1,
         "selector": {"match_labels": labels},
