@@ -1,8 +1,9 @@
-# model-deploy container: the Qwen student server (FastAPI on $PORT, default 8080), CPU torch.
+# model-deploy container: the Qwen student server (FastAPI on $PORT, default 8080), CUDA torch.
 # Build with compose (it supplies the `model-training` build context), or by hand from the repo root:
 #   docker build --build-context model-training=src/model-training -t model-deploy src/model-deploy
 # For GKE (x86_64): add --platform linux/amd64, or use src/model-deploy/build.sh (Cloud Build).
-# No CUDA base and CPU-only torch wheels (pyproject.toml): the image is ~1 GB instead of ~6 GB. The base weights
+# No CUDA base image: the CUDA torch wheels (pyproject.toml) bring their own CUDA libraries, and the GPU node
+# provides the driver. The image is ~5 GB; on a CPU node torch falls back to the CPU. The base weights
 # (~3 GB) are not baked in either: they come from Hugging Face when the pod starts, the adapter from ADAPTER_URI.
 FROM python:3.12-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /bin/

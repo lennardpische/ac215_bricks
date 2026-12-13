@@ -288,21 +288,21 @@ Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variable
 `main` deploys by itself ([step 4](#4-ci-and-cd)). Roll back by re-running `Deploy` on an earlier commit, or
 `kubectl -n brickedup rollout undo deployment/api`.
 
-**Turn Qwen on** (it is off by default: the L4 costs about $0.70-1 an hour while it runs):
+**Turn Qwen on** (it is off by default: the T4 GPU costs about $0.35-0.50 an hour while it runs):
 
 1. The project needs GPU quota: **GPUs (all regions)** of at least 1 (IAM & Admin -> Quotas & System Limits ->
    Compute Engine API).
 2. Build the server image on Cloud Build (10-15 minutes):
 
    ```bash
-   TAG=qwen1 src/model-deploy/build.sh build
+   TAG=qwen2 src/model-deploy/build.sh build
    ```
 
 3. Add these two lines to `src/deployment/gke/Pulumi.dev.yaml`, commit and merge to `main`. The deploy creates the
    GPU node and the `qwen` pod; allow about 20-30 minutes before `health` shows `brickspec: true`:
 
    ```yaml
-     brickedup-gke:qwenImage: model-deploy:qwen1
+     brickedup-gke:qwenImage: model-deploy:qwen2
      brickedup-gke:qwenGpu: "true"
    ```
 
