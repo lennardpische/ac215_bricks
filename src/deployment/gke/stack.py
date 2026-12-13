@@ -266,6 +266,8 @@ def qwen(nsopts):
         env["DTYPE"] = "fp16"
     k8s.apps.v1.Deployment("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "replicas": 1,
+        # Recreate: the GPU quota is 1, so a rolling update's second pod could never get a GPU node.
+        "strategy": {"type": "Recreate"},
         "selector": {"match_labels": labels},
         "template": {"metadata": {"labels": labels}, "spec": {
             "service_account_name": "qwen",    # reads the adapter from the model bucket through Workload Identity
