@@ -15,5 +15,8 @@ steps:
            "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}", "."]
 images: ["${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}"]
 options:
+  # Cloud Logging, not the default GCS logs bucket: gcloud needs project Viewer to read that bucket, even with
+  # --suppress-logs, so the Retrain workflow (deploy account, no Viewer) failed after a successful build.
+  logging: CLOUD_LOGGING_ONLY
   machineType: E2_HIGHCPU_8
 timeout: 3600s
