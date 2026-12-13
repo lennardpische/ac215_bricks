@@ -29,6 +29,29 @@ class Photo:
     data_b64: str
 
 
+# The image formats Claude reads, by their first bytes.
+MAGIC = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png", b"GIF87a": "image/gif", b"GIF89a": "image/gif"}
+MAX_PHOTO_BYTES = 5 * 1024 * 1024   # Claude's limit for one image
+
+
+def media_type(data: bytes) -> str | None:
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return next((t for magic, t in MAGIC.items() if data.startswith(magic)), None)
+
+
+def load_photo(path) -> tuple[str, str]:
+    """A photo the user attached, as (media_type, base64). ValueError when it is not a JPEG, PNG, GIF or WebP under 5 MB."""
+    from pathlib import Path
+    data = Path(path).read_bytes()
+    kind = media_type(data)
+    if kind is None:
+        raise ValueError(f"{path}: not a JPEG, PNG, GIF or WebP image")
+    if len(data) > MAX_PHOTO_BYTES:
+        raise ValueError(f"{path}: {len(data)} bytes, over the 5 MB limit")
+    return kind, base64.b64encode(data).decode()
+
+
 def _http_get(url: str, params: dict | None = None, timeout: float = 20.0) -> tuple[bytes, str]:
     import httpx
     r = httpx.get(url, params=params, headers={"User-Agent": UA}, timeout=timeout, follow_redirects=True)

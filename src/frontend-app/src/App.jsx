@@ -63,7 +63,7 @@ export default function App() {
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
-  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
+  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio", photo: null });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
@@ -125,9 +125,11 @@ export default function App() {
     cancelGeneration.current = control;
     const name = gen.name.trim();
     setJob({ status: "queued", name });
-    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way.
-    const engine = genGenerator === "qwen-rag" ? "brickspec" : genEngine;
-    return show("generating", () => generate({ name, engine }, {
+    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way. A photo goes to
+    // Claude's designer, which is engine studio.
+    const photo = genGenerator === "claude" ? gen.photo?.url : undefined;
+    const engine = genGenerator === "qwen-rag" ? "brickspec" : photo ? "studio" : genEngine;
+    return show("generating", () => generate({ name, engine, ...(photo ? { photo } : {}) }, {
       signal: control.signal,
       onUpdate: update => setJob({ ...update, name }),
     }));
@@ -252,7 +254,7 @@ export default function App() {
             )}
             <GeneratePanel enabled={Boolean(models.modes?.generate) && generators.some(g => g.available)}
                            reason={health?.generate_reason} generators={generators} generator={genGenerator}
-                           engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+                           engines={genEngines} name={gen.name} engine={genEngine ?? ""} photo={gen.photo}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
                            generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />

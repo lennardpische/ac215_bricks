@@ -121,3 +121,36 @@ describe("GeneratePanel", () => {
     expect(screen.getByLabelText("Building name")).toBeDisabled();
   });
 });
+
+describe("GeneratePanel photo", () => {
+  const file = new File(["jpeg bytes"], "mather.jpg", { type: "image/jpeg" });
+
+  it("offers a photo for Claude, shrinks it and passes it up", async () => {
+    const shrink = vi.fn().mockResolvedValue("data:image/jpeg;base64,AAAA");
+    const { onChange } = renderPanel({ shrink });
+    await userEvent.upload(screen.getByLabelText(/Your photo/), file);
+    expect(shrink).toHaveBeenCalledWith(file);
+    expect(onChange).toHaveBeenLastCalledWith({ photo: { url: "data:image/jpeg;base64,AAAA", name: "mather.jpg" } });
+  });
+
+  it("shows the chosen photo, hides the engine choice (a photo means Brick Studio) and can remove it", async () => {
+    const { onChange } = renderPanel({ photo: { url: "data:image/jpeg;base64,AAAA", name: "mather.jpg" } });
+    expect(screen.getByRole("img", { name: /Your photo/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Engine")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onChange).toHaveBeenLastCalledWith({ photo: null });
+  });
+
+  it("says why a photo could not be used", async () => {
+    const shrink = vi.fn().mockRejectedValue(new Error("That file is not an image."));
+    const { onChange } = renderPanel({ shrink });
+    await userEvent.upload(screen.getByLabelText(/Your photo/), file);
+    expect(await screen.findByRole("alert")).toHaveTextContent("not an image");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("offers no photo for Qwen, which reads text only", () => {
+    renderPanel({ generator: "qwen-rag" });
+    expect(screen.queryByLabelText(/Your photo/)).not.toBeInTheDocument();
+  });
+});

@@ -37,7 +37,7 @@ from pathlib import Path
 from . import retrieve, spec as specmod
 from .agent import Trace
 from .llm import ToolResult
-from .photos import find_photos as commons_photos
+from .photos import find_photos as commons_photos, load_photo
 from .workbench import Workbench
 
 TOOLS = [
@@ -130,7 +130,8 @@ def system_prompt(language_ref: str) -> str:
     return f"{ROLE}\n\n# Brick Studio design language\n\n{language_ref.strip()}\n"
 
 
-def task_prompt(key: str, spec_text: str, target: int, examples: str, techniques: str, budget: dict) -> str:
+def task_prompt(key: str, spec_text: str, target: int, examples: str, techniques: str, budget: dict,
+                user_photos: int = 0) -> str:
     parts = [f"Build this building as a Brick Studio program. It will be saved as `{key}.js`.", "", "## What we know about it",
              spec_text, "", "## Targets",
              f"- about {target} pieces (a guide, not a hard limit: favour likeness and buildability)",
@@ -140,7 +141,11 @@ def task_prompt(key: str, spec_text: str, target: int, examples: str, techniques
         parts += ["", "## Working programs in the same language (for the idioms; don't copy their buildings)", examples]
     if techniques:
         parts += ["", "## LEGO building techniques retrieved from official manuals", techniques]
-    parts += ["", "Start by finding photos."]
+    if user_photos:
+        parts += ["", "## The visitor's photo",
+                  "The person who asked for this building attached the photo above. It is the main reference: match what "
+                  "it shows (the shape, the sides, where each part stands). Find more photos for what it does not show."]
+    parts += ["", "Start with the visitor's photo, then find more." if user_photos else "Start by finding photos."]
     return "\n".join(parts)
 
 
@@ -176,7 +181,7 @@ def _best(versions, target: int):
 
 
 def generate(name: str, client, out: Path, cfg: Config | None = None, spec_file: Path | None = None,
-             spec_sources: list = (), runner=None, photo_fetch=None) -> dict:
+             spec_sources: list = (), runner=None, photo_fetch=None, user_photos: list[Path] = ()) -> dict:
     cfg = cfg or Config()
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -209,9 +214,10 @@ def generate(name: str, client, out: Path, cfg: Config | None = None, spec_file:
     used = {"turns": 0, "renders": 0, "photos": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0}
     finished, finish_summary, stop = False, "", "unknown"
 
-    task = task_prompt(key, specmod.describe(spec), target, ex_text, tech_text, budget)
-    trace("llm_request", kind="task", text=task)
-    reply = session.send_user(task)
+    images = [_image(*load_photo(f)) for f in user_photos]
+    task = task_prompt(key, specmod.describe(spec), target, ex_text, tech_text, budget, len(images))
+    trace("llm_request", kind="task", text=task, user_photos=len(images))
+    reply = session.send_user(task, images) if images else session.send_user(task)
 
     while True:
         used["turns"] += 1

@@ -47,6 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--max-wall", type=float, default=float(os.environ.get("DESIGNER_MAX_WALL_S", "840")),
                    help="designer: seconds before it stops and keeps the best version (default 840, $DESIGNER_MAX_WALL_S)")
     g.add_argument("--no-photos", action="store_true", help="designer: no Wikimedia Commons photo search")
+    g.add_argument("--photo", type=Path, action="append", default=[],
+                   help="designer: a photo of the building from the user, the main reference (JPEG, PNG, GIF or WebP, under 5 MB)")
     g.add_argument("--no-web-search", action="store_true", help="designer: no web search server tool")
     g.add_argument("--client", choices=["anthropic", "vertex", "fake", "openai-compat", "student"], default=None,
                    help="the LLM (default: anthropic, or vertex when $CLAUDE_PROVIDER=vertex or only a GCP project is set; student for --engine brickspec). With brickspec, fake = FakeStudent "
@@ -161,11 +163,17 @@ def main_brickspec(a) -> int:
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
+    if a.photo and a.engine != "studio":
+        print("generator: --photo needs --engine studio (the designer is the agent that looks at photos)", file=sys.stderr)
+        return 2
     if a.engine == "brickspec":
         return main_brickspec(a)
     from .claude_client import make_designer_client, provider_from_env, web_search_tool
     a.client = a.client or provider_from_env()
     use_designer = a.engine == "studio" and (a.agent or "designer") == "designer" and a.client in ("anthropic", "vertex", "fake")
+    if a.photo and not use_designer:
+        print("generator: --photo needs the designer agent (engine studio, client anthropic, vertex or fake)", file=sys.stderr)
+        return 2
     if use_designer:
         if a.client == "fake":
             if not a.fake_script:
@@ -180,8 +188,8 @@ def main(argv=None) -> int:
                               max_wall_s=a.max_wall, photos=not a.no_photos, use_techniques=not a.no_techniques,
                               language_ref=a.language_ref)
         try:
-            s = designer.generate(a.name, client, a.out, cfg, spec_file=a.spec, spec_sources=_sources(a))
-        except FileNotFoundError as e:
+            s = designer.generate(a.name, client, a.out, cfg, spec_file=a.spec, spec_sources=_sources(a), user_photos=a.photo)
+        except (FileNotFoundError, ValueError) as e:
             print(f"generator: {e}", file=sys.stderr)
             return 2
         print(json.dumps({k: s.get(k) for k in ("key", "program", "agent", "best_version", "versions", "finished", "compiled",

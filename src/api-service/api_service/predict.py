@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import catalog, observability as obs, outputs, runner, settings
-from .schemas import AgentOptions, PredictRequest
+from .schemas import PHOTO_EXT, AgentOptions, PredictRequest, decode_photo
 
 log = logging.getLogger("brickedup.predict")
 
@@ -142,6 +142,12 @@ def run_generator(req: PredictRequest) -> Generated:
         cmd += ["--spec", str(spec)]
     elif settings.generator_lookup():
         cmd += ["--lookup", settings.generator_lookup()]
+    photo = None
+    if req.photo is not None:
+        kind, data = decode_photo(req.photo)
+        photo = out / f"photo.{PHOTO_EXT[kind]}"
+        photo.write_bytes(data)
+        cmd += ["--photo", str(photo)]
     if settings.generator_model():
         cmd += ["--model", settings.generator_model()]
     fake = settings.generator_fake_script()
@@ -156,7 +162,7 @@ def run_generator(req: PredictRequest) -> Generated:
     elif fake:
         # GENERATOR_FAKE_SCRIPT: the generator's scripted model instead of the Claude API, for tests and CI (no key, no cost)
         cmd += ["--client", "fake", "--fake-script", fake]
-    log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine})
+    log.info("generator start", extra={"event": "generator_start", "run_id": run_id, "engine": req.engine, "photo": photo is not None})
     try:
         # The generator is our own code and needs its Claude credentials (a Vertex project and Google credentials,
         # or ANTHROPIC_API_KEY), so it gets the full environment. The program it writes does not: it is compiled
@@ -164,6 +170,9 @@ def run_generator(req: PredictRequest) -> Generated:
         p = runner.run_command(cmd, settings.generator_timeout(), untrusted=False)
     except subprocess.TimeoutExpired as e:
         raise PredictError(504, f"generator timed out after {e.timeout:.0f} s") from e
+    finally:
+        if photo is not None:
+            photo.unlink(missing_ok=True)     # the visitor's photo is only for this run: never kept
     if p.returncode != 0:
         raise PredictError(502, {"error": f"generator exited with {p.returncode}", "log": (p.stdout + p.stderr)[-4000:]})
     return Generated(run_id, out, p.stdout + p.stderr)

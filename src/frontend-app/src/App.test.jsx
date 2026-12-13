@@ -11,6 +11,8 @@ vi.mock("./api.js", async importOriginal => ({
   ...(await importOriginal()),
   getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(), getLimits: vi.fn(),
 }));
+// jsdom cannot decode images: the photo arrives already shrunk.
+vi.mock("./photo.js", () => ({ shrinkPhoto: vi.fn().mockResolvedValue("data:image/jpeg;base64,AAAA") }));
 // WebGL is not available in jsdom: the viewer shows its message only, the player and scene builder are stubs.
 vi.mock("./components/Viewer.jsx", () => ({
   default: ({ message }) => <div data-testid="viewer">{message}</div>,
@@ -212,6 +214,19 @@ describe("App: generating a building", () => {
     expect(screen.getByText("The agent's program (.js)")).toHaveAttribute("download", "lowell-house.js");
     expect(screen.getByTestId("player")).toBeInTheDocument();
     expect(api.getFile).toHaveBeenCalledWith(generated().files.model);
+  });
+
+  it("sends the visitor's photo to Claude in Brick Studio, even when massing was picked", async () => {
+    generateOn();
+    api.generate.mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    const p = await panel();
+    await userEvent.selectOptions(p.getByLabelText("Engine"), "massing");
+    await userEvent.type(p.getByLabelText("Building name"), "Mather House");
+    await userEvent.upload(p.getByLabelText(/Your photo/), new File(["x"], "mather.jpg", { type: "image/jpeg" }));
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenCalledWith(
+      { name: "Mather House", engine: "studio", photo: "data:image/jpeg;base64,AAAA" }, expect.anything());
   });
 
   it("cancels: the job is aborted and no error is shown", async () => {
