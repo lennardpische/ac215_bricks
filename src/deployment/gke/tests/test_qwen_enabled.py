@@ -78,4 +78,6 @@ def test_qwen_gpu_and_adapter_are_config():
     (c,) = pod["containers"]
     assert c["resources"]["limits"] == {"nvidia.com/gpu": "1"}
     assert {e["name"]: e["value"] for e in c["env"]}["DTYPE"] == "fp16"
+    (dep,) = [r["inputs"] for r in registered({"brickedup-gke:qwenGpu": "true"}) if r["name"] == "qwen" and r["type"].endswith("Deployment")]
+    assert dep["spec"]["strategy"] == {"type": "Recreate"}
     assert {e["name"]: e["value"] for e in c["env"]}["ADAPTER_URI"] == "gs://b/data/models/R/adapter"
