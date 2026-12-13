@@ -1,5 +1,6 @@
 """gallery_assets.py WORK OUT_PUBLIC OUT_DATA: renders + photos in WORK -> web images in OUT_PUBLIC, entries in OUT_DATA (JSON)."""
-import json, sys
+import json
+import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 work, pub, data_out = map(Path, sys.argv[1:4]); pub.mkdir(parents=True, exist_ok=True)

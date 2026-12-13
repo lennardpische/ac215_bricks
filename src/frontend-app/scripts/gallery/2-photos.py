@@ -1,5 +1,8 @@
 """Lead photo of each landmark from Wikipedia, only when it is a free file on Wikimedia Commons; with its credit."""
-import json, re, sys, html
+import json
+import re
+import sys
+import html
 from pathlib import Path
 import httpx
 OUT = Path(sys.argv[1])
