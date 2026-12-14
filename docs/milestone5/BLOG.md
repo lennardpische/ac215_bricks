@@ -63,6 +63,11 @@ Everything built already is collected in the gallery, which is the quickest way 
 
 ![The gallery of built landmarks](screenshots/m5-05-gallery.png)
 
+Two smaller things are worth knowing.
+
+- **You can attach your own photo.** When Claude is the designer, the Any building panel takes a picture of the building and hands it to the designer as its main reference. The browser shrinks it to 1568 pixels on the long side and under 700 KB before anything is sent, and the API deletes it the moment the run ends, so your photo is never stored alongside the job.
+- **Your builds come back.** Every generation this browser has finished is listed in the sidebar, up to the last 20, and reopening one costs nothing, because the API keeps a gzipped copy of the files for seven days. A 2 MB model compresses to roughly 100 KB, which is what makes keeping them cheap.
+
 ## The Compiler, Our Source of Truth
 
 Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no randomness and no network calls, which means that giving it the same description twice produces byte-identical bricks every time.
@@ -77,11 +82,19 @@ When a design fails any of these checks, the AI receives the actual error report
 
 ## Two Designers, One Harness
 
-**Claude** is our expensive and highly capable designer. It writes a full program, examines rendered images of its own model, and then edits that program the way someone at a workbench would, correcting what is wrong and recompiling until the model genuinely resembles the building. Before any of that begins it looks the building up, gathering an outline from OpenStreetMap, a description from Wikipedia, and construction techniques retrieved from real LEGO instruction manuals. That last step is retrieval-augmented generation, which simply means that the AI writes with reference material open in front of it.
+**Claude** is our expensive and highly capable designer. It writes a full program, examines rendered images of its own model, and then edits that program the way someone at a workbench would, correcting what is wrong and recompiling until the model genuinely resembles the building. Before any of that begins it looks the building up, gathering an outline from OpenStreetMap, a description from Wikipedia, and construction techniques retrieved from real LEGO instruction manuals.
 
-**Our own model** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly 25 numbers describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
+**Our own model with RAG** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly 25 numbers describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
 
 That single design choice is what made a small model viable at all. Before fine-tuning, zero percent of its designs could actually be built. Afterwards, roughly two in three could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
+
+## RAG, or Writing With the Manuals Open
+
+Claude does not design from memory alone. We keep pages of real LEGO instruction booklets, captioned so that a page showing a technique becomes a short description of what it does and which parts it uses, and the designer searches them before it writes anything. That is retrieval-augmented generation.
+
+The search is hybrid, a keyword search and a vector search run side by side with their rankings fused. The two halves fail in different places, which is why we run both. Vector search matches meaning, so "overhang" finds a page about cantilevers with no words in common. Keyword search matches tokens, so a 1x6 plate finds exactly that, where an embedding puts the 1x4, the 1x6 and the 1x8 almost on top of each other. We fuse by rank rather than by score, because a cosine distance of 0.57 and a BM25 score of 8.7 do not live on the same scale.
+
+Qwen's grounding is simpler and works differently. It never sees the manual pages, but the real footprint polygon and the height come straight from OpenStreetMap into its prompt, so the thing a small model is worst at inventing is handed to it rather than guessed at. That is what the app means by Qwen + RAG.
 
 ## Data Pipeline
 
@@ -107,9 +120,11 @@ Rendering, as it happens, turned out to be a genuine problem in its own right. A
 The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**, which means that the entire stack can be rebuilt from scratch with a single command. We are also proud of the machinery around it.
 
 - **Background jobs on Redis**, so that any replica can answer for any job, which frees the API to scale beyond a single copy of itself.
+- **Scaling that we measured rather than assumed.** Scaling the frontend by hand carried it from two pods to four in about twenty seconds, and under a load test of 24 workers the API's own autoscaler went from one pod to four in roughly two and a half minutes, holding there while CPU settled between 75 and 90 percent of what it had asked for, and giving the pods back once the load stopped.
 - **Fair-use limits**, because a public website wired up to a paid model needs them. Each visitor gets a handful of free generations per day, with a shared ceiling above that to protect the budget.
 - **GPU serving**, with our fine-tuned model running inside the cluster, on an L4 GPU where quota allows and otherwise on CPU.
 - **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Every service has to hold at least 70% line coverage or the build fails.
+- **Monitoring on three layers.** Six log-based metrics feed a dashboard and five alert policies, which between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
 - **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then deploys the resulting model only if it clears a fixed quality bar *and* beats whichever model is already in production.
 
 ## What We Learned & Struggles
@@ -122,6 +137,12 @@ The whole system runs on **Google Kubernetes Engine**, defined as code with **Pu
 ## Our Impact
 
 BrickedUp takes something that previously required weeks of manual CAD work and reduces it to a few minutes of waiting. More interestingly, though, it demonstrates a pattern that generalises well beyond LEGO, which is to pair a generative model with a deterministic verifier, and then let that verifier serve as both the referee and the training signal. Anywhere there is a hard constraint that a model cannot be trusted to respect, whether that is code which must compile, a structure which must stand, or a schedule which must not overlap, the same division of labour applies. Let the model supply the taste, and let something boring and exact have the final word.
+
+## Acknowledgments
+
+Thanks to Pavlos Protopapas, the best person in the world for all his wonderful guidance and teaching throughout the class!! You had us cheesin' every step of the way!!
+
+Last but not least as well, a particular thanks to Alyssa Mia Taliotis, our amazing teaching fellow, for guidance at every milestone and for feedback that was consistently more useful than it was comfortable. A good deal of what ended up solid in this project began as something she pushed back on!! Thanks for being the goat!!!
 
 Scan the QR code at our booth, or open **https://8-232-61-217.sslip.io**, name a building, and build it.
 
