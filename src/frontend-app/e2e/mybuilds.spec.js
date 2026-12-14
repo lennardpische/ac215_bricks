@@ -12,8 +12,10 @@ const stored = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)
 
 // A real build from the API, dressed as the result of a generation called `name`.
 async function generated(request, name, key) {
-  const built = await (await request.post(`${API_URL}/api/v1/predict`,
-    { data: { engine: QUICK.engine, building: QUICK.building, target: QUICK.target } })).json();
+  const response = await request.post(`${API_URL}/api/v1/predict`,
+    { data: { engine: QUICK.engine, building: QUICK.building, target: QUICK.target } });
+  expect(response.status(), "the real build these tests reopen").toBe(200);
+  const built = await response.json();
   return { ...built, mode: "generate", name, key, program_source: "module.exports = {};\n",
            log: "x".repeat(5000), generator: { client: "fake", agent: "designer" },
            agent: { rounds: 2 }, brickspec: { tiers: [] } };
@@ -98,7 +100,8 @@ test("the newest build is first, and the same run is listed once", async ({ page
 
 test("a build the API no longer has says so instead of drawing nothing", async ({ page, request }) => {
   const real = await generated(request, "Old Build", "old-build");
-  // The same summary under a run the API never made: what a build looks like after its 7 days are up.
+  // The same summary under a run the API never made: what a build looks like once the API has neither its files
+  // nor the copy it keeps in Redis for 7 days.
   const gone = "v1-massing-gone-t100-v0";
   const files = Object.fromEntries(Object.entries(real.files).map(([kind, path]) => [kind, path.replace(real.run_id, gone)]));
   await page.addInitScript(([key, list]) => localStorage.setItem(key, JSON.stringify(list)),
@@ -129,6 +132,9 @@ test("the list shows who designed each build, a clean name, and at most the last
 
   const buttons = builds(page).getByRole("button");
   await expect(buttons).toHaveCount(20);
+  // The first 20 that can be reopened, in the order they were saved: the two above, then Build 2 to Build 19.
+  await expect(buttons.nth(19)).toContainText("Build 19");
+  await expect(builds(page)).not.toContainText("Build 20");
   await expect(buttons.nth(0)).toContainText("Washington Monument");
   await expect(buttons.nth(0)).not.toContainText("1:500");
   await expect(buttons.nth(0)).toContainText(`Qwen + RAG · ${real.score}/100 · 12,345 pieces · 3 h ago`);

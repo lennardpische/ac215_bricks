@@ -71,7 +71,7 @@ Two smaller things are worth knowing.
 
 ## The Compiler, Our Source of Truth
 
-Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no network calls, and no randomness that is not seeded from the description itself, which means that giving it the same description twice produces byte-identical bricks every time.
+Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no network calls, and no randomness that is not seeded from the description itself, which means that giving it the same description twice produces exactly the same bricks every time.
 
 It performs three jobs in sequence.
 
@@ -95,18 +95,18 @@ Claude does not design from memory alone. We keep the captioned pages of a real 
 
 The search is hybrid, a keyword search and a vector search run side by side with their rankings fused. The two halves fail in different places, which is why we run both. Vector search matches meaning, so "overhang" finds a page about cantilevers with no words in common. Keyword search matches tokens, so a 1x6 plate finds exactly that, where an embedding puts the 1x4, the 1x6 and the 1x8 almost on top of each other. We fuse by rank rather than by score, because a cosine distance of 0.57 and a BM25 score of 8.7 do not live on the same scale.
 
-Qwen's grounding is simpler and works differently. It never sees the manual pages, but the real footprint polygon and the height come straight from OpenStreetMap into its prompt, so the thing a small model is worst at inventing is handed to it rather than guessed at. That is what the app means by Qwen + RAG.
+Qwen's grounding is simpler and works differently. It never sees the manual pages, but the footprint polygon and the height come straight from OpenStreetMap into its prompt wherever OpenStreetMap has them, so the thing a small model is worst at inventing is handed to it rather than guessed at. That is what the app means by Qwen + RAG.
 
 ## Data Pipeline
 
 Because we had invented the output format ourselves, no dataset of "building name to LEGO design" existed anywhere, which meant that we had to manufacture one. We did so in four steps.
 
-- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost. We also collected Rebrickable's catalogue, for which parts and colours actually exist and can be ordered, and official sets from the LDraw Official Model Repository, for how professional designers place those parts.
-- **Paying the teacher for the answers.** Claude wrote the design for each one, a process known as distillation, which captures the judgment of a large model as training data for a small one.
+- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost. We also collected Rebrickable's catalogue and official sets from the LDraw Official Model Repository, as reference material that the training data does not yet draw on.
+- **Paying the teacher for the answers.** Claude wrote the designs for about three hundred of those buildings, a process known as distillation, which captures the judgment of a large model as training data for a small one.
 - **Augmenting to fill the gaps.** When one round's model collapsed into making every building a stepped tower, we found that only 30 of 1,880 rows used the rarer features at all, and generated new ones deliberately spread across them.
 - **Letting the compiler act as the filter.** Every training row was compiled and then discarded unless it built cleanly, so that the student never learns from an answer that does not work.
 
-We repeated this five times over, with each round addressing a failure that we had diagnosed in the round before it. Today the collecting, training, evaluating and gating run as a pipeline on Vertex AI.
+We repeated this five times over, with each round addressing a failure that we had diagnosed in the round before it. The collecting, training, evaluating and gating now also exist as a pipeline on Vertex AI, although the model we serve today was trained by a separate job on the dataset described above, and the pipeline has yet to produce a model that passes its own gate.
 
 ![The training pipeline, collect, preprocess, train, infer, evaluate, deploy gate](pipeline-diagram.svg)
 
@@ -123,14 +123,14 @@ The whole system runs on **Google Kubernetes Engine**, defined as code with **Pu
 - **Background jobs on Redis**, so that any replica can answer for any job, which frees the API to scale beyond a single copy of itself.
 - **Scaling that we measured rather than assumed.** Scaling the frontend by hand carried it from two pods to four in about twenty seconds, and under a load test of 24 workers the API's own autoscaler went from one pod to four in roughly two and a half minutes, holding there while CPU settled between 75 and 90 percent of what it had asked for, and giving the pods back once the load stopped. It was not painless, since 44 of the 172 requests sent during the test failed while every pod was saturated.
 - **Fair-use limits**, because a public website wired up to a paid model needs them. Each visitor gets a handful of free generations per day, with a shared ceiling above that to protect the budget.
-- **Model serving**, with our fine-tuned model running inside the cluster on CPU, and on a GPU whenever quota allows.
+- **Model serving**, with our fine-tuned model running inside the cluster on CPU. A GPU is one setting away, but our region had none free when we needed one.
 - **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Eight of our services have to hold at least 70 percent line coverage or the build fails.
-- **Monitoring on three layers.** Six log-based metrics feed two dashboards and five alert policies, which between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
+- **Monitoring on three layers.** Six log-based metrics, two dashboards and five alert policies between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
 - **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then promotes the resulting model only if it clears a fixed quality bar *and* is no worse than whichever model is already in production.
 
 ## What We Learned & Struggles
 
-- **The hardest problems were rarely the AI ones.** Cloud providers ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikimedia Commons began returning 403s to our cluster, leaving the designer with no reference photographs at all, until we put a contact URL in our User-Agent.
+- **The hardest problems were rarely the AI ones.** Our cloud region ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikimedia Commons began returning 403s to our cluster, leaving the designer with no reference photographs at all, until we put a contact URL in our User-Agent.
 - **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and on the next run the score moved from none of eight samples to all eight while the training loss stayed where it had been to three decimal places. That was the giveaway, because a model that had really changed would not have trained to the same loss.
 - **The boring component turned out to be the valuable one.** A strict, dumb, deterministic checker standing next to a creative and careless model is what turns a plausible picture into something real, and it is also what allowed us to grade every design objectively rather than asking another model for its opinion.
 - **The checkers, we learned, need checking too.**

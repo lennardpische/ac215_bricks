@@ -135,7 +135,7 @@ POST /api/v1/jobs {"name", "engine": "studio", "photo": "data:image/jpeg;base64,
   -> the photo is in neither the job the browser polls nor the record the API keeps
 ```
 
-The seven tests: the photo reaches the real designer and the build succeeds; the same run without a photo tells
+The seven tests: the photo is loaded by the real designer and the build succeeds; the same run without a photo tells
 the designer to find its own (the control); afterwards no file under `DATA_DIR` holds the picture under any name,
 and neither does the stored job record; it is also gone when the generator exits non-zero, and when it is killed
 on a timeout, which is the path the `finally` exists for; the generator itself refuses bytes that are not an image

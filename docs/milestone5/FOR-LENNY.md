@@ -44,6 +44,14 @@ score to equal the numbers in `src/gallery.json`. If the compiler changes that m
 - **`docs/system-diagram.svg` says "gate passes -> models/production -> qwen".** The live Qwen pod is pinned to
   `models/qwen15-r16-spec-v5-fix/adapter` in `stack.py`, so a promoted model does not reach it without a config
   change and a restart. The blog now says "promotes", not "deploys".
+- **The root `README.md` says Qwen + RAG is "prompted with techniques retrieved from LEGO manuals"** (lines 7 and 72).
+  It is not: `brickspec_agent.py` never calls the retriever, and Qwen's grounding is the OpenStreetMap footprint and
+  height. The blog says so, so the two documents currently disagree.
+- **`RETRAINING.md` and `THRESHOLDS.md` say a promoted model is what the `qwen` service loads.** Same pinned-adapter
+  point as the diagram above.
+- **Generate is not disabled while a photo is being shrunk.** A visitor who attaches a large photo and clicks
+  Generate at once sends the request without it (`GeneratePanel.jsx`, `pickPhoto` is asynchronous).
+- **`src/frontend-app/README.md` says `npm test` runs 90 unit and component tests.** It is 189 now.
 - **`src/deployment/monitoring/README.md` says four alert policies.** There are five files in `alerts/`. The blog
   says five.
 - **`docs/milestone5/screenshots/m5-05-gallery.png`** shows the gallery's own nav bar (Gallery, Build, Generate,

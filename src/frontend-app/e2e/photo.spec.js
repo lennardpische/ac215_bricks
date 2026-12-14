@@ -88,6 +88,7 @@ test("a photo already small enough is not enlarged", async ({ page }) => {
   await openApp(page);
   const panel = panelOf(page);
   await panel.getByLabel("Your photo").setInputFiles(await picture(page, 400, 800));
+  await expect(panel.getByAltText("Your photo of the building")).toBeVisible();     // the shrink is asynchronous
   await panel.getByLabel("Building name").fill("My House");
   await panel.getByRole("button", { name: "Generate" }).click();
   await expect.poll(() => sent.length).toBe(1);

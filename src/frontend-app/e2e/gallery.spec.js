@@ -1,6 +1,7 @@
 // Milestone 5: the gallery at /gallery. The page is static (src/gallery.json and the pictures in public/gallery/),
 // but opening a card is not: it asks the real API for the catalogue build and draws it. For the one card these
-// tests open, the numbers printed on it must be the numbers the compiler gives today.
+// tests open, the numbers printed on it must be the numbers the API's build has (compiled fresh on CI; on a laptop
+// with builds already in ./data/outputs it can be a cached one).
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { API_URL, drawnShare } from "./helpers.js";

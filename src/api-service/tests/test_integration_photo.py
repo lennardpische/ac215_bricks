@@ -10,8 +10,8 @@ The photo feature crosses two process boundaries, and its unit tests stop at eac
       -> GET /api/v1/jobs/{id} returns the build; the photo is in neither the job nor the result
 
 `test_v1.py` checks the API half with a Python stub in place of the generator; `test_designer.py` calls
-`designer.generate()` in-process with a photo path (and checks there that the image goes first in the message the
-model is sent). Nothing ran the two together, so a mismatch in how the file is handed over (the flag name, the
+`designer.generate()` in-process with a photo path, and the same file checks that the client sends an image before
+the text. Nothing ran the two together, so a mismatch in how the file is handed over (the flag name, the
 file being deleted before the agent read it) would pass both.
 
 What they do not show: that the picture arrives intact. The generator only looks at the first bytes, so a photo
@@ -112,7 +112,7 @@ def only_run():
     return run_dirs[0].name
 
 
-def test_a_photo_reaches_the_real_designer_and_the_build_succeeds(client):
+def test_a_photo_is_loaded_by_the_real_designer_and_the_build_succeeds(client):
     r = client.post("/api/v1/jobs", json={"name": NAME, "engine": "studio", "photo": PHOTO})
     assert r.status_code == 202, r.text
     done = finished(client, r.json()["id"])
@@ -173,7 +173,7 @@ def test_the_photo_is_deleted_when_the_generator_fails(tmp_path, monkeypatch):
 def test_the_photo_is_deleted_when_the_generator_times_out(client, monkeypatch):
     """The path the `finally` in run_generator is for: the generator is killed, an exception leaves the call, and the
     photo must not be left behind in a run folder nobody will look at again."""
-    monkeypatch.setenv("GENERATOR_TIMEOUT", "0.01")      # the CLI cannot even start in this
+    monkeypatch.setenv("GENERATOR_TIMEOUT", "0.01")      # the CLI is killed before it can do anything
     job_id = client.post("/api/v1/jobs", json={"name": NAME, "engine": "studio", "photo": PHOTO}).json()["id"]
     done = finished(client, job_id)
     assert done["status"] == "failed", json.dumps(done)[:2000]
@@ -195,7 +195,7 @@ def test_the_real_generator_refuses_a_file_that_is_not_an_image(client, monkeypa
     assert "generator exited with 2" in done["error"]["detail"]["error"]
     assert "not a JPEG, PNG, GIF or WebP image" in done["error"]["detail"]["log"]
     run_dir = settings.data_dir() / "generated" / only_run()
-    assert not list(run_dir.glob("*.js"))                # it stopped before the agent wrote anything
+    assert not list(run_dir.glob("*.js"))                # it stopped before the agent wrote a program
     assert [str(p) for p in settings.data_dir().rglob("*") if p.is_file() and not_an_image in p.read_bytes()] == []
 
 

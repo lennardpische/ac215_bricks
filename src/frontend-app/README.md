@@ -97,12 +97,12 @@ its lint job, and `npm run test:e2e` in its system job after `make up`.
 | `e2e/manual.spec.js` | the manual for a real build (Giza, 100 pieces): open it, the cover and its 3D view, the first step's parts, Go to the parts list, the Rebrickable CSV, back to the model |
 | `e2e/generate.spec.js` | generate with the jobs API faked (no LLM key): stages, the model in the viewer, Cancel, a failed job; and the real API's refusal when generate is off |
 | `e2e/gallery.spec.js` | the gallery: all 15 cards and their 45 pictures, a card opened (a real studio build of the Washington Monument, whose pieces and score must match the card), the photo and LEGO divider and where it cuts, the photo credit, closing, the `?b=` link, Build it step by step |
-| `e2e/photo.spec.js` | a visitor's photo: a real file shrunk in the browser to 1568 px and at most 700,000 characters, sent as engine studio even when Massing was chosen, and accepted by the real API; not enlarged; Remove; a file that is not an image; not sent to Qwen + RAG; and the real API's 422s for the wrong engine or a file that is not the image it claims |
+| `e2e/photo.spec.js` | a visitor's photo: a real file shrunk in the browser to 1568 px, sent as engine studio even when Massing was chosen, and passed by the real API's checks on the photo (where generate is off); not enlarged; Remove; a file that is not an image; not sent to Qwen + RAG; and the real API's 422s for the wrong engine or a file that is not the image it claims |
 | `e2e/mybuilds.spec.js` | Your builds: a finished generation is listed, survives a reload and opens again with no new build; newest first, each run once; who designed each, clean names and the 20-entry cap; a build the API no longer has; a broken list in the browser |
 
 They use a small massing build so that they are quick on a runner without a GPU (the gallery tests are the exception: they
 open its smallest studio model, 4,030 parts, because a studio build is what the gallery shows), and only fake what the real stack
-cannot do on demand (an API that is down, a failing compile, the jobs endpoints until they exist, an LLM).
+cannot do on demand (an API that is down, a failing compile, the jobs endpoints, since a real job needs an LLM).
 `E2E_BASE_URL` and `E2E_API_URL` point them at another deployment.
 
 ## Screenshots

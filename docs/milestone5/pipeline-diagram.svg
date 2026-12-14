@@ -59,8 +59,8 @@
   <path class="flow" d="M816 300 H754" marker-end="url(#a)"/>
 
   <rect class="box" x="312" y="252" width="190" height="96" fill="#e3ece6" stroke="#6f9470"/>
-  <text class="lbl" x="332" y="284">mark candidate</text>
-  <text class="sub" x="332" y="306">promoted only on a pass</text>
+  <text class="lbl" x="332" y="284">promote</text>
+  <text class="sub" x="332" y="306">only on a pass</text>
   <text class="img" x="332" y="328">ml-workflow:m3</text>
 
   <path class="flow" d="M564 300 H502" marker-end="url(#a)"/>
@@ -80,5 +80,5 @@
   <path class="flow" d="M911 348 V412" stroke-dasharray="4 4" opacity="0.6"/>
 
   <text class="note" x="60" y="548">The compiler runs inside preprocess and evaluate: it filters every training row, and grades every prediction.</text>
-  <text class="note" x="60" y="572">Nothing is deployed on a hunch: a model reaches production only by clearing the gate.</text>
+  <text class="note" x="60" y="572">Nothing is promoted on a hunch: a model must clear the gate and be no worse than the one already in production.</text>
 </svg>
