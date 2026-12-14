@@ -75,7 +75,7 @@
   <text class="sub" x="84" y="468">raw/ → processed/ → models/&lt;run&gt;/adapter → predictions/ → eval.json · the steps never talk directly; they pass files</text>
 
   <path class="flow" d="M155 226 V412" stroke-dasharray="4 4" opacity="0.6"/>
-  <path class="flow" d="M407 226 V412" stroke-dasharray="4 4" opacity="0.6"/>
+  <path class="flow" d="M407 226 V252 M407 348 V412" stroke-dasharray="4 4" opacity="0.6"/>
   <path class="flow" d="M659 226 V252" opacity="0"/>
   <path class="flow" d="M911 348 V412" stroke-dasharray="4 4" opacity="0.6"/>
 
