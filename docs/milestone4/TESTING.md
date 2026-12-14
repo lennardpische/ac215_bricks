@@ -10,7 +10,7 @@ them are given so they can be re-checked rather than taken on trust.
 | layer | what it is here | where it lives | how many |
 |---|---|---|---|
 | **unit** | one function or one route, with everything it depends on stubbed | `src/<service>/tests/` | 403 Python + 35 Vitest |
-| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 36 |
+| **integration** | two real components talking to each other, nothing stubbed between them | the same folders, marked `@pytest.mark.integration` | 41 |
 | **system** | the whole app as a user gets it: `make up`, then requests against the running stack | `.github/workflows/ci.yml` (`system` job), Playwright in `src/frontend-app` | see *System tests* |
 
 Unit tests are the bulk and should stay that way: they are fast, they pin behaviour precisely, and they fail with
@@ -43,8 +43,8 @@ below.
 | `frontend-app` | 35 (Vitest) | run inside the image build, so a failing test fails the build |
 | `model-training` | not run in CI | its suites need torch (multi-GB); they run in the model-training image |
 
-**440 Python tests** across the seven services in CI — 403 unit, 36 integration, 1 `e2e` — plus 35 Vitest in the
-frontend.
+**440 Python tests** across the seven services in CI at Milestone 4 — 403 unit, 36 integration, 1 `e2e` — plus 35 Vitest in the
+frontend. Milestone 5 added five integration tests (the visitor's photo, below), which makes 41.
 
 Re-count any row with:
 
@@ -54,7 +54,7 @@ cd src/<service> && uv run pytest --collect-only -q | tail -1
 
 ## Integration tests
 
-Four suites, 36 tests. No API keys and no GCS. No network either, except the very first run on a host: Chroma
+Five suites, 41 tests. No API keys and no GCS. No network either, except the very first run on a host: Chroma
 downloads the embedding model (~90 MB) on demand, and only the images bake it in — which is why the CI job
 caches it. Run them all with:
 
@@ -117,6 +117,28 @@ compile events — a stub writes a file and stops, so the trace is what distingu
 
 A side effect worth having: it proves the image carries what the generator needs to run at all — Node, the
 compiler, `js/ENCODING.md`, the massing examples — which no stub-based test can show.
+
+
+### `api-service` × the real generator × a visitor's photo — 5 tests (Milestone 5)
+
+`tests/test_integration_photo.py`. The photo upload crosses the same two process boundaries, and its unit tests
+stop at each one: `test_v1.py` checks the API half with a stub for the generator, `test_designer.py` calls the
+designer in-process with a file path. Nothing ran the two together, so a mismatch in the hand-over (the flag, the
+file extension, the photo being deleted before the agent read it) would have passed both.
+
+```
+POST /api/v1/jobs {"name", "engine": "studio", "photo": "data:image/jpeg;base64,..."}
+  -> api-service writes the photo into the run folder, spawns `brickedup-generator ... --photo <file>`
+       -> the designer agent puts the image first in its task message (its trace records `user_photos: 1`)
+  -> api-service deletes the photo, compiles the program with the studio engine
+  -> the photo is in neither the job the browser polls nor the record the API keeps
+```
+
+The five tests: the photo reaches the real designer and the build succeeds; the same run without a photo tells the
+designer to find its own (the control); the photo is gone from disk and from the job afterwards; it is also gone
+when the generator fails, since the delete is in a `finally`; and a PNG declared as a JPEG is refused with 422 before
+any subprocess starts. Each fails when the feature is broken: dropping `--photo` from the command fails two,
+removing the delete fails two, and keeping the photo in the job record fails one.
 
 ### `data-processor` × a real ChromaDB — 13 tests
 
@@ -195,6 +217,9 @@ Owned by Lenny (`system` job) and Elvin (Playwright); on `m4/lenny` and `m4/elvi
   the artefact URL in the response is fetchable;
 - Playwright against the running stack, when `npm run test:e2e` is defined.
 
+Milestone 5 added three Playwright specs for the features that shipped with unit tests only: `gallery.spec.js`,
+`photo.spec.js` and `mybuilds.spec.js` (18 tests; 40 in all). `src/frontend-app/README.md` lists what each checks.
+
 Run the same thing locally:
 
 ```bash
@@ -246,7 +271,7 @@ those are not installed. A machine without them still gets a green run; add `-rs
 
 That is a hazard as well as a convenience — a suite that skips proves nothing, and a green tick looks the same
 either way. It is why `.github/workflows/integration.yml` supplies every dependency and then **fails if any test
-skipped, or if the total is not 36**.
+skipped, or if the total is not 41**.
 
 ## A hazard worth knowing about
 
