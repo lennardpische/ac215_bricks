@@ -78,7 +78,7 @@
 
   <rect x="452" y="330" width="170" height="50" class="node"/>
   <circle cx="466" cy="348" r="3.5" fill="#9ca3af"/><text x="476" y="352" class="n">qwen</text>
-  <text x="466" y="370" class="s">1× L4 GPU · LoRA adapter</text>
+  <text x="466" y="370" class="s">on CPU · LoRA adapter</text>
 
   <text x="266" y="345" class="s">api scales 1-4 pods (HPA)</text>
   <text x="266" y="361" class="s">Workload Identity: no keys</text>
