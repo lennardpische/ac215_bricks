@@ -12,7 +12,10 @@ The photo feature crosses two process boundaries, and its unit tests stop at eac
 `test_v1.py` checks the API half with a Python stub in place of the generator; `test_designer.py` calls
 `designer.generate()` in-process with a photo path (and checks there that the image goes first in the message the
 model is sent). Nothing ran the two together, so a mismatch in how the file is handed over (the flag name, the
-bytes written, the file being deleted before the agent read it) would pass both.
+file being deleted before the agent read it) would pass both.
+
+What they do not show: that the picture arrives intact. The generator only looks at the first bytes, so a photo
+with the right header and a damaged body would pass every test here.
 
 What these tests can see of the agent is its trace: `user_photos` is the number of files it loaded as images
 before it sent the task. The picture itself is not in the trace, by design.
@@ -175,7 +178,7 @@ def test_the_photo_is_deleted_when_the_generator_times_out(client, monkeypatch):
     done = finished(client, job_id)
     assert done["status"] == "failed", json.dumps(done)[:2000]
     assert done["error"]["status"] == 504 and "timed out" in json.dumps(done["error"])
-    only_run()                                           # the run folder was made, so the photo was written into it
+    only_run()                                           # the run folder was made; run_generator writes the photo into it before it starts the CLI
     assert files_holding_the_photo() == []
 
 

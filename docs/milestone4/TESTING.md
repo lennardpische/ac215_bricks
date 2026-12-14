@@ -124,7 +124,8 @@ compiler, `js/ENCODING.md`, the massing examples — which no stub-based test ca
 `tests/test_integration_photo.py`. The photo upload crosses the same two process boundaries, and its unit tests
 stop at each one: `test_v1.py` checks the API half with a stub for the generator, `test_designer.py` calls the
 designer in-process with a file path. Nothing ran the two together, so a mismatch in the hand-over (the flag, the
-file extension, the photo being deleted before the agent read it) would have passed both.
+photo being deleted before the agent read it) would have passed both. They do not show that the picture arrives
+intact: the generator only looks at the first bytes.
 
 ```
 POST /api/v1/jobs {"name", "engine": "studio", "photo": "data:image/jpeg;base64,..."}

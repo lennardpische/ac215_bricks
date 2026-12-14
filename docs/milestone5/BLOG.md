@@ -48,7 +48,7 @@ A typical session proceeds as follows.
 
 ![The BrickedUp landing page](screenshots/m5-01-home.png)
 
-**2. Choose how it gets designed.** The catalogue panel serves landmarks instantly, while the panel beneath it takes any building name at all and asks which designer you would like, either Claude or our own fine-tuned Qwen with RAG, along with how many generations you have left for the day.
+**2. Choose how it gets designed.** The catalogue panel serves landmarks in seconds, while the panel beneath it takes any building name at all and asks which designer you would like, either Claude or our own fine-tuned Qwen with RAG, along with how many generations you have left for the day.
 
 ![The catalogue and generator panels, with the daily allowance](screenshots/m5-02-build-panel.png)
 
@@ -91,7 +91,7 @@ That single design choice is what made a small model viable at all. When we meas
 
 ## RAG, or Writing With the Manuals Open
 
-Claude does not design from memory alone. We keep the captioned pages of a real LEGO instruction booklet, 31 pages of the Fallingwater set, where each page showing a technique becomes a short description of what that technique does and which parts it uses, and the designer searches them before it writes anything. It is a small corpus, and it is enough, because what Claude needs from it is not breadth but the handful of ways real sets solve an arch or a slanted roof. That is retrieval-augmented generation.
+Claude does not design from memory alone. We keep the captioned pages of a real LEGO instruction booklet, 31 pages of the Fallingwater set, where each page showing a technique becomes a short description of what that technique does and which parts it uses, and the designer searches them before it writes anything. It is a small corpus, a demonstration rather than a library, and it is strongest on what that one set is built from, which is cantilevers and flat plates. That is retrieval-augmented generation.
 
 The search is hybrid, a keyword search and a vector search run side by side with their rankings fused. The two halves fail in different places, which is why we run both. Vector search matches meaning, so "overhang" finds a page about cantilevers with no words in common. Keyword search matches tokens, so a 1x6 plate finds exactly that, where an embedding puts the 1x4, the 1x6 and the 1x8 almost on top of each other. We fuse by rank rather than by score, because a cosine distance of 0.57 and a BM25 score of 8.7 do not live on the same scale.
 
@@ -101,12 +101,12 @@ Qwen's grounding is simpler and works differently. It never sees the manual page
 
 Because we had invented the output format ourselves, no dataset of "building name to LEGO design" existed anywhere, which meant that we had to manufacture one. We did so in four steps.
 
-- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost. The catalogue the compiler builds from comes from elsewhere again, from Rebrickable for which parts and colours actually exist and can be ordered, and from the LDraw Official Model Repository for how professional designers place those parts in real sets.
+- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost. We also collected Rebrickable's catalogue, for which parts and colours actually exist and can be ordered, and official sets from the LDraw Official Model Repository, for how professional designers place those parts.
 - **Paying the teacher for the answers.** Claude wrote the design for each one, a process known as distillation, which captures the judgment of a large model as training data for a small one.
 - **Augmenting to fill the gaps.** When one round's model collapsed into making every building a stepped tower, we found that only 30 of 1,880 rows used the rarer features at all, and generated new ones deliberately spread across them.
 - **Letting the compiler act as the filter.** Every training row was compiled and then discarded unless it built cleanly, so that the student never learns from an answer that does not work.
 
-We repeated this five times over, with each round addressing a failure that we had diagnosed in the round before it. Today that entire loop runs unattended as a pipeline.
+We repeated this five times over, with each round addressing a failure that we had diagnosed in the round before it. Today the collecting, training, evaluating and gating run as a pipeline on Vertex AI.
 
 ![The training pipeline, collect, preprocess, train, infer, evaluate, deploy gate](pipeline-diagram.svg)
 
@@ -121,17 +121,17 @@ Rendering, as it happens, turned out to be a genuine problem in its own right. A
 The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**, which means that the entire stack can be rebuilt with a single command once it has been set up. We are also proud of the machinery around it.
 
 - **Background jobs on Redis**, so that any replica can answer for any job, which frees the API to scale beyond a single copy of itself.
-- **Scaling that we measured rather than assumed.** Scaling the frontend by hand carried it from two pods to four in about twenty seconds, and under a load test of 24 workers the API's own autoscaler went from one pod to four in roughly two and a half minutes, holding there while CPU settled between 75 and 90 percent of what it had asked for, and giving the pods back once the load stopped.
+- **Scaling that we measured rather than assumed.** Scaling the frontend by hand carried it from two pods to four in about twenty seconds, and under a load test of 24 workers the API's own autoscaler went from one pod to four in roughly two and a half minutes, holding there while CPU settled between 75 and 90 percent of what it had asked for, and giving the pods back once the load stopped. It was not painless, since 44 of the 172 requests sent during the test failed while every pod was saturated.
 - **Fair-use limits**, because a public website wired up to a paid model needs them. Each visitor gets a handful of free generations per day, with a shared ceiling above that to protect the budget.
 - **Model serving**, with our fine-tuned model running inside the cluster on CPU, and on a GPU whenever quota allows.
-- **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Seven of our services have to hold at least 70 percent line coverage or the build fails.
+- **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Eight of our services have to hold at least 70 percent line coverage or the build fails.
 - **Monitoring on three layers.** Six log-based metrics feed two dashboards and five alert policies, which between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
-- **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then deploys the resulting model only if it clears a fixed quality bar *and* beats whichever model is already in production.
+- **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then promotes the resulting model only if it clears a fixed quality bar *and* is no worse than whichever model is already in production.
 
 ## What We Learned & Struggles
 
 - **The hardest problems were rarely the AI ones.** Cloud providers ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikimedia Commons began returning 403s to our cluster, leaving the designer with no reference photographs at all, until we put a contact URL in our User-Agent.
-- **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and the score moved from nothing to perfect while every other number stayed where it had been to three decimal places. That was the giveaway, because if the model had really changed, more than one number would have moved with it.
+- **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and on the next run the score moved from none of eight samples to all eight while the training loss stayed where it had been to three decimal places. That was the giveaway, because a model that had really changed would not have trained to the same loss.
 - **The boring component turned out to be the valuable one.** A strict, dumb, deterministic checker standing next to a creative and careless model is what turns a plausible picture into something real, and it is also what allowed us to grade every design objectively rather than asking another model for its opinion.
 - **The checkers, we learned, need checking too.**
 

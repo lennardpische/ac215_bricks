@@ -17,7 +17,7 @@
 
   <rect width="1200" height="640" fill="#f2f4f0"/>
   <text class="title" x="60" y="58">BrickedUp · the training pipeline</text>
-  <text class="note"  x="60" y="84">Six steps on Vertex AI Pipelines. Each runs as its own job, on its own machine, from its own container image.</text>
+  <text class="note"  x="60" y="84">Six steps and a promotion on Vertex AI Pipelines. Each runs as its own job, on its own machine, from its own container image.</text>
 
   <!-- row 1 -->
   <rect class="box" x="60"  y="130" width="190" height="96" fill="#e7efe7" stroke="#8fae90"/>
@@ -53,7 +53,7 @@
 
   <rect class="box" x="564" y="252" width="190" height="96" fill="#f6ecd9" stroke="#c9a65e"/>
   <text class="lbl" x="584" y="284">deploy gate</text>
-  <text class="sub" x="584" y="306">validity rate ≥ threshold?</text>
+  <text class="sub" x="584" y="306">validity and shape ≥ thresholds?</text>
   <text class="img" x="584" y="328">ml-workflow:m3</text>
 
   <path class="flow" d="M816 300 H754" marker-end="url(#a)"/>
