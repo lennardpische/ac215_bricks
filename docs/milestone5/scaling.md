@@ -1,8 +1,8 @@
 # Scaling on GKE
 
 Two demonstrations, both scripted in `src/deployment/gke/scaling-demo.sh`, which saves its output to
-`docs/milestone5/evidence/`. Screenshots come from the "BrickedUp app (GKE)" dashboard, "Running pods per workload"
-chart (`src/deployment/monitoring/dashboard-gke.json`).
+`docs/milestone5/evidence/`. The chart of the autoscaler run is plotted from that log (the pod count and CPU the
+HPA reported every 30 s).
 
 ## 1. Manual: `kubectl scale`
 
@@ -14,32 +14,16 @@ src/deployment/gke/scaling-demo.sh manual
 The frontend goes from 2 pods to 4 and back to 2. It is the frontend, not the API, because the API's replica
 count belongs to its HorizontalPodAutoscaler, which would put a hand-set count back within seconds.
 
-Result (13 Dec 2026, `evidence/scaling-manual.log`): 2 -> 4 pods in about 20 s (the two new pods landed on two new
-nodes), then back to 2.
+Result (14 Dec 2026, `evidence/scaling-hpa.log`): 16 workers for 7 minutes. CPU on the one pod jumped to 122% of
+its request; the HPA went 1 -> 2 -> 5 -> 7 -> 8 pods in about 2 minutes and held 8, the maximum, while CPU stayed
+at 63-87%, still somewhat above the 60% target. About 5.5 minutes after the load stopped (the stabilization
+window) the HPA removed the extra pods, 8 -> 6 -> 5 -> 1 within a minute. 195 requests succeeded and 7 failed;
+all 7 were requests sent in the first minute, while one pod was taking the whole load (they hit the client's 120 s
+timeout), and none failed after that. p50 latency fell from
+about 48 s on one pod to about 21 s on eight, close to the 20 s a single compile takes on an idle pod.
 
-## 2. Automatic: the HorizontalPodAutoscaler under load
-
-The API's HPA targets 60% of requested CPU. `loadtest.py` sends catalogue builds with `force: true`, so every
-request is a real compile (a cached answer would cost the pod nothing), and never calls the paid generator.
-
-```bash
-cd src/deployment/gke
-pulumi config set apiMaxReplicas 4 && pulumi up        # only once the jobs store is on Redis (below)
-cd ../../.. && src/deployment/gke/scaling-demo.sh hpa
-```
-
-What to expect: CPU climbs above the target within a minute, the HPA adds pods (Autopilot adds a node first if
-none has room, so the first new pod takes 1-3 minutes), latency falls back as they become ready; after the load
-stops, the HPA waits its 5-minute stabilization window and then removes the extra pods.
-
-**Prerequisite (met):** jobs and limits are in Redis, so any replica can answer for any job; the stack sets
-`apiMaxReplicas: 4`.
-
-Result (13 Dec 2026, `evidence/scaling-hpa.log`, chart `evidence/scaling-hpa.png`): 24 workers for 7 minutes.
-CPU jumped to 114% of the request on one pod; the HPA went 1 -> 2 -> 3 -> 4 pods within about 2.5 minutes and held
-4 while CPU settled at 75-90%. After the load stopped, CPU fell to about 20-30% and the HPA removed pods after its
-stabilization window: 4 -> 3 at about 13 min, 3 -> 2 at about 15 min (and to 1 later). 128 requests succeeded and 44
-failed (client-side timeouts and errors while all pods were saturated); p50 latency fell from about 45 s at the
-peak on one pod to about 12 s once 4 pods were serving.
+An earlier run, for comparison: on 13 Dec, with a maximum of 4 pods and 24 workers that all built the same two
+models, the HPA reached 4 pods but CPU stayed at 75-90% and 64 of 196 requests failed. The API's logs from a
+rerun showed 20 s compiles inside 110-325 s requests: most of the waiting was on the per-model lock, not for CPU, which is why each worker now builds its own model.
 
 ![api pods and CPU under load](evidence/scaling-hpa.png)

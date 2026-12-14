@@ -41,7 +41,8 @@ def run(base: str, workers: int, seconds: float, target: int, timeout: float) ->
         nonlocal errors
         n = 0
         while time.monotonic() < stop:
-            ok, dt = one(base, BUILDINGS[(i + n) % len(BUILDINGS)], target, timeout)
+            # target + i: each worker its own run id, so workers never queue on the API's per-run compile lock.
+            ok, dt = one(base, BUILDINGS[(i + n) % len(BUILDINGS)], target + i, timeout)
             n += 1
             with lock:
                 if ok:

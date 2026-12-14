@@ -11,7 +11,7 @@ The stack is in `stack.py` (`__main__.py` only imports it). It has not been appl
 | Public entry | reserved global IP, host `<ip>.sslip.io` (or config `host`), Google-managed certificate, http->https redirect, one Ingress: `/api` -> api, `/` -> frontend, health checks on `/health` and `/healthz` | written |
 | Qwen | `src/model-deploy` on CPU (4 vCPU / 16 GiB, ~$0.2/h; the project's GPU quota is 0), only when config `qwenImage` is set; the API then gets `QWEN_URL` and offers engine `brickspec` ("Qwen + RAG") | written, off |
 
-The API scales from 1 to 4 replicas (`apiMaxReplicas: 4`): generate jobs and the daily limits live in the `redis`
+The API scales from 1 to 8 replicas (`apiMaxReplicas: 8`): generate jobs and the daily limits live in the `redis`
 pod (`REDIS_URL`), so any replica answers for any job (docs/milestone5/JOBS-AND-LIMITS.md).
 
 | File | What |
