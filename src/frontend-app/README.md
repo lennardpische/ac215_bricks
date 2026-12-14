@@ -57,7 +57,7 @@ npm run dev         # http://localhost:3000
 cd src/frontend-app
 npm run lint                         # ESLint: recommended rules, React, rules of hooks; any warning fails
 npm test                             # 90 unit and component tests, Vitest; no browser or GPU needed
-npm run test:e2e                     # 40 system tests, Playwright, against the running app (make up first)
+npm run test:e2e                     # 41 system tests, Playwright, against the running app (make up first)
 ```
 
 The first time, Playwright needs its browser: `npx playwright install chromium`. `make test` from the repo root runs
@@ -96,9 +96,9 @@ its lint job, and `npm run test:e2e` in its system job after `make up`.
 | `e2e/errors.spec.js` | API down then Retry, an unknown building (link, and the real API's 404), a failed compile's log, a slow build's progress |
 | `e2e/manual.spec.js` | the manual for a real build (Giza, 100 pieces): open it, the cover and its 3D view, the first step's parts, Go to the parts list, the Rebrickable CSV, back to the model |
 | `e2e/generate.spec.js` | generate with the jobs API faked (no LLM key): stages, the model in the viewer, Cancel, a failed job; and the real API's refusal when generate is off |
-| `e2e/gallery.spec.js` | the gallery: all 15 cards and their 45 pictures, a card opened (a real studio build of the Washington Monument, whose pieces and score must match the card), the photo and LEGO divider, the photo credit, closing, the `?b=` link, Build it step by step |
-| `e2e/photo.spec.js` | a visitor's photo: a real file shrunk in the browser to 1568 px and under 700 KB, sent as engine studio; not enlarged; Remove; a file that is not an image; not sent to Qwen + RAG; and the real API's 422s for the wrong engine or a file that is not the image it claims |
-| `e2e/mybuilds.spec.js` | Your builds: a finished generation is listed, survives a reload and opens again with no new build; newest first, each run once; a build the API no longer has; a broken list in the browser |
+| `e2e/gallery.spec.js` | the gallery: all 15 cards and their 45 pictures, a card opened (a real studio build of the Washington Monument, whose pieces and score must match the card), the photo and LEGO divider and where it cuts, the photo credit, closing, the `?b=` link, Build it step by step |
+| `e2e/photo.spec.js` | a visitor's photo: a real file shrunk in the browser to 1568 px and at most 700,000 characters, sent as engine studio even when Massing was chosen, and accepted by the real API; not enlarged; Remove; a file that is not an image; not sent to Qwen + RAG; and the real API's 422s for the wrong engine or a file that is not the image it claims |
+| `e2e/mybuilds.spec.js` | Your builds: a finished generation is listed, survives a reload and opens again with no new build; newest first, each run once; who designed each, clean names and the 20-entry cap; a build the API no longer has; a broken list in the browser |
 
 They use a small massing build so that they are quick on a runner without a GPU (the gallery tests are the exception: they
 open its smallest studio model, 4,030 parts, because a studio build is what the gallery shows), and only fake what the real stack

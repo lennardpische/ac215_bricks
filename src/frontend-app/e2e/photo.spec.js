@@ -1,5 +1,5 @@
 // Milestone 5: a visitor's photo for Claude's designer. The browser does real work here before anything is sent
-// (photo.js shrinks the picture to 1568 px and under 700 KB), so these tests pick a real file in a real browser and
+// (photo.js shrinks the picture to 1568 px and a data URL of at most 700,000 characters), so these tests pick a real file in a real browser and
 // look at what goes out. The job itself is faked with page.route, as in generate.spec.js: no LLM key is needed.
 // The last tests post to the real API, to check that it holds the browser to the same rules.
 import { expect, test } from "@playwright/test";
@@ -22,7 +22,7 @@ async function captureJobs(page) {
   return sent;
 }
 
-// A picture drawn in the page and encoded as a PNG file, the way a phone photo arrives: bigger than Claude reads.
+// A picture drawn in the page and encoded as a PNG file. Like a phone photo it can be bigger than Claude reads.
 // Stripes and a gradient, so the JPEG is not a few bytes of flat colour.
 async function picture(page, width, height) {
   const base64 = await page.evaluate(([w, h]) => {
@@ -47,13 +47,14 @@ const sizeOf = (page, url) => page.evaluate(src => new Promise((resolve, reject)
   img.src = src;
 }), url);
 
-test("a chosen photo is shrunk in the browser and sent to Claude's designer as engine studio", async ({ page }) => {
+test("a chosen photo is shrunk in the browser and sent to Claude's designer as engine studio", async ({ page, request }) => {
   await generateOn(page);
   const sent = await captureJobs(page);
   await openApp(page);
   const panel = panelOf(page);
   await expect(panel.getByLabel("Your photo")).toBeVisible();
-  await expect(panel.getByLabel("Engine")).toBeVisible();
+  // Start from the other engine, so that "studio" below is the photo's doing and not the default.
+  await panel.getByLabel("Engine").selectOption("massing");
 
   await panel.getByLabel("Your photo").setInputFiles(await picture(page, 3136, 2000));
   await expect(panel.getByAltText("Your photo of the building")).toBeVisible();
@@ -71,6 +72,14 @@ test("a chosen photo is shrunk in the browser and sent to Claude's designer as e
   expect(body.photo.length).toBeLessThanOrEqual(MAX_CHARS);
   // 3136 x 2000 is exactly twice the limit on its long side: same shape, half the size.
   expect(await sizeOf(page, body.photo)).toEqual([MAX_SIDE, 1000]);
+
+  // What the browser made is what the real API takes: the same body gets past its checks on the photo. With
+  // generate off (CI) that means 501, not 422. Not sent where generate is on: it would start a paid build.
+  const models = await (await request.get(`${API_URL}/api/v1/models`)).json();
+  if (!models.modes.generate) {
+    const r = await request.post(JOBS, { data: body });
+    expect(r.status(), JSON.stringify(await r.json())).toBe(501);
+  }
 });
 
 test("a photo already small enough is not enlarged", async ({ page }) => {
@@ -113,15 +122,22 @@ test("a file that is not an image is refused with a message, and nothing is atta
   await expect(panel.getByRole("alert")).toHaveText("That file is not an image.");
   await expect(panel.getByAltText("Your photo of the building")).toHaveCount(0);
 
-  // A file that says it is an image but is not one: the browser cannot decode it.
-  await panel.getByLabel("Your photo").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
-  await expect(panel.getByRole("alert")).toHaveText("This browser cannot read that image. Try a JPEG or PNG.");
-
   // A good photo after that clears the message.
   await panel.getByLabel("Your photo").setInputFiles(await picture(page, 800, 600));
   await expect(panel.getByAltText("Your photo of the building")).toBeVisible();
   await expect(panel.getByRole("alert")).toHaveCount(0);
-  expect(sent).toHaveLength(0);
+  await panel.getByRole("button", { name: "Remove" }).click();
+
+  // A file that says it is an image but is not one: the browser cannot decode it.
+  await panel.getByLabel("Your photo").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await expect(panel.getByRole("alert")).toHaveText("This browser cannot read that image. Try a JPEG or PNG.");
+  await expect(panel.getByAltText("Your photo of the building")).toHaveCount(0);
+
+  // And the refused file really is not attached: the request that follows has no photo in it.
+  await panel.getByLabel("Building name").fill("My House");
+  await panel.getByRole("button", { name: "Generate" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toEqual({ name: "My House", engine: "studio", mode: "generate" });
 });
 
 test("Qwen + RAG reads text only: the photo field goes, and a photo already chosen is not sent", async ({ page }) => {

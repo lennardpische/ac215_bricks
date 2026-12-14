@@ -31,7 +31,7 @@ env:
   CHROMA_HOST: localhost
   # docker-compose.yml publishes chromadb as ${CHROMA_PORT:-8001}:8000, so this sets both sides at once.
   CHROMA_PORT: "8001"
-  EXPECTED_TESTS: "41"
+  EXPECTED_TESTS: "43"
 
 jobs:
   integration:

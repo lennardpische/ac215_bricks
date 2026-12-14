@@ -15,7 +15,8 @@ async function generated(request, name, key) {
   const built = await (await request.post(`${API_URL}/api/v1/predict`,
     { data: { engine: QUICK.engine, building: QUICK.building, target: QUICK.target } })).json();
   return { ...built, mode: "generate", name, key, program_source: "module.exports = {};\n",
-           log: "x".repeat(5000), generator: { client: "fake", agent: "designer" } };
+           log: "x".repeat(5000), generator: { client: "fake", agent: "designer" },
+           agent: { rounds: 2 }, brickspec: { tiers: [] } };
 }
 
 // Every request that would start a build or a generation, to show that reopening makes none.
@@ -53,10 +54,10 @@ test("a finished generation is listed, survives a reload, and opens again withou
   await generate(page, result);
 
   const entry = builds(page).getByRole("button", { name: /Lowell House/ });
-  await expect(entry).toContainText(`Claude · ${result.score}/100 · ${result.pieces.toLocaleString()} pieces · just now`);
+  await expect(entry).toContainText(`Claude · ${result.score}/100 · ${result.pieces.toLocaleString("en-US")} pieces · just now`);
   await expect(builds(page).getByText("Kept in this browser; open one again without waiting.")).toBeVisible();
 
-  // Only the summary is kept: enough to reopen it, without the log or the generator's details.
+  // The summary is kept, enough to reopen it, without the log or the generator's details (buildHistory.js DROP).
   const kept = await stored(page);
   expect(kept).toHaveLength(1);
   expect(kept[0]).toMatchObject({ run_id: result.run_id, name: "Lowell House", files: result.files });
@@ -78,7 +79,7 @@ test("a finished generation is listed, survives a reload, and opens again withou
   await expect.poll(() => drawnShare(page), { message: "the reopened model is drawn" }).toBeGreaterThan(0.01);
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(started, "reopening a build must not build or generate anything").toEqual([]);
-  expect(await stored(page)).toHaveLength(1);       // opening it again does not add it twice
+  expect(await stored(page)).toHaveLength(1);       // opening a saved build is not a new entry
 });
 
 test("the newest build is first, and the same run is listed once", async ({ page, request }) => {
@@ -111,6 +112,30 @@ test("a build the API no longer has says so instead of drawing nothing", async (
   await expect(page.getByRole("alert")).toContainText("Can't open this build (the API keeps builds for 7 days)");
   await expect(page.locator(".viewer")).toHaveAttribute("data-steps", "");
   expect(started).toEqual([]);
+});
+
+test("the list shows who designed each build, a clean name, and at most the last 20", async ({ page, request }) => {
+  const real = await generated(request, "Any", "any");
+  const entry = (i, over) => ({ ...real, run_id: `${real.run_id}-${i}`, name: `Build ${i}`, savedAt: Date.now() - i * 60_000, ...over });
+  const list = [
+    entry(0, { name: "Washington Monument 1:500", engine: "brickspec", pieces: 12345, savedAt: Date.now() - 3 * 3600_000 }),
+    entry(1, { name: "Lowell House", engine: "studio", savedAt: Date.now() - 5 * 60_000 }),
+    { ...real, name: "No run id", run_id: undefined },             // cannot be reopened: left out
+    { ...real, name: "No model file", run_id: "x", files: {} },
+    ...Array.from({ length: 25 }, (_, i) => entry(i + 2)),
+  ];
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [BUILDS_KEY, list]);
+  await openApp(page);
+
+  const buttons = builds(page).getByRole("button");
+  await expect(buttons).toHaveCount(20);
+  await expect(buttons.nth(0)).toContainText("Washington Monument");
+  await expect(buttons.nth(0)).not.toContainText("1:500");
+  await expect(buttons.nth(0)).toContainText(`Qwen + RAG · ${real.score}/100 · 12,345 pieces · 3 h ago`);
+  await expect(buttons.nth(1)).toContainText(`Claude · ${real.score}/100`);
+  await expect(buttons.nth(1)).toContainText("5 min ago");
+  await expect(builds(page)).not.toContainText("No run id");
+  await expect(builds(page)).not.toContainText("No model file");
 });
 
 test("a list that is not valid is ignored, not a crash", async ({ page }) => {

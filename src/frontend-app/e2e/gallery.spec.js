@@ -1,6 +1,6 @@
 // Milestone 5: the gallery at /gallery. The page is static (src/gallery.json and the pictures in public/gallery/),
-// but opening a card is not: it asks the real API for the catalogue build and draws it, so these tests also check
-// that the numbers printed on the cards are the numbers the compiler gives today.
+// but opening a card is not: it asks the real API for the catalogue build and draws it. For the one card these
+// tests open, the numbers printed on it must be the numbers the compiler gives today.
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { API_URL, drawnShare } from "./helpers.js";
@@ -27,6 +27,10 @@ test("the home page leads to the gallery, which lists every landmark", async ({ 
     await expect(cards.nth(i)).toContainText(`${entry.city} · ${pieces(entry.pieces)} pieces`);
   }
   await expect(dialog(page)).toHaveCount(0);
+  // The card pictures really load in the page, from the address the page itself asks for.
+  const first = cards.first().locator("img");
+  await expect(first).toHaveAttribute("src", `/gallery/${GALLERY[0].key}-card.webp`);
+  await expect.poll(() => first.evaluate(el => el.complete && el.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("every picture the gallery uses is served by the frontend image", async ({ request }) => {
@@ -43,6 +47,7 @@ test("every picture the gallery uses is served by the frontend image", async ({ 
 });
 
 test("opening a card builds the landmark on the real API and draws it in 3D", async ({ page }) => {
+  test.slow();      // the first studio compile in the suite (the other specs build a 100-piece massing model)
   await page.goto("/gallery");
   const predicted = page.waitForResponse(isPredict);
   await page.locator(".gallery-card", { hasText: SMALL.title }).click();
@@ -80,7 +85,11 @@ test("the divider wipes between the real photo and the LEGO render, and the phot
   expect(before).toContain("inset");
   await compare.getByRole("slider").fill("20");
   await expect(compare).toHaveAttribute("style", /--at:\s*20%/);
-  expect(await clip()).not.toBe(before);                  // the LEGO picture really is cut at the divider
+  expect(await clip()).not.toBe(before);
+  expect(await clip()).toMatch(/inset\(0(px)? 80% 0(px)? 0(px)?\)/);     // cut at the divider: 80% hidden on the right
+  // and the yellow line stands at the same place, a fifth of the way across
+  expect(await compare.evaluate(el => parseFloat(getComputedStyle(el.querySelector(".compare-line")).left) / el.clientWidth))
+    .toBeCloseTo(0.2, 2);
   await compare.getByRole("slider").press("ArrowRight");   // the arrow keys move it too
   await expect(compare).toHaveAttribute("style", /--at:\s*21%/);
 
@@ -109,6 +118,7 @@ test("the card closes with Escape or the button, and the address follows", async
 });
 
 test("Build it step by step opens the builder on that landmark", async ({ page }) => {
+  test.slow();      // a studio build, a few MB of model and the draw; cold if this test runs on its own
   await page.goto(`/gallery?b=${SMALL.key}`);
   const link = dialog(page).getByRole("link", { name: "Build it step by step" });
   await expect(link).toHaveAttribute("href", `/build?engine=studio&building=${SMALL.key}`);
@@ -116,7 +126,7 @@ test("Build it step by step opens the builder on that landmark", async ({ page }
 
   await expect(page).toHaveURL(new RegExp(`/build\\?engine=studio&building=${SMALL.key}`));
   await expect(page.getByText("API online")).toBeVisible();
-  await expect(page.getByRole("heading", { name: SMALL.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: SMALL.title })).toBeVisible({ timeout: 90_000 });
   const form = page.getByRole("form", { name: "Build from the catalogue" });
   await expect(form.getByLabel("Engine")).toHaveValue("studio");
   await expect(form.getByLabel("Landmark")).toHaveValue(SMALL.key);
