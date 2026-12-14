@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640"
+     font-family="Inter, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d8a7e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .box   { rx: 10; stroke-width: 1.6; }
+      .lbl   { font-size: 16px; font-weight: 600; fill: #223123; }
+      .sub   { font-size: 12.5px; fill: #5d6b5e; }
+      .img   { font-size: 11.5px; fill: #7d8a7e; font-style: italic; }
+      .flow  { stroke: #7d8a7e; stroke-width: 2; fill: none; }
+      .title { font-size: 22px; font-weight: 700; fill: #223123; font-family: Georgia, serif; }
+      .note  { font-size: 12.5px; fill: #5d6b5e; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="640" fill="#f2f4f0"/>
+  <text class="title" x="60" y="58">BrickedUp · the training pipeline</text>
+  <text class="note"  x="60" y="84">Six steps on Vertex AI Pipelines. Each runs as its own job, on its own machine, from its own container image.</text>
+
+  <!-- row 1 -->
+  <rect class="box" x="60"  y="130" width="190" height="96" fill="#e7efe7" stroke="#8fae90"/>
+  <text class="lbl" x="80" y="162">collect</text>
+  <text class="sub" x="80" y="184">OpenStreetMap + Wikipedia</text>
+  <text class="img" x="80" y="206">data-collector:m3</text>
+
+  <rect class="box" x="312" y="130" width="190" height="96" fill="#e7efe7" stroke="#8fae90"/>
+  <text class="lbl" x="332" y="162">preprocess</text>
+  <text class="sub" x="332" y="184">build + compiler-filter</text>
+  <text class="img" x="332" y="206">model-training:m3</text>
+
+  <rect class="box" x="564" y="130" width="190" height="96" fill="#dfeadf" stroke="#6f9470"/>
+  <text class="lbl" x="584" y="162">train</text>
+  <text class="sub" x="584" y="184">LoRA on one L4 GPU</text>
+  <text class="img" x="584" y="206">model-training:m3</text>
+
+  <rect class="box" x="816" y="130" width="190" height="96" fill="#dfeadf" stroke="#6f9470"/>
+  <text class="lbl" x="836" y="162">infer</text>
+  <text class="sub" x="836" y="184">predict the test split</text>
+  <text class="img" x="836" y="206">model-training:m3</text>
+
+  <path class="flow" d="M250 178 H312" marker-end="url(#a)"/>
+  <path class="flow" d="M502 178 H564" marker-end="url(#a)"/>
+  <path class="flow" d="M754 178 H816" marker-end="url(#a)"/>
+  <path class="flow" d="M1006 178 H1060 V300 H1006" marker-end="url(#a)"/>
+
+  <!-- row 2 -->
+  <rect class="box" x="816" y="252" width="190" height="96" fill="#e7efe7" stroke="#8fae90"/>
+  <text class="lbl" x="836" y="284">evaluate</text>
+  <text class="sub" x="836" y="306">compile every prediction</text>
+  <text class="img" x="836" y="328">model-evaluation:m3</text>
+
+  <rect class="box" x="564" y="252" width="190" height="96" fill="#f6ecd9" stroke="#c9a65e"/>
+  <text class="lbl" x="584" y="284">deploy gate</text>
+  <text class="sub" x="584" y="306">validity rate ≥ threshold?</text>
+  <text class="img" x="584" y="328">ml-workflow:m3</text>
+
+  <path class="flow" d="M816 300 H754" marker-end="url(#a)"/>
+
+  <rect class="box" x="312" y="252" width="190" height="96" fill="#e3ece6" stroke="#6f9470"/>
+  <text class="lbl" x="332" y="284">mark candidate</text>
+  <text class="sub" x="332" y="306">promoted only on a pass</text>
+  <text class="img" x="332" y="328">ml-workflow:m3</text>
+
+  <path class="flow" d="M564 300 H502" marker-end="url(#a)"/>
+  <text class="sub" x="512" y="290" fill="#3f6b45">pass</text>
+
+  <path class="flow" d="M659 348 V382" stroke-dasharray="5 5" marker-end="url(#a)"/>
+  <text class="sub" x="672" y="378" fill="#a0742a">fail → nothing is promoted</text>
+
+  <!-- the shared bucket -->
+  <rect x="60" y="412" width="946" height="84" rx="10" fill="#eceee9" stroke="#b9c2b8" stroke-dasharray="6 5"/>
+  <text class="lbl" x="84" y="444">Shared Cloud Storage bucket, mounted at /gcs</text>
+  <text class="sub" x="84" y="468">raw/ → processed/ → models/&lt;run&gt;/adapter → predictions/ → eval.json · the steps never talk directly; they pass files</text>
+
+  <path class="flow" d="M155 226 V412" stroke-dasharray="4 4" opacity="0.6"/>
+  <path class="flow" d="M407 226 V412" stroke-dasharray="4 4" opacity="0.6"/>
+  <path class="flow" d="M659 226 V252" opacity="0"/>
+  <path class="flow" d="M911 348 V412" stroke-dasharray="4 4" opacity="0.6"/>
+
+  <text class="note" x="60" y="548">The compiler runs inside preprocess and evaluate: it filters every training row, and grades every prediction.</text>
+  <text class="note" x="60" y="572">Nothing is deployed on a hunch: a model reaches production only by clearing the gate.</text>
+</svg>
