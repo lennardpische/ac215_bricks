@@ -87,7 +87,7 @@ When a design fails any of these checks, the AI receives the actual error report
 
 **Our own model with RAG** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly twenty values describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
 
-That single design choice is what made a small model viable at all. Before fine-tuning, zero percent of its designs could actually be built. Afterwards, more than nine in ten could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
+That single design choice is what made a small model viable at all. When we measured this on a smaller version of the same model, zero percent of its designs could actually be built before fine-tuning, and afterwards more than nine in ten could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
 
 ## RAG, or Writing With the Manuals Open
 
