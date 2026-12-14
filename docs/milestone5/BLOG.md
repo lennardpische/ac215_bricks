@@ -74,7 +74,7 @@ Somewhat counterintuitively, the compiler is the component we trust the most, an
 
 It performs three jobs in sequence.
 
-- **Tiling the shape with real parts.** Where the description says that a volume belongs here and a dome belongs there, the compiler selects actual catalogue pieces, a 2×4 brick or a 1×6 plate, to fill the space.
+- **Tiling the shape with real parts.** Where the description says that a volume belongs here and a dome belongs there, the compiler selects actual catalogue pieces, a 2x4 brick or a 1x6 plate, to fill the space.
 - **Validating the result.** It checks for collisions, unsupported parts, anything disconnected from the ground, and joints resting on less than a third of their own footprint.
 - **Planning the manual.** It decides which bricks belong in which step, and groups those steps into named sections.
 
@@ -100,7 +100,7 @@ Qwen's grounding is simpler and works differently. It never sees the manual page
 
 Because we had invented the output format ourselves, no dataset of "building name to LEGO design" existed anywhere, which meant that we had to manufacture one. We did so in four steps.
 
-- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost.
+- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost. The catalogue the compiler builds from comes from elsewhere again, from Rebrickable for which parts and colours actually exist and can be ordered, and from the LDraw Official Model Repository for how professional designers place those parts in real sets.
 - **Paying the teacher for the answers.** Claude wrote the design for each one, a process known as distillation, which captures the judgment of a large model as training data for a small one.
 - **Augmenting to fill the gaps.** When one round's model collapsed into making every building a stepped tower, we found that only 30 of 1,880 rows used the rarer features at all, and generated new ones deliberately spread across them.
 - **Letting the compiler act as the filter.** Every training row was compiled and then discarded unless it built cleanly, so that the student never learns from an answer that does not work.
