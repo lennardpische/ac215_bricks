@@ -1,5 +1,8 @@
 """Pydantic request and response models for /api/v1. Their examples are what /docs (OpenAPI) shows."""
 
+import base64
+import binascii
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -7,6 +10,30 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Engine = Literal["massing", "studio", "brickspec"]
 Mode = Literal["catalogue", "program", "generate"]
 Generator = Literal["claude", "qwen-rag"]
+
+# A photo the visitor attaches: the formats Claude reads, under its 5 MB limit for one image. The whole request must
+# still fit MAX_BODY_BYTES (1 MB by default), so the frontend shrinks photos to 1568 px and under about 700 KB first.
+PHOTO_MAX_BYTES = 5 * 1024 * 1024
+PHOTO_TYPES = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",), "image/gif": (b"GIF87a", b"GIF89a"),
+               "image/webp": (b"RIFF",)}
+PHOTO_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
+_DATA_URL = re.compile(r"^data:(image/[a-z]+);base64,(.*)$", re.S)
+
+
+def decode_photo(data_url: str) -> tuple[str, bytes]:
+    """(media type, bytes) of a `data:image/...;base64,...` photo; ValueError when it is not a usable image."""
+    m = _DATA_URL.match(data_url)
+    if not m or m.group(1) not in PHOTO_TYPES:
+        raise ValueError("`photo` must be a data URL of a JPEG, PNG, GIF or WebP image (data:image/jpeg;base64,...)")
+    try:
+        data = base64.b64decode(m.group(2), validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise ValueError("`photo` is not valid base64") from e
+    if len(data) > PHOTO_MAX_BYTES:
+        raise ValueError(f"`photo` is {len(data) / 1e6:.1f} MB; the limit is 5 MB")
+    if not data.startswith(PHOTO_TYPES[m.group(1)]) or (m.group(1) == "image/webp" and data[8:12] != b"WEBP"):
+        raise ValueError(f"`photo` says {m.group(1)} but its bytes are not that kind of image")
+    return m.group(1), data
 
 STEPPED_TOWER = """module.exports = (api) => {
   const { prism, union, rect } = api.primitives;
@@ -64,6 +91,10 @@ class PredictRequest(BaseModel):
     generator: Generator | None = Field(None, description="mode=generate, optional: `claude` (the LLM generator, engine massing or "
                                         "studio) or `qwen-rag` (our fine-tuned Qwen student, i.e. engine=brickspec; engine may then be "
                                         "omitted). Each has its own daily limit, see GET /api/v1/limits")
+    photo: str | None = Field(None, max_length=PHOTO_MAX_BYTES * 4 // 3 + 100,
+                              description="mode=generate, engine=studio (Claude's designer), optional: the visitor's photo of the "
+                              "building as a data URL (JPEG, PNG, GIF or WebP; the request must fit MAX_BODY_BYTES, 1 MB by default). The designer treats it as the main "
+                              "reference. It is deleted when the job ends and never stored with the job.")
 
     @model_validator(mode="after")
     def _one_input(self):
@@ -91,6 +122,10 @@ class PredictRequest(BaseModel):
             raise ValueError("`agent` options are for engine=brickspec")
         if self.generator is not None and self.mode != "generate":
             raise ValueError("`generator` is for mode=generate")
+        if self.photo is not None:
+            if self.mode != "generate" or self.engine != "studio":
+                raise ValueError("`photo` is for mode=generate with engine=studio (Claude's designer looks at photos; Qwen reads text only)")
+            decode_photo(self.photo)
         return self
 
 

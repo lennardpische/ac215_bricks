@@ -144,8 +144,8 @@ class DesignerSession:
                 break
         return Reply(text="".join(texts), tool_calls=calls, stop_reason=resp.stop_reason or "", model=resp.model, usage=usage)
 
-    def send_user(self, text: str) -> Reply:
-        self.messages.append({"role": "user", "content": [{"type": "text", "text": text}]})
+    def send_user(self, text: str, images: list[dict] | None = None) -> Reply:
+        self.messages.append({"role": "user", "content": [*(images or []), {"type": "text", "text": text}]})
         return self._call()
 
     def send_tool_results(self, results: list[ToolResult], text: str | None = None) -> Reply:

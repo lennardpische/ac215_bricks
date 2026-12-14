@@ -5,7 +5,7 @@ The stack is in `stack.py` (`__main__.py` only imports it). It has not been appl
 | Piece | What | Status |
 |---|---|---|
 | Network | VPC `brickedup` + subnet in `us-central1` (pods and services ranges, Private Google Access) | written |
-| Cluster | GKE **Autopilot**: Workload Identity always on; nodes come and go with pods (an L4 GPU node, with `qwenGpu`, exists only while a Qwen pod runs) | written |
+| Cluster | GKE **Autopilot**: Workload Identity always on; nodes come and go with pods (a GPU node, L4 or T4, with `qwenGpu`, exists only while a Qwen pod runs) | written |
 | Identities | Google service accounts bound to Kubernetes ones: `api` gets `roles/aiplatform.user` (Claude on Vertex, no key); `qwen` gets read access to `gs://ac215-bricks-data` | written |
 | Workloads | namespace `brickedup`; `redis`; `api` Deployment + Service + HorizontalPodAutoscaler; `frontend` | written |
 | Public entry | reserved global IP, host `<ip>.sslip.io` (or config `host`), Google-managed certificate, http->https redirect, one Ingress: `/api` -> api, `/` -> frontend, health checks on `/health` and `/healthz` | written |
@@ -56,7 +56,7 @@ Config (all optional except `gcp:project`): `imageTag` (latest), `registry`
 |---|---|---|
 | `qwenImage` | unset: no Qwen pod, and the API reports engine `brickspec` unavailable | the server image, `model-deploy:<tag>` (build: `src/model-deploy/build.sh build`) |
 | `qwenAdapter` | `gs://<modelBucket>/data/models/qwen15-r16-spec-v5-fix/adapter` | the LoRA adapter the server downloads at startup ([why this run](../../model-deploy/README.md#which-adapter)) |
-| `qwenGpu` | `false` (CPU) | `true`: one L4 GPU (node selector + `nvidia.com/gpu` limit). Needs GPU quota and a CUDA build of the image |
+| `qwenGpu` | `false` (CPU) | `true`: one GPU, whichever is free: L4, T4, then spot L4, spot T4 (a ComputeClass; fp16). Needs GPU quota of at least 1 |
 
 `anthropicKeySecret` (unset: Claude on Vertex AI with the pod's identity, no key; set to a Secret Manager secret
 such as `anthropic-api-key`: the Claude API with that key, for when Vertex grants no Claude quota, as happened on

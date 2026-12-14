@@ -18,7 +18,7 @@ Errors are `{"detail": ...}` (a message, `{error, log}` for compiler failures, o
 
 | Method | Path | Request | Success | Errors | Used by |
 |---|---|---|---|---|---|
-| `POST` | `/api/v1/predict` | `PredictRequest`: `building`, `program` or `name` (+ `engine`, `generator`, `target`, `spec`, `agent`); header `X-User-Id` | `200` model summary (below) | 400, 404, 413, 422, 429, 500, 501, 502, 503, 504 | frontend (catalogue builds), curl |
+| `POST` | `/api/v1/predict` | `PredictRequest`: `building`, `program` or `name` (+ `engine`, `generator`, `target`, `spec`, `photo`, `agent`); header `X-User-Id` | `200` model summary (below) | 400, 404, 413, 422, 429, 500, 501, 502, 503, 504 | frontend (catalogue builds), curl |
 | `POST` | `/api/v1/jobs` | `PredictRequest` with `mode` = `generate`; header `X-User-Id` | `202` job, `Location: /api/v1/jobs/{id}` | 400, 422, 429, 501, 503 | frontend (Generate panel) |
 | `GET` | `/api/v1/jobs/{id}` | | `200` job; `result` = the predict body once `succeeded` | 404, 503 | frontend, polled every 1.5 s |
 | `DELETE` | `/api/v1/jobs/{id}` | | `200` job, ends `cancelled` | 404, 409, 503 | frontend (Cancel) |
@@ -47,6 +47,7 @@ The API serves no app of its own: the app is `src/frontend-app`, a separate serv
 | `program` | string | | mode=program: program source text, at most 200 KB (`PROGRAM_MAX_BYTES`) |
 | `name` | string | | mode=generate: the building to design; mode=program: the key the program is saved under (slugged) |
 | `spec` | object | | mode=generate: optional building spec (the buildings-dataset record: `height_m`, `footprint_m`, ...) |
+| `photo` | string | | mode=generate, engine=studio only: the visitor's photo as a data URL (`data:image/jpeg;base64,...`; JPEG, PNG, GIF or WebP). Claude's designer treats it as the main reference. The whole body must fit `MAX_BODY_BYTES` (1 MB), so shrink it first (the frontend sends 1568 px JPEGs). Deleted when the run ends; never stored with the job |
 | `target` | int, 60..20000 | 1500 | Piece budget (1500 is the benchmark budget) |
 | `version` | string of digits | `"0"` | Compiler version flag |
 | `force` | bool | false | Recompile even when this exact input is already on disk |

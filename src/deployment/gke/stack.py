@@ -2,15 +2,15 @@
 Pulumi mocks (tests/test_stack.py), so everything here runs at import time like any Pulumi program.
 
     network()     VPC + subnet
-    cluster()     GKE Autopilot: Workload Identity always on, nodes created per pod and removed when idle (an L4
-                  GPU node for Qwen too, with qwenGpu), so there is no node pool to manage
+    cluster()     GKE Autopilot: Workload Identity always on, nodes created per pod and removed when idle (a GPU node
+                  for Qwen too, with qwenGpu), so there is no node pool to manage
     identities()  Google service accounts bound to Kubernetes ones: api -> roles/aiplatform.user (Claude on
                   Vertex), qwen -> read the model bucket
     claude_env()  how the API reaches Claude: Vertex AI (default, no key) or an Anthropic API key from Secret Manager
     workloads()   namespace, redis, api Deployment + Service + HorizontalPodAutoscaler
     public_host() a reserved global IP and the hostname the app is served on
     frontend()    the web app (nginx serving the built page), told where the API is at startup
-    qwen()        the fine-tuned Qwen server (src/model-deploy) on CPU (or one L4 GPU), once its image exists
+    qwen()        the fine-tuned Qwen server (src/model-deploy) on CPU (or one GPU: L4 or T4, whichever is free), once its image exists
     ingress()     one HTTPS hostname with a Google-managed certificate: /api -> api, everything else -> frontend
 """
 
@@ -33,8 +33,7 @@ enable_generate = cfg.get_bool("enableGenerate") or False
 api_min_replicas = cfg.get_int("apiMinReplicas") or 1
 api_max_replicas = cfg.get_int("apiMaxReplicas") or 4
 # src/model-deploy's image name and tag (model-deploy:<tag>); unset = no Qwen pod, and engine brickspec reports
-# unavailable. The project's GPU quota (GPUS_ALL_REGIONS) is 0, so it serves on CPU unless qwenGpu is true, which
-# also needs a CUDA build of the image (src/model-deploy/README.md).
+# unavailable. It serves on CPU unless qwenGpu is true (one GPU; needs GPUS_ALL_REGIONS quota of at least 1).
 qwen_image = cfg.get("qwenImage")
 qwen_gpu = cfg.get_bool("qwenGpu") or False
 # The adapter the server loads at startup: the best real run (src/model-deploy/README.md says why this one).
@@ -180,8 +179,9 @@ def workloads(provider, gsas):
         k8s.core.v1.Secret("anthropic", metadata={"name": "anthropic", "namespace": NAMESPACE},
                            string_data={"api-key": pulumi.Output.secret(key)}, opts=nsopts)
     probe = {"http_get": {"path": "/health", "port": 8000}}
+    # No "replicas": the HorizontalPodAutoscaler below owns the count. Setting it here made every deploy that ran
+    # while the HPA had scaled out fail with a server-side apply conflict on .spec.replicas (13 Dec).
     api = k8s.apps.v1.Deployment("api", metadata={"name": "api", "namespace": NAMESPACE}, spec={
-        "replicas": api_min_replicas,
         "selector": {"match_labels": api_labels},
         "template": {"metadata": {"labels": api_labels}, "spec": {
             "service_account_name": "api",
@@ -248,7 +248,7 @@ def frontend(nsopts, api_base_url):
 
 def qwen(nsopts):
     """One pod serving the student. CPU by default: 4 vCPU / 16 GiB holds the 1.5B model in fp32 (~6 GB) with room
-    for sampling, about $0.2/h on Autopilot. With qwenGpu, Autopilot creates an L4 node for the pod instead. Either
+    for sampling, about $0.2/h on Autopilot. With qwenGpu, Autopilot creates a GPU node (L4 or T4) for the pod instead. Either
     way `pulumi config rm qwenImage && pulumi up` (or scaling the Deployment to 0) stops the bill."""
     labels = {**LABELS, "app": "qwen"}
     probe = {"http_get": {"path": "/health", "port": 8080}}
@@ -256,13 +256,30 @@ def qwen(nsopts):
     env = {"PORT": "8080", "ADAPTER_URI": qwen_adapter,
            # torch would otherwise size its thread pool by the node's cores, not the pod's share of them
            "TORCH_THREADS": cpu, "OMP_NUM_THREADS": cpu}
-    resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "20Gi"}}
+    # 10Gi: Autopilot's ephemeral-storage maximum for a pod (GKE Warden rejects more). The base weights (~3 GB)
+    # and the adapter are downloaded to /tmp; the image itself does not count against it.
+    resources = {"requests": {"cpu": cpu, "memory": "16Gi", "ephemeral-storage": "10Gi"}}
     pod = {}
+    deps = []
     if qwen_gpu:
-        pod["node_selector"] = {"cloud.google.com/gke-accelerator": "nvidia-l4"}
+        # Whichever GPU is free, in this order: us-central1 often has no L4 or T4 capacity
+        # (ZONE_RESOURCE_POOL_EXHAUSTED), so one fixed type can leave the pod Pending for hours. Spot (preemptible)
+        # GPUs have their own quota and capacity. The torch build is CUDA 13.2 (latest driver); fp16 runs on both
+        # cards (the T4 has no native bf16).
+        deps.append(k8s.apiextensions.CustomResource(
+            "qwen-gpu", api_version="cloud.google.com/v1", kind="ComputeClass", metadata={"name": "qwen-gpu"},
+            spec={"priorities": [
+                {"gpu": {"type": t, "count": 1, "driverVersion": "latest"}, **({"spot": True} if spot else {})}
+                for spot in (False, True) for t in ("nvidia-l4", "nvidia-tesla-t4")],
+                "nodePoolAutoCreation": {"enabled": True}, "whenUnsatisfiable": "DoNotScaleUp"},
+            opts=nsopts))
+        pod["node_selector"] = {"cloud.google.com/compute-class": "qwen-gpu"}
         resources["limits"] = {"nvidia.com/gpu": "1"}
+        env["DTYPE"] = "fp16"
     k8s.apps.v1.Deployment("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "replicas": 1,
+        # Recreate: the GPU quota is 1, so a rolling update's second pod could never get a GPU node.
+        "strategy": {"type": "Recreate"},
         "selector": {"match_labels": labels},
         "template": {"metadata": {"labels": labels}, "spec": {
             "service_account_name": "qwen",    # reads the adapter from the model bucket through Workload Identity
@@ -282,8 +299,14 @@ def qwen(nsopts):
         }},
     # Pulumi waits 10 minutes for a Deployment by default; a first GPU node plus the model download takes longer
     # (the startup probe alone allows 15), so wait 30 rather than fail a deploy whose pod is still loading.
+    # A GPU <-> CPU switch replaces the Deployment instead of patching it: Autopilot adds its own GPU fields
+    # (tolerations, a GPU request, an accelerator-count selector) that a patch leaves behind, and GKE Warden then
+    # rejects the half-GPU pod spec.
     }, opts=pulumi.ResourceOptions.merge(nsopts, pulumi.ResourceOptions(
-        custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"))))
+        custom_timeouts=pulumi.CustomTimeouts(create="30m", update="30m"),
+        replace_on_changes=["spec.template.spec.nodeSelector"], delete_before_replace=True,
+        # Warden rejects a pod naming a compute class that does not exist yet
+        depends_on=deps)))
     return k8s.core.v1.Service("qwen", metadata={"name": "qwen", "namespace": NAMESPACE}, spec={
         "selector": labels, "ports": [{"port": 80, "target_port": 8080}],
     }, opts=nsopts)

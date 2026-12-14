@@ -11,6 +11,8 @@ vi.mock("./api.js", async importOriginal => ({
   ...(await importOriginal()),
   getHealth: vi.fn(), getModels: vi.fn(), predict: vi.fn(), getFile: vi.fn(), generate: vi.fn(), getLimits: vi.fn(),
 }));
+// jsdom cannot decode images: the photo arrives already shrunk.
+vi.mock("./photo.js", () => ({ shrinkPhoto: vi.fn().mockResolvedValue("data:image/jpeg;base64,AAAA") }));
 // WebGL is not available in jsdom: the viewer shows its message only, the player and scene builder are stubs.
 vi.mock("./components/Viewer.jsx", () => ({
   default: ({ message }) => <div data-testid="viewer">{message}</div>,
@@ -30,6 +32,7 @@ beforeEach(() => {
   api.getFile.mockResolvedValue({ parts: [], steps: [] });
   api.getLimits.mockResolvedValue(null);
   window.history.replaceState(null, "", "/");
+  localStorage.clear();   // "Your builds" starts empty in every test
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -212,6 +215,54 @@ describe("App: generating a building", () => {
     expect(screen.getByText("The agent's program (.js)")).toHaveAttribute("download", "lowell-house.js");
     expect(screen.getByTestId("player")).toBeInTheDocument();
     expect(api.getFile).toHaveBeenCalledWith(generated().files.model);
+  });
+
+  it("keeps a generated building in Your builds, and opens it again after a refresh without generating", async () => {
+    generateOn();
+    api.generate.mockResolvedValue(generated());
+    const { unmount } = render(<App />);
+    const p = await panel();
+    await userEvent.type(p.getByLabelText("Building name"), "Lowell House");
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    const yours = within(await screen.findByRole("region", { name: "Your builds" }));
+    expect(yours.getByRole("button", { name: /Lowell House/ })).toBeInTheDocument();
+    unmount();
+
+    // A refresh: a new page, nothing on the stage, the list read back from the browser.
+    vi.clearAllMocks();
+    api.getHealth.mockResolvedValue(health());
+    generateOn();
+    api.getFile.mockResolvedValue({ parts: [], steps: [] });
+    api.getLimits.mockResolvedValue(null);
+    render(<App />);
+    const again = within(await screen.findByRole("region", { name: "Your builds" }));
+    await userEvent.click(again.getByRole("button", { name: /Lowell House/ }));
+    expect(await screen.findByRole("heading", { name: "Lowell House" })).toBeInTheDocument();
+    expect(api.getFile).toHaveBeenCalledWith(generated().files.model);
+    expect(api.generate).not.toHaveBeenCalled();
+    expect(api.predict).not.toHaveBeenCalled();
+  });
+
+  it("says so when a saved build's files are gone from the API", async () => {
+    localStorage.setItem("brickedup.builds", JSON.stringify([{ ...generated(), savedAt: Date.now() }]));
+    api.getFile.mockRejectedValue(new api.ApiError("no such file", 404));
+    render(<App />);
+    const yours = within(await screen.findByRole("region", { name: "Your builds" }));
+    await userEvent.click(yours.getByRole("button", { name: /Lowell House/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't open this build (the API keeps builds for 7 days)");
+  });
+
+  it("sends the visitor's photo to Claude in Brick Studio, even when massing was picked", async () => {
+    generateOn();
+    api.generate.mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    const p = await panel();
+    await userEvent.selectOptions(p.getByLabelText("Engine"), "massing");
+    await userEvent.type(p.getByLabelText("Building name"), "Mather House");
+    await userEvent.upload(p.getByLabelText(/Your photo/), new File(["x"], "mather.jpg", { type: "image/jpeg" }));
+    await userEvent.click(p.getByRole("button", { name: "Generate" }));
+    expect(api.generate).toHaveBeenCalledWith(
+      { name: "Mather House", engine: "studio", photo: "data:image/jpeg;base64,AAAA" }, expect.anything());
   });
 
   it("cancels: the job is aborted and no error is shown", async () => {

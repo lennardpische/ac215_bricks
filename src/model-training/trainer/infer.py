@@ -67,7 +67,7 @@ def load_model(adapter_dir: str | Path | None, base_model: str | None = None, de
         raise ValueError("base model unknown: pass --base or point --adapter at a run produced by brickedup-train")
     tok_src = str(adapter_dir) if adapter_dir and (adapter_dir / "tokenizer_config.json").exists() else base_model
     tok = AutoTokenizer.from_pretrained(tok_src)
-    dt = {"fp32": torch.float32, "bf16": torch.bfloat16}.get(dtype) or (torch.bfloat16 if device == "cuda" else torch.float32)
+    dt = {"fp32": torch.float32, "bf16": torch.bfloat16, "fp16": torch.float16}.get(dtype) or (torch.bfloat16 if device == "cuda" else torch.float32)
     model = AutoModelForCausalLM.from_pretrained(base_model, dtype=dt)
     if adapter_dir:
         from peft import PeftModel

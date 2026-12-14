@@ -35,7 +35,7 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 | `src/api-service` | FastAPI service: catalogue, predict, generate jobs, daily limits; runs the compiler inside its own image | GKE (`api`, 1-4 pods); locally http://localhost:8000 |
 | `src/compiler` | Program -> bricks -> validation -> `.ldr` and parts list (Node engine in a Python container) | inside api-service; batch via `make pipeline` |
 | `src/generator` | The agent that writes a building program and fixes it against the compiler | inside api-service; batch via `make generate` |
-| `src/model-deploy` | The Qwen server: base model plus our LoRA adapter from the bucket, answers `POST /v1/spec` | GKE (`qwen`, one L4 GPU, off by default); locally the `qwen` profile |
+| `src/model-deploy` | The Qwen server: base model plus our LoRA adapter from the bucket, answers `POST /v1/spec` | GKE (`qwen`, on CPU; a GPU is optional); locally the `qwen` profile |
 | `src/data-collector` | Scrapes LEGO manuals, Rebrickable tables and LDraw models into a versioned snapshot | batch, `make scrape` / `make pull-data` |
 | `src/data-processor` | Captions manual pages, chunks and embeds them into ChromaDB, hybrid retrieval | batch, `make caption` / `make embed` / `make query` |
 | `src/model-training` | Training-data builder and LoRA fine-tuning of the student model, tracked in W&B | Vertex AI custom job |
@@ -63,18 +63,22 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
    **Validator** panel shows its score, collisions, floating parts and weak joints, with download buttons for the
    LDraw file, the parts list and a render. The player under the viewer steps through the build.
 
-   ![demo: building Harvard Hall in the app](docs/milestone4/screenshots/m4-demo.gif)
-
 3. To build something that is not in the catalogue, type its name under **Generate**, choose the generator and press
    **Generate**:
 
    | Generator | What it is | Time | Builds per day |
    |---|---|---|---|
-   | **Claude** | Claude Opus writes the program; for Brick Studio it also looks at photos of the building | Massing 1-2 min, Brick Studio 5-8 min | 3 per user (100 for everyone) |
-   | **Qwen + RAG** | Our fine-tuned Qwen 1.5B, prompted with techniques retrieved from LEGO manuals | a few minutes | 10 per user |
+   | **Claude** | "Detailed Model Designs." Claude Opus writes the program; for Brick Studio it also looks at photos of the building | Massing 1-2 min, Brick Studio 5-8 min | 3 per user (100 for everyone) |
+   | **Qwen + RAG** | "Our own fine-tuned (LoRA) model, trained on our GPU." Qwen 1.5B with our LoRA adapter, prompted with techniques retrieved from LEGO manuals | 1.5-3 min | 10 per user |
 
    The panel shows how many builds you have left today. Over the limit it says so, and offers the other generator.
    Use the full name and the city for buildings that share a name ("Mather House Cambridge", not "Mather House").
+
+   ![demo: the Washington Monument designed by Qwen + RAG, replayed step by step in the build player](docs/milestone5/demo.gif)
+
+4. Every building you generate is listed under **Your builds**, below the Generate panel (it appears after your
+   first generation). The list is kept in your browser (the last 20), and the API keeps each build's files for
+   7 days, so after a refresh you click a build to open it again at once instead of generating it again.
 
 ## 2. Run the app locally
 
@@ -177,7 +181,7 @@ why, are in [docs/milestone5/COVERAGE.md](docs/milestone5/COVERAGE.md); why each
 |---|---|---|
 | `CI` ([ci.yml](.github/workflows/ci.yml)) | every push and pull request (not docs-only ones) | ruff and ESLint; each Python service's tests with coverage in its own image (**fails under 70%**); model-training's tests on CPU torch; frontend tests; every image builds; `make up` on a clean runner with HTTP and Playwright checks |
 | `Integration` ([integration.yml](.github/workflows/integration.yml)) | every push and pull request | the integration suites next to a real ChromaDB; fails if any test skips |
-| `Deploy` ([deploy.yml](.github/workflows/deploy.yml)) | after `CI` passes on `main`, or by hand | builds the API and frontend images tagged with the commit, runs `pulumi up` on the cluster, waits for the rollouts and smoke-tests the public URL |
+| `Deploy` ([deploy.yml](.github/workflows/deploy.yml)) | after `CI` passes on `main`, or by hand | builds the API and frontend images tagged with the commit, prints what will change (`pulumi preview --refresh`), runs `pulumi up` on the cluster, waits for the rollouts and smoke-tests the public URL |
 | `Retrain` ([retrain.yml](.github/workflows/retrain.yml)) | a merge to `main` that changes training code, or by hand | rebuilds the pipeline's step images, uploads the pipeline template and submits a training run (see [step 8](#8-training-retraining-and-monitoring)) |
 | `Live API` ([live-api.yml](.github/workflows/live-api.yml)) | by hand | the live tests against a deployed URL |
 
@@ -267,7 +271,8 @@ request and response shapes, is in [src/api-service/docs/API.md](src/api-service
 The whole app runs on GKE Autopilot in `us-central1`, behind one HTTPS hostname: `/` is the web app, `/api` the API
 (same origin, so no CORS). Everything is code in [src/deployment/gke/](src/deployment/gke/) (Pulumi, Python):
 network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler (1-4 pods), the frontend, the
-load balancer with a Google-managed certificate, and the Qwen server on an L4 GPU when it is switched on.
+load balancer with a Google-managed certificate, and the Qwen server. The HPA alone sets the number of API pods: the
+Deployment does not set `replicas`, so a deploy never fights the autoscaler.
 
 **One-time setup** (a project owner, from the repo root):
 
@@ -288,26 +293,25 @@ Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variable
 `main` deploys by itself ([step 4](#4-ci-and-cd)). Roll back by re-running `Deploy` on an earlier commit, or
 `kubectl -n brickedup rollout undo deployment/api`.
 
-**Turn Qwen on** (it is off by default: the L4 costs about $0.70-1 an hour while it runs):
+**Qwen** runs when `qwenImage` is set in `src/deployment/gke/Pulumi.dev.yaml`, as it is on `main` now. It runs on
+CPU (4 vCPU, 16 GiB, about $0.25 an hour), and a Qwen + RAG build takes 1.5-3 minutes. To set it up from scratch:
 
-1. The project needs GPU quota: **GPUs (all regions)** of at least 1 (IAM & Admin -> Quotas & System Limits ->
-   Compute Engine API).
-2. Build the server image on Cloud Build (10-15 minutes):
+1. Build the server image on Cloud Build (10-15 minutes):
 
    ```bash
-   TAG=qwen1 src/model-deploy/build.sh build
+   TAG=qwen2 src/model-deploy/build.sh build
    ```
 
-3. Add these two lines to `src/deployment/gke/Pulumi.dev.yaml`, commit and merge to `main`. The deploy creates the
-   GPU node and the `qwen` pod; allow about 20-30 minutes before `health` shows `brickspec: true`:
+2. Add this line to `Pulumi.dev.yaml`, commit and merge to `main`. The deploy creates the `qwen` pod; allow up to
+   30 minutes (it downloads the model at startup) before `health` shows `brickspec: true`:
 
    ```yaml
-     brickedup-gke:qwenImage: model-deploy:qwen1
-     brickedup-gke:qwenGpu: "true"
+     brickedup-gke:qwenImage: model-deploy:qwen2
    ```
 
-   Remove the two lines and merge again to turn it off. Without `qwenGpu` it runs on CPU (about $0.20 an hour, but
-   minutes per sample).
+   Remove the line and merge again to turn Qwen off. For a GPU (an L4 or T4, about $0.35-1 an hour, needs a
+   **GPUs (all regions)** quota of at least 1), also add `brickedup-gke:qwenGpu: "true"`. In December 2026
+   `us-central1` had no L4 or T4 capacity, which is why the deployment uses CPU.
 
 **Day to day:**
 
@@ -383,18 +387,22 @@ training; `params` passes pipeline parameters (`"max_steps=30 n_procedural=40"` 
 
 ## Known issues and limitations
 
-- **Generated buildings are not cached.** Every Generate is a new call: with Claude about $3-5 and 5-8 minutes for
-  Brick Studio, cents and 1-2 minutes for Massing. Catalogue buildings are cached and free. To show a generated
-  building again without paying, add its program to `src/compiler/studio/programs/`.
-- **Outputs on the cluster are temporary.** Built files live in the API pod's own disk, so a restart or a deploy
-  removes them. Download what you want to keep soon after building it.
+- **Generated buildings are not shared or cached by name.** Every Generate is a new call: with Claude about $3-5
+  and 5-8 minutes for Brick Studio, cents and 1-2 minutes for Massing. Catalogue buildings are cached and free.
+  **Your builds** reopens your own earlier builds, but only in the browser that made them. To show a generated
+  building to everyone without paying, add its program to `src/compiler/studio/programs/`.
+- **Built files are kept for 7 days.** Each build is written to the API pod's disk and copied (gzipped) to Redis,
+  so any API pod serves it for 7 days. Redis has no persistence and a 200 MB cap: a Redis restart, or a cap reached
+  (oldest evicted first), removes them sooner. Download what you want to keep.
 - **A generate job runs in the API pod that accepted it.** Job state and the daily limits are in Redis, so any of the
   1-4 API pods answers for any job, but if the pod running a job is removed (scale-down, deploy) the job is marked
   failed after 30 s and the user has to start it again. Redis itself is one pod with no persistence: a restart forgets
   jobs in flight and resets the day's counters.
-- **Qwen is off unless switched on.** It needs the GPU quota and costs about $0.70-1 an hour on an L4, so the
-  cluster runs no Qwen pod by default ([step 6](#6-deploy-to-kubernetes)); until then the app shows Qwen as
-  unavailable. Qwen draws simpler buildings than Claude.
+- **Qwen runs on CPU, and suits one compact building.** A build takes 1.5-3 minutes, and Qwen draws simpler
+  buildings than Claude. Its format (tiers, a roof, towers) cannot describe a courtyard or wings, and when
+  OpenStreetMap stores a building as a relation (Lowell House) the lookup falls back to its bounding box, so complexes
+  come out as a flat block. The app says so when Qwen is chosen. If the `qwen` pod is not running
+  ([step 6](#6-deploy-to-kubernetes)), the app shows Qwen as unavailable.
 - **The building lookup depends on public services.** Before writing, the generator looks the name up on
   OpenStreetMap and Wikipedia (place, outline, summary) and Claude searches Wikimedia Commons for photos. Overpass,
   which gives the outline, is often at capacity, and then the model has no floor plan. Names shared by several
@@ -477,7 +485,7 @@ docker system prune
 ```
 
 Turn off the paid parts of the cloud deployment: remove `qwenImage` from `src/deployment/gke/Pulumi.dev.yaml` and
-merge (the GPU), or `pulumi destroy` in `src/deployment/gke` (the whole cluster).
+merge (the Qwen pod), or `pulumi destroy` in `src/deployment/gke` (the whole cluster).
 
 All configuration comes from environment variables in `.env` (copied from `.env.example`). Never commit `.env` or
 service account keys; keep GCP keys outside the repository (`~/secrets`, mounted read-only at `/secrets`).

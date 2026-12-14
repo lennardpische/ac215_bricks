@@ -1,0 +1,33 @@
+
+== 16:55:03Z before
++ kubectl get deployment frontend
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE
+frontend   2/2     2            2           2d18h
++ kubectl get pods -l app=frontend -o wide
+NAME                        READY   STATUS    RESTARTS   AGE   IP          NODE                                               NOMINATED NODE   READINESS GATES
+frontend-7549c8bbc8-gk29k   1/1     Running   0          36m   10.20.0.6   gk3-brickedup-e43d026-nap-1caeddpr-9ff0cd25-tv54   <none>           1/1
+frontend-7549c8bbc8-lqfl2   1/1     Running   0          36m   10.20.0.7   gk3-brickedup-e43d026-nap-1caeddpr-9ff0cd25-tv54   <none>           1/1
+
+== 16:55:03Z scale up to 4
++ kubectl scale deployment/frontend --replicas 4
+deployment.apps/frontend scaled
++ kubectl rollout status deployment/frontend --timeout 5m
+Waiting for deployment "frontend" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "frontend" rollout to finish: 3 of 4 updated replicas are available...
+deployment "frontend" successfully rolled out
++ kubectl get pods -l app=frontend -o wide
+NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE                                               NOMINATED NODE   READINESS GATES
+frontend-7549c8bbc8-4mv44   1/1     Running   0          18s   10.20.1.133   gk3-brickedup-e43d026-nap-1caeddpr-8c3ddc87-2z54   <none>           1/1
+frontend-7549c8bbc8-gk29k   1/1     Running   0          36m   10.20.0.6     gk3-brickedup-e43d026-nap-1caeddpr-9ff0cd25-tv54   <none>           1/1
+frontend-7549c8bbc8-j829h   1/1     Running   0          18s   10.20.0.146   gk3-brickedup-e43d026-nap-1caeddpr-54b63e50-965g   <none>           1/1
+frontend-7549c8bbc8-lqfl2   1/1     Running   0          36m   10.20.0.7     gk3-brickedup-e43d026-nap-1caeddpr-9ff0cd25-tv54   <none>           1/1
+
+== 16:55:22Z scale back to 2
++ kubectl scale deployment/frontend --replicas 2
+deployment.apps/frontend scaled
++ kubectl rollout status deployment/frontend --timeout 5m
+deployment "frontend" successfully rolled out
++ kubectl get pods -l app=frontend -o wide
+NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE                                               NOMINATED NODE   READINESS GATES
+frontend-7549c8bbc8-4mv44   1/1     Running   0          40s   10.20.1.133   gk3-brickedup-e43d026-nap-1caeddpr-8c3ddc87-2z54   <none>           1/1
+frontend-7549c8bbc8-j829h   1/1     Running   0          40s   10.20.0.146   gk3-brickedup-e43d026-nap-1caeddpr-54b63e50-965g   <none>           1/1

@@ -19,21 +19,34 @@ describe("GeneratePanel", () => {
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
   });
 
-  it("offers Claude and Qwen + RAG, each with what it costs and how long it takes", () => {
+  it("offers Claude and Qwen + RAG, each with a one-line description", () => {
     renderPanel();
     const claude = screen.getByRole("radio", { name: /Claude/ });
     const qwen = screen.getByRole("radio", { name: /Qwen \+ RAG/ });
     expect(claude).toBeChecked();
     expect(qwen).not.toBeChecked();
-    expect(claude.closest("label")).toHaveTextContent("limited per day");
-    expect(claude.closest("label")).toHaveTextContent("About a minute");
-    expect(qwen.closest("label")).toHaveTextContent("fine-tuned open model");
+    expect(claude.closest("label")).toHaveTextContent("Detailed Model Designs");
+    expect(qwen.closest("label")).toHaveTextContent("fine-tuned (LoRA) model");
   });
 
   it("passes the choice of generator up", async () => {
     const { onChange } = renderPanel();
     await userEvent.click(screen.getByRole("radio", { name: /Qwen \+ RAG/ }));
     expect(onChange).toHaveBeenLastCalledWith({ generator: "qwen-rag" });
+  });
+
+  it("warns, when Qwen is chosen, that it suits one compact building and not complexes", () => {
+    renderPanel({ generator: "qwen-rag" });
+    expect(screen.getByRole("note")).toHaveTextContent(/one compact, standalone building/);
+    expect(screen.getByRole("note")).toHaveTextContent(/use Claude for those/);
+  });
+
+  it("does not show the Qwen warning for Claude, or when Qwen is not running", () => {
+    const { unmount } = renderPanel({ generator: "claude" });
+    expect(screen.queryByText(/Keep it simple for Qwen/)).not.toBeInTheDocument();
+    unmount();
+    renderPanel({ generators: NO_QWEN, generator: "qwen-rag" });
+    expect(screen.queryByText(/Keep it simple for Qwen/)).not.toBeInTheDocument();
   });
 
   it("shows Qwen as unavailable, with why, when its server is not running", () => {
@@ -119,5 +132,38 @@ describe("GeneratePanel", () => {
     expect(note).toHaveTextContent("Why?set ENABLE_GENERATE=1; it calls a paid LLM");
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
     expect(screen.getByLabelText("Building name")).toBeDisabled();
+  });
+});
+
+describe("GeneratePanel photo", () => {
+  const file = new File(["jpeg bytes"], "mather.jpg", { type: "image/jpeg" });
+
+  it("offers a photo for Claude, shrinks it and passes it up", async () => {
+    const shrink = vi.fn().mockResolvedValue("data:image/jpeg;base64,AAAA");
+    const { onChange } = renderPanel({ shrink });
+    await userEvent.upload(screen.getByLabelText(/Your photo/), file);
+    expect(shrink).toHaveBeenCalledWith(file);
+    expect(onChange).toHaveBeenLastCalledWith({ photo: { url: "data:image/jpeg;base64,AAAA", name: "mather.jpg" } });
+  });
+
+  it("shows the chosen photo, hides the engine choice (a photo means Brick Studio) and can remove it", async () => {
+    const { onChange } = renderPanel({ photo: { url: "data:image/jpeg;base64,AAAA", name: "mather.jpg" } });
+    expect(screen.getByRole("img", { name: /Your photo/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Engine")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onChange).toHaveBeenLastCalledWith({ photo: null });
+  });
+
+  it("says why a photo could not be used", async () => {
+    const shrink = vi.fn().mockRejectedValue(new Error("That file is not an image."));
+    const { onChange } = renderPanel({ shrink });
+    await userEvent.upload(screen.getByLabelText(/Your photo/), file);
+    expect(await screen.findByRole("alert")).toHaveTextContent("not an image");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("offers no photo for Qwen, which reads text only", () => {
+    renderPanel({ generator: "qwen-rag" });
+    expect(screen.queryByLabelText(/Your photo/)).not.toBeInTheDocument();
   });
 });

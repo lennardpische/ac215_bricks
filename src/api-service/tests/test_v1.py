@@ -357,3 +357,49 @@ def test_generate_passes_generator_lookup_unless_a_spec_is_given(client, monkeyp
     monkeypatch.delenv("GENERATOR_LOOKUP")
     r = client.post("/api/v1/predict", json={"engine": "studio", "mode": "generate", "name": "Mather House"})
     assert r.status_code == 502 and "--lookup" not in r.json()["detail"]["log"]
+
+
+JPEG_URL = "data:image/jpeg;base64," + __import__("base64").b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * 64).decode()
+
+
+@pytest.mark.parametrize("body, why", [
+    ({"engine": "massing", "mode": "generate", "name": "X", "photo": JPEG_URL}, "engine=studio"),
+    ({"generator": "qwen-rag", "name": "X", "photo": JPEG_URL}, "engine=studio"),
+    ({"engine": "studio", "building": "harvard-hall", "photo": JPEG_URL}, "mode=generate"),
+    ({"engine": "studio", "name": "X", "photo": "data:text/plain;base64,aGk="}, "data URL of a JPEG"),
+    ({"engine": "studio", "name": "X", "photo": "data:image/jpeg;base64,!!!"}, "not valid base64"),
+    ({"engine": "studio", "name": "X", "photo": "data:image/png;base64,aGVsbG8="}, "not that kind of image"),
+])
+def test_bad_photos_are_422(client, body, why):
+    r = client.post("/api/v1/predict", json=body)
+    assert r.status_code == 422 and why in json.dumps(r.json())
+
+
+def test_photo_reaches_the_generator_and_is_deleted_after(client, monkeypatch, tmp_path):
+    fake = tmp_path / "agent-sees-photo"
+    fake.write_text(f"#!{sys.executable}\nimport sys, json, pathlib\n"
+                    "p = pathlib.Path(sys.argv[sys.argv.index('--photo') + 1])\n"
+                    "print(json.dumps({'photo': p.name, 'bytes': p.read_bytes()[:3].hex()}))\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    r = client.post("/api/v1/predict", json={"engine": "studio", "name": "Mather House", "photo": JPEG_URL})
+    log = r.json()["detail"]["log"]          # the fake writes no program, so 502 with its output
+    assert r.status_code == 502 and '"photo": "photo.jpg"' in log and '"bytes": "ffd8ff"' in log
+    assert not list((predict.settings.data_dir() / "generated").glob("*/photo.*"))
+
+
+def test_jobs_never_store_the_photo(client, monkeypatch, tmp_path):
+    fake = tmp_path / "agent-writes-nothing"
+    fake.write_text(f"#!{sys.executable}\nprint('nothing')\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("ENABLE_GENERATE", "1")
+    monkeypatch.setenv("GENERATOR_CMD", str(fake))
+    r = client.post("/api/v1/jobs", json={"engine": "studio", "mode": "generate", "name": "Mather House", "photo": JPEG_URL})
+    assert r.status_code in (200, 201, 202) and "photo" not in r.json()["request"]
+    for _ in range(100):                     # let the job end before the test tears the app down
+        job = client.get(f"/api/v1/jobs/{r.json()['id']}").json()
+        if job["status"] in ("succeeded", "failed", "cancelled"):
+            break
+        __import__("time").sleep(0.05)
+    assert job["status"] == "failed" and "photo" not in job["request"]

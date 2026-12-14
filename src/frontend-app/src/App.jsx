@@ -5,9 +5,11 @@ import BrickTrail from "./components/BrickTrail.jsx";
 import BuildPlayer from "./components/BuildPlayer.jsx";
 import GeneratePanel, { GENERATE_ENGINES } from "./components/GeneratePanel.jsx";
 import Loading from "./components/Loading.jsx";
+import MyBuilds from "./components/MyBuilds.jsx";
 import Picker from "./components/Picker.jsx";
 import Summary from "./components/Summary.jsx";
 import Viewer from "./components/Viewer.jsx";
+import { addBuild, loadBuilds } from "./buildHistory.js";
 import { API_BASE_URL } from "./config.js";
 import { quotaFor } from "./limits.js";
 import useLimits from "./useLimits.js";
@@ -63,8 +65,9 @@ export default function App() {
   const [buildError, setBuildError] = useState(null);
   const [phase, setPhase] = useState(null);       // null when idle, else a key of PHASES
   const [startedAt, setStartedAt] = useState(null); // when the build in flight started, for the elapsed time
-  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio" });   // the Generate panel's fields
+  const [gen, setGen] = useState({ name: "", generator: "claude", engine: "studio", photo: null });   // the Generate panel's fields
   const [job, setJob] = useState(null);           // the running generation's latest state, null otherwise
+  const [builds, setBuilds] = useState(loadBuilds);   // "Your builds": this browser's last generated buildings
   const stage = useRef(null);                     // the 3D stage, for "download a render"
   const { limits, refresh: refreshLimits, noteLimitHit } = useLimits(Boolean(models?.modes?.generate));
   const cancelGeneration = useRef(null);          // aborts the running generation (and its job on the API)
@@ -125,12 +128,19 @@ export default function App() {
     cancelGeneration.current = control;
     const name = gen.name.trim();
     setJob({ status: "queued", name });
-    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way.
-    const engine = genGenerator === "qwen-rag" ? "brickspec" : genEngine;
-    return show("generating", () => generate({ name, engine }, {
+    // Qwen + RAG is engine brickspec; the API counts it against the Qwen budget either way. A photo goes to
+    // Claude's designer, which is engine studio.
+    const photo = genGenerator === "claude" ? gen.photo?.url : undefined;
+    const engine = genGenerator === "qwen-rag" ? "brickspec" : photo ? "studio" : genEngine;
+    return show("generating", () => generate({ name, engine, ...(photo ? { photo } : {}) }, {
       signal: control.signal,
       onUpdate: update => setJob({ ...update, name }),
     }));
+  }
+
+  // A building from "Your builds": its summary is kept in the browser, its files on the API. Nothing is generated.
+  function openSaved(summary) {
+    return show("loading", () => Promise.resolve(summary));
   }
 
   // Get a summary from the API, then download, convert and draw its model. Shared by both ways of building.
@@ -160,13 +170,15 @@ export default function App() {
       // Open on the finished model (the player rebuilds it from step 0), or on the step a link asked for.
       setStep(openAt == null ? built.total : Math.max(0, Math.min(built.total, openAt)));
       setScene(built);
+      if (firstPhase === "generating") setBuilds(addBuild(summary));
     } catch (err) {
       setResult(null);
       if (err.limit) noteLimitHit(err.limit);   // the Generate panel says so, and offers the other generator
       else if (err.status === 429) setBuildError(Object.assign(err, { title: "Too busy right now",
         message: `${err.message}${err.retryAfter ? ` Try again in about ${waitText(err.retryAfter)}.` : ""}` }));
       // A cancel is the user's choice, not an error.
-      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed" : "Build failed" }));
+      else if (!isCancelled(err)) setBuildError(Object.assign(err, { title: firstPhase === "generating" ? "Generation failed"
+        : firstPhase === "loading" ? "Can't open this build (the API keeps builds for 7 days)" : "Build failed" }));
     } finally {
       setPhase(null);
       setJob(null);
@@ -213,6 +225,7 @@ export default function App() {
         <h1><a href="/">BrickedUp</a></h1>
         <span className="tagline">Name a building, get a buildable brick model</span>
         <nav className="topnav" aria-label="Sections">
+          <a href="/gallery">Gallery</a>
           <a href="#catalogue">Catalogue</a>
           <a href="#generate">Generate</a>
           <span className="topnav-sep" aria-hidden="true" />
@@ -252,10 +265,11 @@ export default function App() {
             )}
             <GeneratePanel enabled={Boolean(models.modes?.generate) && generators.some(g => g.available)}
                            reason={health?.generate_reason} generators={generators} generator={genGenerator}
-                           engines={genEngines} name={gen.name} engine={genEngine ?? ""}
+                           engines={genEngines} name={gen.name} engine={genEngine ?? ""} photo={gen.photo}
                            onChange={change => setGen(g => ({ ...g, ...change }))}
                            onGenerate={generateBuilding} onCancel={() => cancelGeneration.current?.abort()}
                            generating={generating} busy={busy} quotas={{ claude: quotaFor(limits, "claude"), "qwen-rag": quotaFor(limits, "qwen-rag") }} />
+            <MyBuilds builds={builds} onOpen={openSaved} busy={busy} />
           </div>
         )}
         {(models || !loadError) && <section className="panel stage">

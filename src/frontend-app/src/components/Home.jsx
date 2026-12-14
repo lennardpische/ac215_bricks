@@ -32,6 +32,7 @@ export default function Home() {
         <nav className="links rise" style={{ animationDelay: "1.6s" }} aria-label="Start">
           <a className="cta" href="/build">Build a landmark</a>
           <a href="/build#generate">Generate any building</a>
+          <a href="/gallery">See the gallery</a>
         </nav>
       </main>
     </div>
