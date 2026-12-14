@@ -1,5 +1,6 @@
 # Blog post (general audience)
 
+Everything above the first horizontal rule is a note to us, not part of the published article.
 Every image below is in the repo and renders. `cover.svg` is a placeholder title card, so swap in Lenny's
 `cover.jpg` (1200 x 675) when it lands.
 
@@ -9,7 +10,7 @@ Every image below is in the repo and renders. `cover.svg` is a placeholder title
 
 *Gianfranco Randazzo, Josh Zhang, Lenny Pische, Elvin Lo, Nate Zhang*
 
-*7 min read · Dec 14, 2026*
+*11 min read · Dec 14, 2026*
 
 This article was produced as part of the final project for Harvard's AC215 Fall 2026 course.
 
@@ -39,11 +40,11 @@ Knowing this, what a hobbyist actually lacks is not imagination but LEGO infrast
 
 ## How BrickedUp Works
 
-The creative work and the engineering work are kept entirely apart. The AI writes a short description of the building in a small language we designed ourselves, specifying the footprint, how the structure steps inward as it rises, and where the towers and roof belong. A deterministic program we call the **compiler** then turns that description into real LEGO parts layer by layer, and checks the result against every one of the constraints above.
+The creative work and the engineering work are kept entirely apart. The AI writes a description of the building in a small language we designed ourselves, covering how the structure steps inward as it rises and where the towers and roof belong. A deterministic program we call the **compiler** then turns that description into real LEGO parts layer by layer, and checks the result against every one of the constraints above.
 
 A typical session proceeds as follows.
 
-**1. Name a building.** The landing page offers three ways in, either a landmark from our catalogue, any building by name or address, or the gallery of models built already.
+**1. Name a building.** The landing page offers three ways in, a landmark from our catalogue, any building by name or address, or the gallery of finished landmarks.
 
 ![The BrickedUp landing page](screenshots/m5-01-home.png)
 
@@ -51,15 +52,15 @@ A typical session proceeds as follows.
 
 ![The catalogue and generator panels, with the daily allowance](screenshots/m5-02-build-panel.png)
 
-**3. Get a model, and a verdict on it.** The finished model appears in a viewer you can spin, with the validator alongside it reporting pieces, collisions, floating parts, disconnected parts and weak joints. The CCTV Headquarters comes to 10,172 pieces and scores 84 out of 100, which the validator summarises simply as "buildable".
+**3. Get a model, and a verdict on it.** The finished model appears in a viewer you can spin, with the validator alongside it reporting pieces, collisions, floating parts, disconnected parts and weak joints. The CCTV Headquarters from our catalogue comes to 10,172 pieces and scores 84 out of 100, which the validator summarises simply as "buildable".
 
 ![CCTV Headquarters, 10,172 pieces, scored 84 out of 100 and buildable](screenshots/m5-03-cctv-finished.png)
 
-**4. Step through the manual, then download it.** Underneath sits the build player, which steps through the model the way a real LEGO instruction booklet would. Memorial Hall arrives as 7,437 pieces across 42 sections and 1,685 steps, and you can download the `.ldr` file for real LEGO software, the parts list as a CSV, or a render of whatever view you are looking at.
+**4. Step through the manual, then download it.** Underneath sits the build player, which steps through the model the way a real LEGO instruction booklet would. Memorial Hall, another catalogue landmark, arrives as 7,437 pieces across 42 sections and 1,685 steps, and you can download the `.ldr` file for real LEGO software, the parts list as a CSV, or a render of whatever view you are looking at.
 
 ![Memorial Hall, 7,437 pieces across 42 sections and 1,685 steps](screenshots/m5-04-memorial-hall.png)
 
-Everything built already is collected in the gallery, which is the quickest way to see what the system is capable of.
+Fifteen finished landmarks are collected in the gallery, where you can spin each one and wipe between the real photograph and the brick model. It is the quickest way to see what the system is capable of without waiting for a build.
 
 ![The gallery of built landmarks](screenshots/m5-05-gallery.png)
 
@@ -70,12 +71,12 @@ Two smaller things are worth knowing.
 
 ## The Compiler, Our Source of Truth
 
-Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no randomness and no network calls, which means that giving it the same description twice produces byte-identical bricks every time.
+Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no network calls, and no randomness that is not seeded from the description itself, which means that giving it the same description twice produces byte-identical bricks every time.
 
 It performs three jobs in sequence.
 
 - **Tiling the shape with real parts.** Where the description says that a volume belongs here and a dome belongs there, the compiler selects actual catalogue pieces, a 2x4 brick or a 1x6 plate, to fill the space.
-- **Validating the result.** It checks for collisions, unsupported parts, anything disconnected from the ground, and joints resting on less than a third of their own footprint.
+- **Validating the result.** It checks for collisions, unsupported parts, anything disconnected from the ground, and weak joints, meaning a part held by a single stud that is carrying a stack above it.
 - **Planning the manual.** It decides which bricks belong in which step, and groups those steps into named sections.
 
 When a design fails any of these checks, the AI receives the actual error report and revises its work, much the way a person would after a failed test. The compiler is therefore both the thing that builds the model and the thing that grades it.
@@ -84,13 +85,13 @@ When a design fails any of these checks, the AI receives the actual error report
 
 **Claude** is our expensive and highly capable designer. It writes a full program, examines rendered images of its own model, and then edits that program the way someone at a workbench would, correcting what is wrong and recompiling until the model genuinely resembles the building. Before any of that begins it looks the building up, gathering an outline from OpenStreetMap, a description from Wikipedia, and construction techniques retrieved from real LEGO instruction manuals.
 
-**Our own model with RAG** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly 25 numbers describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
+**Our own model with RAG** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly twenty values describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
 
-That single design choice is what made a small model viable at all. Before fine-tuning, zero percent of its designs could actually be built. Afterwards, roughly two in three could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
+That single design choice is what made a small model viable at all. Before fine-tuning, zero percent of its designs could actually be built. Afterwards, more than nine in ten could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
 
 ## RAG, or Writing With the Manuals Open
 
-Claude does not design from memory alone. We keep pages of real LEGO instruction booklets, captioned so that a page showing a technique becomes a short description of what it does and which parts it uses, and the designer searches them before it writes anything. That is retrieval-augmented generation.
+Claude does not design from memory alone. We keep the captioned pages of a real LEGO instruction booklet, 31 pages of the Fallingwater set, where each page showing a technique becomes a short description of what that technique does and which parts it uses, and the designer searches them before it writes anything. It is a small corpus, and it is enough, because what Claude needs from it is not breadth but the handful of ways real sets solve an arch or a slanted roof. That is retrieval-augmented generation.
 
 The search is hybrid, a keyword search and a vector search run side by side with their rankings fused. The two halves fail in different places, which is why we run both. Vector search matches meaning, so "overhang" finds a page about cantilevers with no words in common. Keyword search matches tokens, so a 1x6 plate finds exactly that, where an embedding puts the 1x4, the 1x6 and the 1x8 almost on top of each other. We fuse by rank rather than by score, because a cosine distance of 0.57 and a BM25 score of 8.7 do not live on the same scale.
 
@@ -117,20 +118,20 @@ Rendering, as it happens, turned out to be a genuine problem in its own right. A
 
 ![The architecture, end to end](../system-diagram.svg)
 
-The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**, which means that the entire stack can be rebuilt from scratch with a single command. We are also proud of the machinery around it.
+The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**, which means that the entire stack can be rebuilt with a single command once it has been set up. We are also proud of the machinery around it.
 
 - **Background jobs on Redis**, so that any replica can answer for any job, which frees the API to scale beyond a single copy of itself.
 - **Scaling that we measured rather than assumed.** Scaling the frontend by hand carried it from two pods to four in about twenty seconds, and under a load test of 24 workers the API's own autoscaler went from one pod to four in roughly two and a half minutes, holding there while CPU settled between 75 and 90 percent of what it had asked for, and giving the pods back once the load stopped.
 - **Fair-use limits**, because a public website wired up to a paid model needs them. Each visitor gets a handful of free generations per day, with a shared ceiling above that to protect the budget.
-- **GPU serving**, with our fine-tuned model running inside the cluster, on an L4 GPU where quota allows and otherwise on CPU.
-- **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Every service has to hold at least 70% line coverage or the build fails.
-- **Monitoring on three layers.** Six log-based metrics feed a dashboard and five alert policies, which between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
+- **Model serving**, with our fine-tuned model running inside the cluster on CPU, and on a GPU whenever quota allows.
+- **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Seven of our services have to hold at least 70 percent line coverage or the build fails.
+- **Monitoring on three layers.** Six log-based metrics feed two dashboards and five alert policies, which between them watch whether the service is up and fast, whether the models are still any good, judged by the validator's score on every fresh prediction, and whether the inputs themselves are drifting. The checker that grades designs during training is therefore also the thing that tells us, in production, when quality has slipped.
 - **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then deploys the resulting model only if it clears a fixed quality bar *and* beats whichever model is already in production.
 
 ## What We Learned & Struggles
 
-- **The hardest problems were rarely the AI ones.** Cloud providers ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikipedia began returning 403s to our cluster until we set a proper User-Agent on our requests.
-- **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and the score moved from nothing to perfect while every other number stayed exactly where it had been. That was the giveaway, because if the model had really changed, more than one number would have moved with it.
+- **The hardest problems were rarely the AI ones.** Cloud providers ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikimedia Commons began returning 403s to our cluster, leaving the designer with no reference photographs at all, until we put a contact URL in our User-Agent.
+- **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and the score moved from nothing to perfect while every other number stayed where it had been to three decimal places. That was the giveaway, because if the model had really changed, more than one number would have moved with it.
 - **The boring component turned out to be the valuable one.** A strict, dumb, deterministic checker standing next to a creative and careless model is what turns a plausible picture into something real, and it is also what allowed us to grade every design objectively rather than asking another model for its opinion.
 - **The checkers, we learned, need checking too.**
 
