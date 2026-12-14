@@ -147,5 +147,3 @@ milestone1/baseline/regenerated/
 !src/deployment/monitoring/**/*.json
 !src/*/*/*.json
 
-# Blog draft: local only until Lenny has reviewed it
-/docs/milestone5/BLOG.md

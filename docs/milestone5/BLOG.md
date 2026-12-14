@@ -1,0 +1,128 @@
+# Blog post (general audience)
+
+Every image below is in the repo and renders. `cover.svg` is a placeholder title card, so swap in Lenny's
+`cover.jpg` (1200 x 675) when it lands.
+
+---
+
+# BrickedUp: Name Any Building, Get a LEGO Kit That Actually Stands Up
+
+*Gianfranco Randazzo, Josh Zhang, Lenny Pische, Elvin Lo, Nate Zhang*
+
+*7 min read · Dec 14, 2026*
+
+This article was produced as part of the final project for Harvard's AC215 Fall 2026 course.
+
+**Project GitHub Repo:** https://github.com/lennardpische/ac215_bricks
+
+**Live app:** https://8-232-61-217.sslip.io
+
+**Video:** *(link once uploaded)*
+
+**Team:** Gianfranco Randazzo, Josh Zhang, Lenny Pische, Elvin Lo, Nate Zhang
+
+![BrickedUp - name any building, get a LEGO kit that actually stands up](cover.svg)
+
+---
+
+## Introduction
+
+Almost every LEGO fan has some building they wish they could build a replica of, whether it be a hometown landmark, a dorm, or their own house. However, the unfortunate reality is that LEGO will never make it, and designing a set yourself requires weeks of placing bricks one at a time in CAD software.
+
+When life gave us a hard problem, we did what any typical college student would do and asked AI whether it could solve it. Through initial experimentation, we found that the honest first answer was no, because a chatbot gives you something that looks plausible in a picture, with bricks floating in mid-air and walls held up by nothing at all.
+
+Designing a brick model, it turns out, is an engineering problem wearing the disguise of a creative problem. Every piece has to exist in the LEGO catalogue, every piece has to rest on something beneath it, no two pieces can occupy the same space, and the entire structure has to connect back down to the baseplate. On top of all of that, the finished model is still expected to look like the building it claims to be. Language models, as it happens, are remarkably good at that last requirement and remarkably careless about every other one.
+
+Knowing this, what a hobbyist actually lacks is not imagination but LEGO infrastructure, namely the **time** to place several thousand bricks by hand, the **knowledge** of which techniques official sets use, any **way to verify** that a design works before committing to it, and a **cheap option**, given that every call to a large commercial model costs real money.
+
+**BrickedUp** addresses all four by refusing, on principle, to let the AI touch the bricks at all. It turns the name of a building into a model you can actually build, with a 3D view you can turn, a step-by-step manual you can save as a PDF, a parts list you can order from, and a score telling you how sound the build is.
+
+## How BrickedUp Works
+
+The creative work and the engineering work are kept entirely apart. The AI writes a short description of the building in a small language we designed ourselves, specifying the footprint, how the structure steps inward as it rises, and where the towers and roof belong. A deterministic program we call the **compiler** then turns that description into real LEGO parts layer by layer, and checks the result against every one of the constraints above.
+
+A typical session proceeds as follows.
+
+**1. Name a building.** The landing page offers three ways in, either a landmark from our catalogue, any building by name or address, or the gallery of models built already.
+
+![The BrickedUp landing page](screenshots/m5-01-home.png)
+
+**2. Choose how it gets designed.** The catalogue panel serves landmarks instantly, while the panel beneath it takes any building name at all and asks which designer you would like, either Claude or our own fine-tuned Qwen with RAG, along with how many generations you have left for the day.
+
+![The catalogue and generator panels, with the daily allowance](screenshots/m5-02-build-panel.png)
+
+**3. Get a model, and a verdict on it.** The finished model appears in a viewer you can spin, with the validator alongside it reporting pieces, collisions, floating parts, disconnected parts and weak joints. The CCTV Headquarters comes to 10,172 pieces and scores 84 out of 100, which the validator summarises simply as "buildable".
+
+![CCTV Headquarters, 10,172 pieces, scored 84 out of 100 and buildable](screenshots/m5-03-cctv-finished.png)
+
+**4. Step through the manual, then download it.** Underneath sits the build player, which steps through the model the way a real LEGO instruction booklet would. Memorial Hall arrives as 7,437 pieces across 42 sections and 1,685 steps, and you can download the `.ldr` file for real LEGO software, the parts list as a CSV, or a render of whatever view you are looking at.
+
+![Memorial Hall, 7,437 pieces across 42 sections and 1,685 steps](screenshots/m5-04-memorial-hall.png)
+
+Everything built already is collected in the gallery, which is the quickest way to see what the system is capable of.
+
+![The gallery of built landmarks](screenshots/m5-05-gallery.png)
+
+## The Compiler, Our Source of Truth
+
+Somewhat counterintuitively, the compiler is the component we trust the most, and that is because it is the least intelligent part of the project. No model, no randomness and no network calls, which means that giving it the same description twice produces byte-identical bricks every time.
+
+It performs three jobs in sequence.
+
+- **Tiling the shape with real parts.** Where the description says that a volume belongs here and a dome belongs there, the compiler selects actual catalogue pieces, a 2×4 brick or a 1×6 plate, to fill the space.
+- **Validating the result.** It checks for collisions, unsupported parts, anything disconnected from the ground, and joints resting on less than a third of their own footprint.
+- **Planning the manual.** It decides which bricks belong in which step, and groups those steps into named sections.
+
+When a design fails any of these checks, the AI receives the actual error report and revises its work, much the way a person would after a failed test. The compiler is therefore both the thing that builds the model and the thing that grades it.
+
+## Two Designers, One Harness
+
+**Claude** is our expensive and highly capable designer. It writes a full program, examines rendered images of its own model, and then edits that program the way someone at a workbench would, correcting what is wrong and recompiling until the model genuinely resembles the building. Before any of that begins it looks the building up, gathering an outline from OpenStreetMap, a description from Wikipedia, and construction techniques retrieved from real LEGO instruction manuals. That last step is retrieval-augmented generation, which simply means that the AI writes with reference material open in front of it.
+
+**Our own model** is the inexpensive alternative. We fine-tuned the open-source 1.5 billion-parameter Qwen model on thousands of example designs that had all passed the compiler's checks. Rather than asking it to write a complete program, which is something a model of that size cannot do reliably, we shrank the target down to roughly 25 numbers describing the shape of the building, and let ordinary code expand those numbers into a program afterwards.
+
+That single design choice is what made a small model viable at all. Before fine-tuning, zero percent of its designs could actually be built. Afterwards, roughly two in three could. Because the model's results vary, we run four generations of a landmark at once and keep the best compiled build.
+
+## Data Pipeline
+
+Because we had invented the output format ourselves, no dataset of "building name to LEGO design" existed anywhere, which meant that we had to manufacture one. We did so in four steps.
+
+- **Collecting the questions for free.** We scraped real buildings from OpenStreetMap and Wikipedia, which gave us names, descriptions, heights and surveyed footprint polygons at no cost.
+- **Paying the teacher for the answers.** Claude wrote the design for each one, a process known as distillation, which captures the judgment of a large model as training data for a small one.
+- **Augmenting to fill the gaps.** When one round's model collapsed into making every building a stepped tower, we found that only 30 of 1,880 rows used the rarer features at all, and generated new ones deliberately spread across them.
+- **Letting the compiler act as the filter.** Every training row was compiled and then discarded unless it built cleanly, so that the student never learns from an answer that does not work.
+
+We repeated this five times over, with each round addressing a failure that we had diagnosed in the round before it. Today that entire loop runs unattended as a pipeline.
+
+![The training pipeline, collect, preprocess, train, infer, evaluate, deploy gate](pipeline-diagram.svg)
+
+## Building It and Running It
+
+The backend is a **FastAPI** application serving a documented API that covers background jobs, per-user limits, structured logging and metrics. The frontend is **React and Vite**, and leans on **three.js** for everything in 3D.
+
+Rendering, as it happens, turned out to be a genuine problem in its own right. A finished model can run to 10,000 parts, and drawing each one of them separately would bring the browser to a crawl. Instead, bricks that share both a shape and a colour are grouped into a single instruction to the GPU, which means that 10,000 bricks become roughly 100 draw calls and a frame renders in 11 milliseconds.
+
+![The architecture, end to end](../system-diagram.svg)
+
+The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**, which means that the entire stack can be rebuilt from scratch with a single command. We are also proud of the machinery around it.
+
+- **Background jobs on Redis**, so that any replica can answer for any job, which frees the API to scale beyond a single copy of itself.
+- **Fair-use limits**, because a public website wired up to a paid model needs them. Each visitor gets a handful of free generations per day, with a shared ceiling above that to protect the budget.
+- **GPU serving**, with our fine-tuned model running inside the cluster, on an L4 GPU where quota allows and otherwise on CPU.
+- **CI/CD through GitHub Actions**, where every push runs linting, hundreds of unit tests inside the very same containers we deploy, integration tests across components, and a robot browser clicking through the app. Every service has to hold at least 70% line coverage or the build fails.
+- **Retraining that is allowed to say no.** The pipeline collects, prepares, trains and evaluates, and then deploys the resulting model only if it clears a fixed quality bar *and* beats whichever model is already in production.
+
+## What We Learned & Struggles
+
+- **The hardest problems were rarely the AI ones.** Cloud providers ran out of GPUs on the particular day that we needed them, our request to use Claude through Google Cloud was denied only days before a deadline, and Wikipedia began returning 403s to our cluster until we set a proper User-Agent on our requests.
+- **Our own measurements fooled us, too.** For a stretch of time, the report on our trained model insisted that none of its designs could be built at all. The model, as it turned out, was completely fine, because the *test* was handing its answers to the wrong half of the compiler. A single function call fixed it, and the score moved from nothing to perfect while every other number stayed exactly where it had been. That was the giveaway, because if the model had really changed, more than one number would have moved with it.
+- **The boring component turned out to be the valuable one.** A strict, dumb, deterministic checker standing next to a creative and careless model is what turns a plausible picture into something real, and it is also what allowed us to grade every design objectively rather than asking another model for its opinion.
+- **The checkers, we learned, need checking too.**
+
+## Our Impact
+
+BrickedUp takes something that previously required weeks of manual CAD work and reduces it to a few minutes of waiting. More interestingly, though, it demonstrates a pattern that generalises well beyond LEGO, which is to pair a generative model with a deterministic verifier, and then let that verifier serve as both the referee and the training signal. Anywhere there is a hard constraint that a model cannot be trusted to respect, whether that is code which must compile, a structure which must stand, or a schedule which must not overlap, the same division of labour applies. Let the model supply the taste, and let something boring and exact have the final word.
+
+Scan the QR code at our booth, or open **https://8-232-61-217.sslip.io**, name a building, and build it.
+
+![Scan to try BrickedUp](qr.png)
