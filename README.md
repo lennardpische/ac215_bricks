@@ -1,5 +1,12 @@
 # BrickedUp - Design & Development
 
+![BrickedUp: name any building, get a LEGO kit that actually stands up](docs/milestone5/cover.jpg)
+
+[![CI](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml)
+[![Deploy](https://github.com/lennardpische/ac215_bricks/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/deploy.yml)
+[![Integration](https://github.com/lennardpische/ac215_bricks/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/integration.yml)
+[![Live app](https://img.shields.io/website?url=https%3A%2F%2F8-232-61-217.sslip.io&label=live%20app)](https://8-232-61-217.sslip.io)
+
 A user names a building and gets back a LEGO model of it that can actually be built: a 3D view made of real parts,
 a step-by-step build player, a validator score out of 100 (collisions, floating parts, weak joints), and the LDraw
 file and parts list to download. An LLM writes a short program describing the building; a deterministic
