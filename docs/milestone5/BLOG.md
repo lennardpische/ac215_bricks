@@ -76,19 +76,19 @@ Because we had invented the output format ourselves, no dataset existed anywhere
 
 ## RAG & Generation
 
-**Claude** is our expensive and highly capable designer. It writes a full program, looks at renders of its own model, and corrects it until it resembles the building. Before it writes anything, we search the captioned pages of a real LEGO instruction booklet for the techniques most relevant to the building and place them in its prompt, which is retrieval-augmented generation.
+**Claude** is our expensive and highly capable designer. It writes a full program, looks at renders of its own model, and corrects it until it resembles the building. Before it writes anything, we search the captioned pages of a real LEGO instruction booklet for the steps that best match the building and place them in its prompt, which is retrieval-augmented generation.
 
-**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building, and gave it the footprint and height from OpenStreetMap, wherever OpenStreetMap has them, so that it never has to invent them. That lookup is what the app means by Qwen + RAG. On a smaller version of the same model, fine-tuning took the share of designs that could actually be built from zero to more than nine in ten.
+**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building, and gave it a footprint and height looked up from OpenStreetMap, or estimated where OpenStreetMap has none, so that the model never has to invent them. That lookup is what the app means by Qwen + RAG. On a smaller version of the same model, fine-tuning took the share of designs that could actually be built from zero to more than nine in ten.
 
 ## API & Frontend
 
-The backend is built with **FastAPI**, and the frontend with **React** and **three.js**. A finished model can run to 10,000 parts, so bricks that share a shape and a colour are drawn together, and a frame renders in 11 milliseconds.
+The backend is built with **FastAPI**, and the frontend with **React** and **three.js**. A finished model can run to 10,000 parts, so bricks that share a shape and a colour are drawn together, and a frame renders in about 11 milliseconds.
 
 ![The architecture, end to end](../system-diagram.svg)
 
 ## Deployment & Scaling
 
-The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**. Under a load test, the API scaled itself from one pod to eight in about two minutes and gave the pods back once the load stopped. Every change to the code runs hundreds of tests inside the very same containers we deploy, and a robot browser clicks through the app.
+The app runs on **Google Kubernetes Engine**, defined as code with **Pulumi**. Under a load test, the API scaled itself from one pod to eight in under three minutes and gave the pods back once the load stopped. Every change to the code runs hundreds of tests inside each service's own container image, and a robot browser clicks through the app.
 
 ## What We Learned
 
