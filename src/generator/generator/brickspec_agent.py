@@ -31,7 +31,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import spec as specmod
+from . import retrieve, spec as specmod
 from .agent import Trace
 from .llm import LLMClient, Reply, ToolResult
 from .student import StudentClient, import_trainer
@@ -95,6 +95,8 @@ class Config:
     workers: int = 1               # parallel compiles per round
     compiler_dir: Path | None = None
     escalations: Path | None = None  # default $DATA_DIR/distill/escalations.jsonl
+    rag: bool = False              # put LEGO-manual techniques (the Claude path's ChromaDB index) in the student prompt
+    rag_n: int = 3                 # how many technique chunks
 
 
 # ---------------------------------------------------------------- prompt (SPEC.md "Student input")
@@ -138,6 +140,20 @@ def student_prompt(spec: dict) -> str:
         lines.append(f"Description: {desc}")
     lines.append("Write the BrickSpec JSON.")
     return "\n".join(lines)
+
+
+def with_techniques(base: str, techniques: str) -> str:
+    """The student prompt with retrieved techniques inserted before its final instruction, so repair_prompt (which
+    keeps everything before that instruction) carries them into every repair round too."""
+    if not techniques:
+        return base
+    body = base.rsplit("\nWrite the BrickSpec JSON.", 1)[0]
+    return f"{body}\n{techniques}\nWrite the BrickSpec JSON."
+
+
+def rag_query(spec: dict) -> str:
+    """The retrieval query: the same fields the Claude path searches with (type, name, summary)."""
+    return f"{spec.get('type') or ''} {spec['name']} {spec.get('summary') or spec.get('description') or ''}".strip()[:300]
 
 
 def repair_prompt(base: str, best: dict | None, defects: list[str]) -> str:
@@ -379,6 +395,10 @@ def generate(name: str, student: StudentClient, out: Path, cfg: Config | None = 
     trace("reference", profile=ref, source=ref_src)
 
     base = student_prompt(spec)
+    if cfg.rag:
+        tech_text, tech_info = retrieve.techniques(rag_query(spec), n=cfg.rag_n)
+        trace("retrieve", techniques=tech_info)
+        base = with_techniques(base, tech_text)
     cands: list[dict] = []
     history: list[dict] = []
     used = 0

@@ -271,3 +271,46 @@ def test_cli_picks_the_remote_student_when_qwen_url_is_set(tmp_path, monkeypatch
                    "--client", "student", "--out", str(tmp_path / "out")])
     assert rc == 0 and isinstance(made["student"], Remote)
     assert made["url"] == "http://qwen.brickedup.svc.cluster.local" and made["max_new_tokens"] is None
+
+
+# ---------------------------------------------------------------- RAG in the student prompt
+
+TECH = "Techniques from official LEGO manuals (retrieved):\n- Stack 1x6 plates in steps to make a setback."
+
+
+def test_with_techniques_goes_before_the_final_instruction():
+    base = "Building: X\nHeight: 10 m\nWrite the BrickSpec JSON."
+    assert ba.with_techniques(base, TECH) == f"Building: X\nHeight: 10 m\n{TECH}\nWrite the BrickSpec JSON."
+    assert ba.with_techniques(base, "") == base
+
+
+@needs_node
+def test_rag_puts_techniques_in_every_round_and_traces_the_query(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ba.retrieve, "techniques", lambda q, n: (seen.append((q, n)) or TECH, {"query": q, "ids": ["m1"]}))
+    s, st = run(tmp_path, [[SQUAT] * 3, [GOOD] * 3], rag=True, repair_rounds=1)
+    assert len(seen) == 1 and seen[0][0].startswith("tower Empire State Building") and seen[0][1] == 3
+    assert all(TECH in p for p in st.prompts) and len(st.prompts) == 2
+    assert st.prompts[0].endswith(f"{TECH}\nWrite the BrickSpec JSON.")
+    trace = [json.loads(l) for l in (tmp_path / "out" / f"{s['key']}.trace.jsonl").read_text().splitlines()]
+    assert [t["techniques"]["ids"] for t in trace if t.get("event") == "retrieve"] == [["m1"]]
+
+
+@needs_node
+def test_rag_off_by_default_and_skipped_retrieval_leaves_the_prompt_alone(tmp_path, monkeypatch):
+    monkeypatch.setattr(ba.retrieve, "techniques", lambda q, n: pytest.fail("retrieval ran with rag off"))
+    _, st = run(tmp_path, [[GOOD] * 3])
+    assert "Techniques" not in st.prompts[0]
+    monkeypatch.setattr(ba.retrieve, "techniques", lambda q, n: ("", {"skipped": "no index"}))
+    _, st2 = run(tmp_path / "b", [[GOOD] * 3], rag=True)
+    assert st2.prompts[0] == st.prompts[0]
+
+
+def test_cli_student_rag_flag_and_env(monkeypatch):
+    monkeypatch.delenv("STUDENT_RAG", raising=False)
+    base = ["generate", "--name", "X", "--engine", "brickspec", "--out", "o"]
+    assert cli.build_parser().parse_args(base).student_rag is False
+    assert cli.build_parser().parse_args(base + ["--student-rag"]).student_rag is True
+    monkeypatch.setenv("STUDENT_RAG", "1")
+    assert cli.build_parser().parse_args(base).student_rag is True
+    assert cli.build_parser().parse_args(base + ["--no-student-rag"]).student_rag is False

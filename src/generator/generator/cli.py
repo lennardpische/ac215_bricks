@@ -95,6 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--teacher-fake", type=Path, default=os.environ.get("TEACHER_FAKE") or None,
                    help="teacher = FakeClient from this script (default $TEACHER_FAKE; otherwise anthropic with --model)")
     b.add_argument("--workers", type=int, default=1, help="parallel compiles per round (default 1)")
+    b.add_argument("--student-rag", action=argparse.BooleanOptionalAction, default=os.environ.get("STUDENT_RAG", "0") == "1",
+                   help="put retrieved LEGO-manual techniques in the student prompt (default $STUDENT_RAG == 1)")
     return p
 
 
@@ -148,7 +150,7 @@ def main_brickspec(a) -> int:
                    else make_client(default_claude_client(), a.model, effort=a.effort, fallbacks=not a.no_fallbacks))
     cfg = brickspec_agent.Config(n=a.n, repair_rounds=a.repair_rounds, fallback=a.fallback, teacher_rounds=a.teacher_rounds,
                                  min_score=a.min_score, max_silhouette=a.max_silhouette, max_aspect=a.max_aspect, max_samples=a.max_samples,
-                                 target=a.target or 600, workers=a.workers)
+                                 target=a.target or 600, workers=a.workers, rag=a.student_rag)
     try:
         s = brickspec_agent.generate(a.name, student, a.out, cfg, spec_file=a.spec, spec_sources=_sources(a), teacher=teacher,
                                      data_dir=a.data_dir, reference_spec=a.reference_spec)
