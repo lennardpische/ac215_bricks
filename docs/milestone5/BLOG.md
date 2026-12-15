@@ -3,8 +3,7 @@
 Everything above the first horizontal rule is a note to us, not part of the published article.
 This is the short version, about 800 words. The long one (about 2,900 words, with the RAG, monitoring and pipeline
 detail) is this file at commit 544d678.
-Every image below is in the repo and renders. `cover.svg` is a placeholder title card, so swap in Lenny's
-`cover.jpg` (1200 x 675) when it lands.
+Every image below is in the repo and renders. The cover is `cover.jpg` (1200 x 675).
 
 ---
 
@@ -24,7 +23,7 @@ This article was produced as part of the final project for Harvard's AC215 Fall 
 
 **Team:** Gianfranco Randazzo, Josh Zhang, Lenny Pische, Elvin Lo, Nate Zhang
 
-![BrickedUp - name any building, get a LEGO kit that actually stands up](cover.svg)
+![An aerial photo of Harvard Yard fading into a pencil sketch of Memorial Church, beside a LEGO model of the Yard](cover.jpg)
 
 ---
 
@@ -78,7 +77,7 @@ Because we had invented the output format ourselves, no dataset existed anywhere
 
 **Claude** is our expensive and highly capable designer. It writes a full program, looks at renders of its own model, and corrects it until it resembles the building. Before it writes anything, we search the captioned pages of a real LEGO instruction booklet for the steps that best match the building and place them in its prompt, which is retrieval-augmented generation.
 
-**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building, and gave it a footprint and height looked up from OpenStreetMap, or estimated where OpenStreetMap has none, so that the model never has to invent them. That lookup is what the app means by Qwen + RAG. On a smaller version of the same model, fine-tuning took the share of designs that could actually be built from zero to more than nine in ten.
+**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building, and gave it a footprint and height looked up from OpenStreetMap, or estimated where OpenStreetMap has none, so that the model never has to invent them. That lookup is what the app means by Qwen + RAG. We also tried handing Qwen the same manual pages Claude gets. On eight buildings it built no more often, and it made the tall towers worse, since the model was never trained on prompts like that and its twenty values have no place for brick-by-brick steps. So it stays off. On a smaller version of the same model, fine-tuning took the share of designs that could actually be built from zero to more than nine in ten.
 
 ## API & Frontend
 
