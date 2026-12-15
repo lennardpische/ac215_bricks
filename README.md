@@ -278,7 +278,7 @@ request and response shapes, is in [src/api-service/docs/API.md](src/api-service
 
 The whole app runs on GKE Autopilot in `us-central1`, behind one HTTPS hostname: `/` is the web app, `/api` the API
 (same origin, so no CORS). Everything is code in [src/deployment/gke/](src/deployment/gke/) (Pulumi, Python):
-network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler (1-4 pods), the frontend, the
+network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutoscaler (1-8 pods), the frontend, the
 load balancer with a Google-managed certificate, and the Qwen server. The HPA alone sets the number of API pods: the
 Deployment does not set `replicas`, so a deploy never fights the autoscaler.
 
@@ -292,6 +292,7 @@ printf '%s' "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-api-key --dat
 cd src/deployment/gke
 pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
 pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
+pulumi config set anthropicKeySecret anthropic-api-key   # Claude through the Anthropic API with the key above
 pulumi up                                     # ~15 min the first time; commit Pulumi.dev.yaml (it now has the salt)
 cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
 ```
@@ -301,8 +302,8 @@ Then, in GitHub (Settings -> Secrets and variables -> Actions), add the variable
 `main` deploys by itself ([step 4](#4-ci-and-cd)). Roll back by re-running `Deploy` on an earlier commit, or
 `kubectl -n brickedup rollout undo deployment/api`.
 
-**Qwen** runs when `qwenImage` is set in `src/deployment/gke/Pulumi.dev.yaml`, as it is on `main` now. It runs on
-CPU (4 vCPU, 16 GiB, about $0.25 an hour), and a Qwen + RAG build takes 1.5-3 minutes. To set it up from scratch:
+**Qwen** runs when `qwenImage` is set in `src/deployment/gke/Pulumi.dev.yaml`. On `main` it is not set, to save
+cost, so the Qwen + RAG engine reports unavailable until you add it. It runs on CPU (4 vCPU, 16 GiB, about $0.25 an hour), and a Qwen + RAG build takes 1.5-3 minutes. To set it up from scratch:
 
 1. Build the server image on Cloud Build (10-15 minutes):
 
