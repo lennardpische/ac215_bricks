@@ -4,8 +4,9 @@ A user names a building and gets back a LEGO model of it that can actually be bu
 a step-by-step build player, a validator score out of 100 (collisions, floating parts, weak joints), and the LDraw
 file and parts list to download. An LLM writes a short program describing the building; a deterministic
 **compiler** turns that program into real bricks, checks the result and exports it. The user picks who writes the
-program: **Claude**, or **Qwen + RAG**, our own fine-tuned open model prompted with techniques retrieved from real
-LEGO manuals.
+program: **Claude**, which first retrieves matching building steps from real LEGO manuals (RAG), or **Qwen + RAG**,
+our own fine-tuned open model, whose prompt carries the building's real outline and height looked up from
+OpenStreetMap.
 
 The app is public at **https://8-232-61-217.sslip.io**. It runs on Google Kubernetes Engine, and every merge to
 `main` that passes the tests is deployed there automatically. The model behind Qwen retrains by itself when the
@@ -68,8 +69,8 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 
    | Generator | What it is | Time | Builds per day |
    |---|---|---|---|
-   | **Claude** | "Detailed Model Designs." Claude Opus writes the program; for Brick Studio it also looks at photos of the building | Massing 1-2 min, Brick Studio 5-8 min | 3 per user (100 for everyone) |
-   | **Qwen + RAG** | "Our own fine-tuned (LoRA) model, trained on our GPU." Qwen 1.5B with our LoRA adapter, prompted with techniques retrieved from LEGO manuals | 1.5-3 min | 10 per user |
+   | **Claude** | "Detailed Model Designs." Claude Opus writes the program after retrieving matching steps from LEGO manuals; for Brick Studio it also looks at photos of the building | Massing 1-2 min, Brick Studio 5-8 min | 3 per user (100 for everyone) |
+   | **Qwen + RAG** | "Our own fine-tuned (LoRA) model, trained on our GPU." Qwen 1.5B with our LoRA adapter, prompted with the building's outline and height from OpenStreetMap (its "RAG"). It is not shown the manuals: on 8 test buildings they made its towers worse, so that option (`--student-rag`) is off | 1.5-3 min | 10 per user |
 
    The panel shows how many builds you have left today. Over the limit it says so, and offers the other generator.
    Use the full name and the city for buildings that share a name ("Mather House Cambridge", not "Mather House").
