@@ -23,7 +23,7 @@ This article was produced as part of the final project for Harvard's AC215 Fall 
 
 **Team:** Gianfranco Randazzo, Josh Zhang, Lenny Pische, Elvin Lo, Nate Zhang
 
-![An aerial photo of Harvard Yard fading into a pencil sketch of Memorial Church, beside a LEGO model of the Yard](cover.jpg)
+![The BrickedUp logo of stacked LEGO bricks above the title, over a row of brick-built building silhouettes on a dark blue background](cover.jpg)
 
 ---
 
