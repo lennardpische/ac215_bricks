@@ -56,17 +56,19 @@ Designing a brick model, it turns out, is an engineering problem wearing the dis
 
 ## How BrickedUp Works
 
-The AI writes a description of the building in a small language we designed ourselves, and a deterministic program we call the **compiler** turns that description into real LEGO parts and checks the result for collisions, floating parts and weak joints. The compiler is therefore both the thing that builds the model and the thing that grades it.
+The AI writes a description of the building in a small language we designed ourselves, and a deterministic program we call the **compiler** turns that description into real LEGO parts and checks the result for collisions, floating parts and weak joints. The compiler is therefore both the thing that builds the model and the thing that grades it. We can see the process below:
 
 **1. Name a building.** Pick a landmark from our catalogue, or type the name of any building and choose who designs it, either Claude or our own fine-tuned model.
 
+![The catalogue and generator panels, with the daily allowance](screenshots/m5-02-build-panel.png)
+
 **2. Get a model, and a verdict on it.** The model appears in a viewer you can spin, with the validator's score beside it.
 
-![CCTV Headquarters, 10,172 pieces, scored 84 out of 100 and buildable](screenshots/m5-03-cctv-finished.png)
+![CCTV Headquarters from our catalogue, 10,172 pieces, scored 84 out of 100 and buildable](screenshots/m5-03-cctv-finished.png)
 
 **3. Step through the manual.** A build player walks through the model the way a real instruction booklet would, and the manual saves as a PDF.
 
-![Memorial Hall, 7,437 pieces across 42 sections and 1,685 steps](screenshots/m5-04-memorial-hall.png)
+![Memorial Hall, another catalogue landmark, 7,437 pieces across 42 sections and 1,685 steps](screenshots/m5-04-memorial-hall.png)
 
 ## Data Pipeline
 
@@ -74,9 +76,9 @@ Because we had invented the output format ourselves, no dataset existed anywhere
 
 ## RAG & Generation
 
-**Claude** is our expensive and highly capable designer. It writes a full program, looks at renders of its own model, and corrects it until it resembles the building. Before it writes anything, it searches the pages of a real LEGO instruction booklet for techniques, which is retrieval-augmented generation.
+**Claude** is our expensive and highly capable designer. It writes a full program, looks at renders of its own model, and corrects it until it resembles the building. Before it writes anything, we search the captioned pages of a real LEGO instruction booklet for the techniques most relevant to the building and place them in its prompt, which is retrieval-augmented generation.
 
-**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building.
+**Our own model** is the inexpensive alternative, a 1.5 billion-parameter Qwen that we fine-tuned ourselves. Rather than asking a small model for a complete program, we shrank the target down to roughly twenty values describing the shape of the building, and gave it the footprint and height from OpenStreetMap, wherever OpenStreetMap has them, so that it never has to invent them. That lookup is what the app means by Qwen + RAG. On a smaller version of the same model, fine-tuning took the share of designs that could actually be built from zero to more than nine in ten.
 
 ## API & Frontend
 
@@ -86,11 +88,13 @@ The backend is built with **FastAPI**, and the frontend with **React** and **thr
 
 ## Deployment & Scaling
 
-The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**. Under a load test, the API scaled itself from one pod to eight in about two minutes and gave the pods back once the load stopped. Every push runs hundreds of tests inside the very same containers we deploy, and a robot browser clicks through the app.
+The whole system runs on **Google Kubernetes Engine**, defined as code with **Pulumi**. Under a load test, the API scaled itself from one pod to eight in about two minutes and gave the pods back once the load stopped. Every change to the code runs hundreds of tests inside the very same containers we deploy, and a robot browser clicks through the app.
 
 ## What We Learned
 
 **Our own measurements fooled us.** A report once insisted that none of our model's designs could be built, when in fact the test was handing its answers to the wrong half of the compiler. The checkers, we learned, need checking too.
+
+**Deterministic Validator and Compiler was so valuable.** A strict, deterministic compiler and checker standing next to a creative and careless model is what turns a plausible picture into something real. It grounds our builds in a source of truth.
 
 ## Our Impact
 

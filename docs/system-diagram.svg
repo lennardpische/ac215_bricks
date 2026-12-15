@@ -80,7 +80,7 @@
   <circle cx="466" cy="348" r="3.5" fill="#9ca3af"/><text x="476" y="352" class="n">qwen</text>
   <text x="466" y="370" class="s">on CPU · LoRA adapter</text>
 
-  <text x="266" y="345" class="s">api scales 1-4 pods (HPA)</text>
+  <text x="266" y="345" class="s">api scales 1-8 pods (HPA)</text>
   <text x="266" y="361" class="s">Workload Identity: no keys</text>
   <text x="266" y="377" class="s">in the pods</text>
   <text x="638" y="345" class="s">Pulumi: network, cluster,</text>
