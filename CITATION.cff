@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "BrickedUp: name any building, get a LEGO kit that actually stands up"
+abstract: >-
+  An LLM writes a short program describing a building; a deterministic compiler turns it into real
+  LEGO parts, validates the model and exports LDraw files and a parts list. Built for Harvard AC215
+  (Fall 2026).
+authors:
+  - given-names: Lenny
+    family-names: Pische
+  - given-names: Joshua
+    family-names: Zhang
+  - given-names: Elvin
+    family-names: Lo
+  - given-names: Gianfranco
+    family-names: Randazzo
+  - given-names: Nate
+    family-names: Zhang
+license: MIT
+repository-code: "https://github.com/lennardpische/ac215_bricks"
+url: "https://8-232-61-217.sslip.io"
+date-released: 2026-12-16
+keywords:
+  - LEGO
+  - LDraw
+  - LLM
+  - retrieval-augmented generation
+  - LoRA

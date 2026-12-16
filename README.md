@@ -498,3 +498,9 @@ merge (the Qwen pod), or `pulumi destroy` in `src/deployment/gke` (the whole clu
 
 All configuration comes from environment variables in `.env` (copied from `.env.example`). Never commit `.env` or
 service account keys; keep GCP keys outside the repository (`~/secrets`, mounted read-only at `/secrets`).
+
+## License and citation
+
+The code is released under the [MIT License](LICENSE). The LEGO manuals, LDraw parts, OpenStreetMap data and models
+we build on keep their own terms: see [NOTICE.md](NOTICE.md). To cite BrickedUp, use [CITATION.cff](CITATION.cff)
+(GitHub's "Cite this repository" button reads it).
