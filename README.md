@@ -5,7 +5,6 @@
 [![CI](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/ci.yml)
 [![Deploy](https://github.com/lennardpische/ac215_bricks/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/deploy.yml)
 [![Integration](https://github.com/lennardpische/ac215_bricks/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/lennardpische/ac215_bricks/actions/workflows/integration.yml)
-[![Live app](https://img.shields.io/website?url=https%3A%2F%2F8-232-61-217.sslip.io&label=live%20app)](https://8-232-61-217.sslip.io)
 
 A user names a building and gets back a LEGO model of it that can actually be built: a 3D view made of real parts,
 a step-by-step build player, a validator score out of 100 (collisions, floating parts, weak joints), and the LDraw
@@ -15,9 +14,14 @@ program: **Claude**, which first retrieves matching building steps from real LEG
 our own fine-tuned open model, whose prompt carries the building's real outline and height looked up from
 OpenStreetMap.
 
-The app is public at **https://8-232-61-217.sslip.io**. It runs on Google Kubernetes Engine, and every merge to
-`main` that passes the tests is deployed there automatically. The model behind Qwen retrains by itself when the
-training code or the data changes, and only a model that passes the deploy gate replaces the one in production.
+The app runs on Google Kubernetes Engine, and every merge to `main` that passes the tests is deployed there
+automatically. **The course deployment was taken down in December 2026**, so there is no live URL right now:
+[step 9](#9-rebuild-everything-from-scratch) brings it back, in our project or your own, and
+`pulumi stack output url` prints its address. That address changes with every rebuild (it is
+`<load-balancer-ip>.sslip.io`), which is why this README does not list one.
+
+The model behind Qwen retrains by itself when the training code or the data changes, and only a model that passes
+the deploy gate replaces the one in production.
 
 The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.md), the test strategy in
 [docs/milestone4/TESTING.md](docs/milestone4/TESTING.md), and the deployment notes in
@@ -33,6 +37,7 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
 | [6. Deploy to Kubernetes](#6-deploy-to-kubernetes) | The cluster as code, the one-time setup, scaling and turning Qwen on |
 | [7. Run the data and model pipeline](#7-run-the-data-and-model-pipeline) | Scrape, caption, embed and compile, one container per step |
 | [8. Training, retraining and monitoring](#8-training-retraining-and-monitoring) | Vertex AI training, the ML pipeline, automatic retraining and the deploy gate |
+| [9. Rebuild everything from scratch](#9-rebuild-everything-from-scratch) | Buckets, registry, cluster and the Qwen model again, in your own project, with times and costs |
 | [Known issues and limitations](#known-issues-and-limitations) | What does not work yet, and why |
 
 ![system](docs/system-diagram.svg)
@@ -61,11 +66,14 @@ The application design is in [docs/milestone4/DESIGN.md](docs/milestone4/DESIGN.
   [src/deployment/README.md](src/deployment/README.md).
 - For step 6 only: the `gcloud` CLI with `gke-gcloud-auth-plugin` (`gcloud components install gke-gcloud-auth-plugin`),
   [Pulumi](https://www.pulumi.com/docs/install/) (`brew install pulumi/tap/pulumi`), `kubectl`, and Owner (or
-  Project IAM Admin) on the `ac215-bricks` project for the one-time setup.
+  Project IAM Admin) on the Google Cloud project for the one-time setup (ours is `ac215-bricks`; for your own,
+  see [step 9](#9-rebuild-everything-from-scratch)).
 
 ## 1. Use the live app
 
-1. Open **https://8-232-61-217.sslip.io** (or scan [the QR code](docs/milestone5/qr.png)).
+1. Open the app's URL: `pulumi stack output url` in `src/deployment/gke`, or the last line of the latest
+   `Deploy` run's summary. If nothing is deployed, start it with [step 9](#9-rebuild-everything-from-scratch), or
+   run it on your laptop with [step 2](#2-run-the-app-locally) (the same app, at http://localhost:3000).
 2. Under **From the catalogue**, pick an **Engine** (Brick Studio for the detailed landmarks, or Massing, which
    also asks for a piece budget), pick a **Landmark** and press **Build**. The model opens in the 3D viewer; the
    **Validator** panel shows its score, collisions, floating parts and weak joints, with download buttons for the
@@ -176,7 +184,7 @@ Every screen, including the error and empty states, is in
 6. The live tests against the deployed API (read-only, they never generate):
 
    ```bash
-   API_URL=https://8-232-61-217.sslip.io uvx pytest tests/integration -v
+   API_URL=<the app's URL> uvx pytest tests/integration -v
    ```
 
 Every service is held to **70% line coverage**. The numbers per service, and the modules that are not tested and
@@ -204,14 +212,15 @@ only for workflows on this repository's `main`. There is no JSON key in GitHub.
 
 ## 5. Make a request to the live API
 
-The API is at https://8-232-61-217.sslip.io/api, on the same address as the app. It is public, so no key or login
-is needed: open https://8-232-61-217.sslip.io/docs to try every endpoint from Swagger. Every endpoint, with its
+The API is at `<the app's URL>/api`, on the same address as the app (see [step 1](#1-use-the-live-app) for how to
+find it; locally it is http://localhost:8000 without the `/api`). It is public, so no key or login is needed: open
+`<the app's URL>/docs` to try every endpoint from Swagger. Every endpoint, with its
 request and response shapes, is in [src/api-service/docs/API.md](src/api-service/docs/API.md). From a terminal:
 
 1. Set the address once:
 
    ```bash
-   API=https://8-232-61-217.sslip.io
+   API=<the app's URL>          # e.g. https://<ip-with-dashes>.sslip.io
    ```
 
 2. Check that it is up. `engines` says which engines are available (`brickspec` is Qwen) and `generate` whether
@@ -255,7 +264,7 @@ request and response shapes, is in [src/api-service/docs/API.md](src/api-service
    curl -s -X DELETE $API/api/v1/jobs/<id>    # cancel it
    ```
 
-   The same from the browser, in [/docs](https://8-232-61-217.sslip.io/docs):
+   The same from the browser, in `<the app's URL>/docs`:
 
    1. Open **POST /api/v1/jobs**, click **Try it out**, send
       `{"mode": "generate", "engine": "massing", "name": "Lowell House Cambridge"}` and press **Execute**. It
@@ -282,7 +291,8 @@ network, cluster, Workload Identity, Redis, the API with its HorizontalPodAutosc
 load balancer with a Google-managed certificate, and the Qwen server. The HPA alone sets the number of API pods: the
 Deployment does not set `replicas`, so a deploy never fights the autoscaler.
 
-**One-time setup** (a project owner, from the repo root):
+**One-time setup** (a project owner, from the repo root). This assumes the project's buckets and Artifact Registry
+repository exist; to start from an empty project, follow [step 9](#9-rebuild-everything-from-scratch) instead.
 
 ```bash
 gcloud auth login && gcloud auth application-default login
@@ -292,6 +302,7 @@ printf '%s' "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-api-key --dat
 cd src/deployment/gke
 pulumi login gs://ac215-bricks-pulumi && pulumi stack select dev --create    # pick a passphrase; share it with the team
 pulumi config set gcp:project ac215-bricks && pulumi config set imageTag <an api-service tag in Artifact Registry>
+# no image yet? skip `pulumi up` below, run setup-github-wif.sh, then Actions -> Deploy -> Run workflow (step 9)
 pulumi config set anthropicKeySecret anthropic-api-key   # Claude through the Anthropic API with the key above
 pulumi up                                     # ~15 min the first time; commit Pulumi.dev.yaml (it now has the salt)
 cd ../../.. && src/deployment/gke/setup-github-wif.sh   # lets GitHub Actions deploy, with no JSON key
@@ -394,6 +405,125 @@ on a laptop, the team's GCS bucket on a VM), and every version is recorded:
 To start a run by hand: **Actions -> Retrain -> Run workflow**. `dry_run` builds and uploads the template without
 training; `params` passes pipeline parameters (`"max_steps=30 n_procedural=40"` for a short run).
 
+## 9. Rebuild everything from scratch
+
+The course deployment was taken down in December 2026: the cluster, the container images, the Pulumi state and the
+data bucket, including the trained Qwen adapter, were deleted. These steps rebuild it, in our project or your own.
+Claude alone is steps 1-5; Qwen + RAG also needs step 6, because the model has to be trained again.
+
+| What | Time | Cost (us-central1 list prices, Dec 2026) |
+|---|---|---|
+| Steps 1-4: names, buckets, registry, stack, GitHub access | about 1 hour by hand | free |
+| Step 5: the first deploy (images, cluster, load balancer, certificate) | 20-30 min, plus 15-60 min for HTTPS | under $1 |
+| The app running with Claude only (api, frontend, Redis, load balancer) | | about $4 a day |
+| Each Claude generation | 1-8 min | about $3-5 for Brick Studio, cents for Massing (Anthropic bills these) |
+| Step 6: one full training pipeline run on an L4 GPU | about 3-4 h, unattended | about $5-10 |
+| The Qwen pod (CPU) | up to 30 min to start | about $6 a day more |
+| Buckets, images, secret | | cents a month |
+
+**1. Choose the names.** The project id is the only name you pick; the buckets follow from it.
+
+```bash
+export PROJECT=<your-project-id> REGION=us-central1
+export DATA_BUCKET=$PROJECT-data STATE_BUCKET=$PROJECT-pulumi
+```
+
+The repository spells out our project, `ac215-bricks`, and our buckets, `ac215-bricks-data` and
+`ac215-bricks-pulumi`, in its workflows, deploy scripts, Pulumi config, pipeline and monitoring alerts. In your own
+project, replace them all at once (from the repo root; the bucket names change with it), and check the diff:
+
+```bash
+git grep -l ac215-bricks -- ':!*.md' ':!docs' | xargs perl -pi -e "s/ac215-bricks/$PROJECT/g"
+git diff --stat
+```
+
+Then, in `src/deployment/gke/Pulumi.dev.yaml`, delete the `encryptionsalt:` line: it belongs to our stack's
+passphrase, and `pulumi stack init` writes a new one for yours. (In our own project, keep it if you have the
+team's passphrase.)
+
+**2. Create the cloud resources** (once, as a project Owner):
+
+```bash
+gcloud auth login && gcloud auth application-default login
+gcloud config set project $PROJECT
+gcloud services enable container.googleapis.com compute.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com cloudbuild.googleapis.com aiplatform.googleapis.com
+gcloud storage buckets create gs://$STATE_BUCKET --location $REGION          # Pulumi state
+gcloud storage buckets create gs://$DATA_BUCKET --location $REGION           # data, pipeline runs, models
+gcloud artifacts repositories create brickedup --repository-format docker --location $REGION   # images
+printf '%s' "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-api-key --data-file=-
+```
+
+**3. Create the Pulumi stack.** This only records the configuration; nothing is created in the cloud yet.
+
+```bash
+cd src/deployment/gke
+pulumi login gs://$STATE_BUCKET
+pulumi stack init dev                       # pick a passphrase; keep it, GitHub needs it in step 4
+pulumi config set gcp:project $PROJECT
+cd ../../..
+```
+
+Commit `Pulumi.dev.yaml` (it now carries your passphrase's salt, no secrets).
+
+**4. Let GitHub Actions deploy** with Workload Identity Federation (no JSON key):
+
+```bash
+GITHUB_REPO=<owner>/<repo> src/deployment/gke/setup-github-wif.sh
+```
+
+In GitHub (Settings -> Secrets and variables -> Actions), add the variables `GCP_WIF_PROVIDER` and `GCP_DEPLOY_SA`
+that the script prints, and the secret `PULUMI_CONFIG_PASSPHRASE` from step 3.
+
+**5. Deploy.** Run **Actions -> Deploy -> Run workflow** on `main`. It builds the API and frontend images tagged with
+the commit, so there is no separate image build, then `pulumi up` creates the network, the cluster, Redis, the API,
+the frontend and the load balancer. The Google-managed certificate takes 15-60 minutes after that, so the first
+run's smoke test can fail while the deploy itself worked: wait, then re-run the workflow. The address is
+
+```bash
+cd src/deployment/gke && pulumi stack output url
+```
+
+and it is new every time the load balancer is recreated. Claude works from here; Qwen shows as unavailable.
+
+**6. Retrain Qwen and turn it on** (optional). The pipeline's collect step scrapes its own data, so the data
+bucket can start empty. (`make pull-data` in [step 7](#7-run-the-data-and-model-pipeline) needs a snapshot in
+`gs://$DATA_BUCKET/raw/`; `make scrape SCRAPE_ARGS=--upload-gcs` makes one.)
+
+1. Create the account the pipeline runs as, if your project does not have it:
+
+   ```bash
+   gcloud iam service-accounts create brickedup-trainer --display-name "BrickedUp Vertex trainer"
+   for role in roles/aiplatform.user roles/artifactregistry.reader; do
+     gcloud projects add-iam-policy-binding $PROJECT --role $role \
+       --member serviceAccount:brickedup-trainer@$PROJECT.iam.gserviceaccount.com
+   done
+   gcloud storage buckets add-iam-policy-binding gs://$DATA_BUCKET --role roles/storage.objectAdmin \
+     --member serviceAccount:brickedup-trainer@$PROJECT.iam.gserviceaccount.com
+   ```
+
+2. **Actions -> Retrain -> Run workflow** with `dry_run` on: it builds the four step images and uploads the pipeline
+   template. Then run it again with `dry_run` off to train (`params` `"max_steps=30 n_procedural=40"` makes a short
+   smoke run first). Watch it in the console under Vertex AI -> Pipelines. If training fails with "Resources are
+   insufficient in region", us-central1 is out of L4s: run it again later, a failed start costs nothing.
+3. If the new model passes the deploy gate ([THRESHOLDS.md](docs/milestone5/THRESHOLDS.md)), its adapter is copied
+   to `gs://$DATA_BUCKET/data/models/production/adapter`. Build the Qwen server and point the stack at it, in
+   `src/deployment/gke/Pulumi.dev.yaml`, then merge to `main`:
+
+   ```bash
+   TAG=qwen2 src/model-deploy/build.sh build      # 10-15 min on Cloud Build
+   ```
+
+   ```yaml
+     brickedup-gke:qwenImage: model-deploy:qwen2
+     brickedup-gke:qwenAdapter: gs://<your-data-bucket>/data/models/production/adapter
+   ```
+
+4. For retraining on new data too, deploy the bucket trigger once: `src/ml-workflow/trigger_function/deploy.sh`
+   (disarmed until `DRY_RUN=0`).
+
+To take it all down again, see [Cleanup](#cleanup).
+
 ## Known issues and limitations
 
 - **Generated buildings are not shared or cached by name.** Every Generate is a new call: with Claude about $3-5
@@ -494,7 +624,9 @@ docker system prune
 ```
 
 Turn off the paid parts of the cloud deployment: remove `qwenImage` from `src/deployment/gke/Pulumi.dev.yaml` and
-merge (the Qwen pod), or `pulumi destroy` in `src/deployment/gke` (the whole cluster).
+merge (the Qwen pod), or `pulumi destroy` in `src/deployment/gke` (the whole cluster). `pulumi destroy` leaves the
+buckets, the Artifact Registry images and the Claude key, which cost cents a month; deleting those too means the
+trained Qwen adapter is gone and has to be retrained ([step 9](#9-rebuild-everything-from-scratch)).
 
 All configuration comes from environment variables in `.env` (copied from `.env.example`). Never commit `.env` or
 service account keys; keep GCP keys outside the repository (`~/secrets`, mounted read-only at `/secrets`).
