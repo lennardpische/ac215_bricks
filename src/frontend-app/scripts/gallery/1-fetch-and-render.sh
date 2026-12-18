@@ -1,7 +1,7 @@
 #!/bin/bash
 # For each studio catalogue building: summary (cached build, free), model.json, two renders.
 set -u
-API=https://8-232-61-217.sslip.io
+API="${API:?set API to the app URL, from pulumi stack output url}"
 R=$HOME/code/ac215_bricks/src/compiler/js/render_png.js
 for key in arc burj cctv citic esb giza hallgrimskirkja harvard-hall memorial-hall patneff petronas shanghai taipei washington willis; do
   curl -s -X POST $API/api/v1/predict -H 'Content-Type: application/json' -d "{\"engine\":\"studio\",\"building\":\"$key\"}" > $key.summary.json

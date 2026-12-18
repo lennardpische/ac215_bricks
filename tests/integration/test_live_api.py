@@ -1,6 +1,6 @@
 """Integration tests against a deployed BrickedUp API, over HTTP.
 
-    API_URL=https://8-232-61-217.sslip.io uvx pytest tests/integration -v
+    API_URL=<the app's URL> uvx pytest tests/integration -v
 
 Skips when API_URL is unset, so it never runs by accident. Read-only and cheap: health, the catalogue, the
 limits, the docs page, and one small catalogue build (the same Giza / 100 pieces the Playwright suite uses,

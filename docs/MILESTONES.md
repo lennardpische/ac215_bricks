@@ -73,8 +73,8 @@ Design: [docs/milestone4/DESIGN.md](milestone4/DESIGN.md). Tests: [docs/mileston
 
 Docs: [docs/milestone5/](milestone5/README.md).
 
-- **Kubernetes:** the app runs on GKE Autopilot at https://8-232-61-217.sslip.io, defined with Pulumi and deployed
-  by GitHub Actions on every merge to `main` that passes CI. The API scales from 1 to 8 pods
+- **Kubernetes:** the app ran on GKE Autopilot (taken down in December 2026; README step 9 rebuilds it),
+  defined with Pulumi and deployed by GitHub Actions on every merge to `main` that passes CI. The API scales from 1 to 8 pods
   ([scaling.md](milestone5/scaling.md)).
 - **Two engines:** Claude through the Anthropic API (the key is kept in Google Secret Manager) with RAG over the
   LEGO manuals, or Qwen + RAG, our fine-tuned Qwen prompted with the building's OpenStreetMap outline and height.

@@ -10,9 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "Base URL of the deployed API"
+        description: "Base URL of the deployed API (cd src/deployment/gke && pulumi stack output url)"
         required: true
-        default: "https://8-232-61-217.sslip.io"
 
 env:
   UV_VERSION: "0.12.10"

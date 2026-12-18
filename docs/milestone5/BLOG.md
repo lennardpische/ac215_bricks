@@ -17,7 +17,7 @@ This article was produced as part of the final project for Harvard's AC215 Fall 
 
 **Project GitHub Repo:** https://github.com/lennardpische/ac215_bricks
 
-**Live app:** https://8-232-61-217.sslip.io
+**Live app:** taken down after the course (December 2026); the README's step 9 rebuilds it
 
 **Video:** *(link once uploaded)*
 
@@ -105,6 +105,4 @@ Thanks to Pavlos Protopapas, the best person in the world for all his wonderful 
 
 Last but not least as well, a particular thanks to Alyssa Mia Taliotis, our amazing teaching fellow, for guidance at every milestone and for feedback that was consistently more useful than it was comfortable. A good deal of what ended up solid in this project began as something she pushed back on!! Thanks for being the goat!!!
 
-Scan the QR code at our booth, or open **https://8-232-61-217.sslip.io**, name a building, and build it.
-
-![Scan to try BrickedUp](qr.png)
+To try it, run it on your laptop or deploy it yourself (README steps 2 and 9), name a building, and build it.

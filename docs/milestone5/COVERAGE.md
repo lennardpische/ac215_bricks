@@ -69,11 +69,11 @@ standard library:
 It never calls generate or `/jobs`: those make an LLM call (money) and count against the daily limits. With no
 `API_URL` it skips, so it cannot run by accident.
 
-    API_URL=https://8-232-61-217.sslip.io uvx pytest tests/integration -v
+    API_URL=<the app's URL> uvx pytest tests/integration -v
 
-In CI it is the manual workflow **Live API** (Actions > Live API > Run workflow, input `api_url`, default the
-GKE deployment). Manual on purpose: a deployment being down should not fail someone's pull request. Run against
-https://8-232-61-217.sslip.io on 12 Dec 2026: 6 passed in 5 s.
+In CI it is the manual workflow **Live API** (Actions > Live API > Run workflow, input `api_url`, the
+app's URL). Manual on purpose: a deployment being down should not fail someone's pull request. Run against
+the GKE deployment on 12 Dec 2026: 6 passed in 5 s.
 
 ## Not tested, and why
 
