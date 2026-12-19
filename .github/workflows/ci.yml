@@ -3,12 +3,12 @@
 # package installs: every suite fakes the LLM and cloud calls.
 name: CI
 
-# Docs-only changes (Markdown anywhere, anything under docs/) do not run this workflow.
+# Docs-only changes (Markdown anywhere, anything under docs/, LICENSE, CITATION.cff) do not run this workflow.
 on:
   push:
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "CITATION.cff"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "CITATION.cff"]
 
 concurrency:
   group: ci-${{ github.ref }}

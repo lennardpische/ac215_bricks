@@ -118,9 +118,9 @@ test:                  # every container's tests, inside its own image (offline:
 # in at run time with --with-editable instead. Without it the generator suite skips itself, which is also what
 # happens in CI and in production -- the image has no data_processor, so techniques() degrades.
 test-integration:
-	cd src/api-service    && uv run --with-editable ../generator pytest -q -m "integration and not e2e"
+	cd src/api-service    && uv run --with-editable ../generator --with "tokenizers<1" pytest -q -m "integration and not e2e"
 	cd src/data-processor && uv run pytest -q -m "integration and not e2e"
-	cd src/generator      && uv run --with-editable ../data-processor pytest -q -m "integration and not e2e"
+	cd src/generator      && uv run --with-editable ../data-processor --with "tokenizers<1" pytest -q -m "integration and not e2e"
 
 shell:
 	$(COMPOSE) run --rm --entrypoint bash compiler

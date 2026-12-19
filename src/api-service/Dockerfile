@@ -63,7 +63,7 @@ RUN useradd --system --uid 10001 --home-dir /home/app --create-home app \
 COPY --from=data-processor pyproject.toml /data-processor/pyproject.toml
 COPY --from=data-processor data_processor/ /data-processor/data_processor/
 COPY --from=data-processor evidence/chunks-20261019-225024.jsonl /data-processor/chunks.jsonl
-RUN uv pip install --python /app/.venv/bin/python "chromadb==1.5.9" "rank-bm25==0.2.2" \
+RUN uv pip install --python /app/.venv/bin/python "chromadb==1.5.9" "tokenizers==0.23.3" "rank-bm25==0.2.2" \
     && uv pip install --python /app/.venv/bin/python --no-deps /data-processor
 # HOME pinned: Chroma looks for the embedding model under $HOME/.cache, and it is baked into /home/app.
 ENV CHROMA_PATH=/app/rag/chroma HOME=/home/app
